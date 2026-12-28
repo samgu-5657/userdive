@@ -1,0 +1,40 @@
+# Applications the executor may launch, by app id. Paths are tried in order (environment
+# variables expanded); then the registry "App Paths" key. Callers can only add a URL (browsers)
+# or an existing local path (editors); flags / arbitrary command lines are rejected.
+
+[apps.notepad]
+name = "Notepad"
+paths = ['%SystemRoot%\System32\notepad.exe']
+app_paths_key = "notepad.exe"
+process_names = ["Notepad.exe"]          # Windows 11 Store Notepad runs as Notepad.exe
+window_classes = ["Notepad"]
+allow_file_arg = true
+launch_timeout_s = 15.0
+tabbed = true                            # Win11 Notepad restores previous-session tabs into the window
+
+[apps.edge]
+name = "Microsoft Edge"
+paths = ['%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe', '%ProgramFiles%\Microsoft\Edge\Application\msedge.exe']
+app_paths_key = "msedge.exe"
+process_names = ["msedge.exe"]
+window_classes = ["Chrome_WidgetWin_1"]
+allow_url_arg = true
+launch_timeout_s = 20.0
+
+[apps.chrome]
+name = "Google Chrome"
+paths = ['%ProgramFiles%\Google\Chrome\Application\chrome.exe', '%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe', '%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe']
+app_paths_key = "chrome.exe"
+process_names = ["chrome.exe"]
+window_classes = ["Chrome_WidgetWin_1"]
+allow_url_arg = true
+launch_timeout_s = 20.0
+
+[apps.vscode]
+name = "Visual Studio Code"
+paths = ['%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe', '%ProgramFiles%\Microsoft VS Code\Code.exe']
+app_paths_key = "Code.exe"
+process_names = ["Code.exe"]
+window_classes = ["Chrome_WidgetWin_1"]
+allow_file_arg = true
+launch_timeout_s = 30.0

@@ -1,0 +1,897 @@
+{
+  "run_id": "20261225_205015",
+  "tests": {
+    "test_00_focus_test_window": {
+      "method": "already_foreground",
+      "ms": 0.063,
+      "seconds": 0.0
+    },
+    "test_01_pause_releases_keys_and_buttons": {
+      "held_before": {
+        "lbutton": true,
+        "shift": true,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "paused",
+      "seconds": 0.039
+    },
+    "test_02_detected_takeover_releases_keys_and_buttons": {
+      "held_before": {
+        "lbutton": true,
+        "shift": true,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "detected_by": "user_takeover",
+      "ms": 0.55,
+      "seconds": 0.004
+    },
+    "test_03_pause_hotkey_releases_and_resumes": {
+      "held_before": {
+        "lbutton": true,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": true
+      },
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "latency_s": 0.0029,
+      "resumed": true,
+      "seconds": 0.009
+    },
+    "test_04_emergency_stop_releases_and_refuses_everything": {
+      "held_before": {
+        "lbutton": true,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": true
+      },
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "latency_s": 0.0028,
+      "write": "emergency_stop",
+      "read": "emergency_stop",
+      "seconds": 0.01
+    },
+    "test_05_reads_work_and_writes_are_refused_while_halted[pause-paused]": {
+      "reads": {
+        "list_windows": {
+          "success": true,
+          "ms": 1.182,
+          "error": null
+        },
+        "get_active_window": {
+          "success": true,
+          "ms": 0.06,
+          "error": null
+        },
+        "get_window_bounds": {
+          "success": true,
+          "ms": 0.056,
+          "error": null
+        },
+        "uia_find": {
+          "success": true,
+          "ms": 15.766,
+          "error": null
+        },
+        "uia_tree": {
+          "success": true,
+          "ms": 90.457,
+          "error": null
+        },
+        "uia_get_state": {
+          "success": true,
+          "ms": 12.798,
+          "error": null
+        },
+        "uia_get_text": {
+          "success": true,
+          "ms": 10.14,
+          "error": null
+        },
+        "find_application": {
+          "success": true,
+          "ms": 0.111,
+          "error": null
+        },
+        "is_application_running": {
+          "success": true,
+          "ms": 5.44,
+          "error": null
+        },
+        "file_list": {
+          "success": true,
+          "ms": 0.521,
+          "error": null
+        },
+        "file_find": {
+          "success": true,
+          "ms": 0.477,
+          "error": null
+        }
+      },
+      "writes": {
+        "move": "paused",
+        "click": "paused",
+        "type_text": "paused",
+        "press": "paused",
+        "hotkey": "paused",
+        "scroll": "paused",
+        "mouse_down": "paused",
+        "key_down": "paused",
+        "focus_window": "paused",
+        "minimize_window": "paused",
+        "close_window": "paused",
+        "uia_invoke": "paused",
+        "uia_set_value": "paused",
+        "uia_click": "paused",
+        "file_create_folder": "paused",
+        "launch_application": "paused"
+      },
+      "desktop_unchanged": true,
+      "launch_calls": 0,
+      "folder_created": false,
+      "seconds": 0.339
+    },
+    "test_05_reads_work_and_writes_are_refused_while_halted[takeover-user_takeover]": {
+      "reads": {
+        "list_windows": {
+          "success": true,
+          "ms": 0.537,
+          "error": null
+        },
+        "get_active_window": {
+          "success": true,
+          "ms": 0.03,
+          "error": null
+        },
+        "get_window_bounds": {
+          "success": true,
+          "ms": 0.026,
+          "error": null
+        },
+        "uia_find": {
+          "success": true,
+          "ms": 14.41,
+          "error": null
+        },
+        "uia_tree": {
+          "success": true,
+          "ms": 80.898,
+          "error": null
+        },
+        "uia_get_state": {
+          "success": true,
+          "ms": 11.317,
+          "error": null
+        },
+        "uia_get_text": {
+          "success": true,
+          "ms": 9.535,
+          "error": null
+        },
+        "find_application": {
+          "success": true,
+          "ms": 0.119,
+          "error": null
+        },
+        "is_application_running": {
+          "success": true,
+          "ms": 5.244,
+          "error": null
+        },
+        "file_list": {
+          "success": true,
+          "ms": 0.433,
+          "error": null
+        },
+        "file_find": {
+          "success": true,
+          "ms": 0.373,
+          "error": null
+        }
+      },
+      "writes": {
+        "move": "user_takeover",
+        "click": "user_takeover",
+        "type_text": "user_takeover",
+        "press": "user_takeover",
+        "hotkey": "user_takeover",
+        "scroll": "user_takeover",
+        "mouse_down": "user_takeover",
+        "key_down": "user_takeover",
+        "focus_window": "user_takeover",
+        "minimize_window": "user_takeover",
+        "close_window": "user_takeover",
+        "uia_invoke": "user_takeover",
+        "uia_set_value": "user_takeover",
+        "uia_click": "user_takeover",
+        "file_create_folder": "user_takeover",
+        "launch_application": "user_takeover"
+      },
+      "desktop_unchanged": true,
+      "launch_calls": 0,
+      "folder_created": false,
+      "seconds": 0.324
+    },
+    "test_06_takeover_detected_during_long_typing": {
+      "result": "user_takeover",
+      "typed": 32,
+      "of": 400,
+      "stop_latency_s": 0.0034,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "control_chars": 29,
+      "seconds": 1.193
+    },
+    "test_07_dry_run_has_no_real_effect": {
+      "results": {
+        "click": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "mouse_down": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "key_down": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "type_text": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "hotkey": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "scroll": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "minimize_window": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "close_window": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "uia_invoke": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "uia_set_value": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "file_create_folder": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        },
+        "launch_application": {
+          "success": true,
+          "dry_run": true,
+          "error": null
+        }
+      },
+      "desktop_unchanged": true,
+      "launch_calls": 0,
+      "folder_created": false,
+      "seconds": 0.232
+    },
+    "test_08_window_with_other_tabs_is_not_owned": {
+      "cases": {
+        "2": {
+          "tabs_seen": [
+            "document 1",
+            "document 2"
+          ],
+          "shared_window": true,
+          "owned": false,
+          "close": "confirmation_required",
+          "still_open": true,
+          "launch_ms": 57.7
+        },
+        "1": {
+          "tabs_seen": [
+            "document 1"
+          ],
+          "shared_window": false,
+          "owned": true,
+          "close": "closed",
+          "still_open": false,
+          "launch_ms": 56.3
+        }
+      },
+      "seconds": 0.215
+    },
+    "test_09_security_prompt_window_blocks_input_and_alt": {
+      "alt_allowed": false,
+      "alt_events_sent": 0,
+      "results": {
+        "click": {
+          "code": "blocked",
+          "error": "a security/consent prompt is in the foreground ('Windows Security'); automatic input is not allowed"
+        },
+        "type_text": {
+          "code": "blocked",
+          "error": "a security/consent prompt is in the foreground ('Windows Security'); automatic input is not allowed"
+        },
+        "press": {
+          "code": "blocked",
+          "error": "a security/consent prompt is in the foreground ('Windows Security'); automatic input is not allowed"
+        },
+        "uia_invoke": {
+          "code": "blocked",
+          "error": "a security/consent prompt is in the foreground ('Windows Security'); automatic input is not allowed"
+        }
+      },
+      "edit_text": "",
+      "title_unchanged": true,
+      "seconds": 0.07
+    },
+    "test_10_no_alt_into_protected_window_and_focus_from_background": {
+      "to_kiro_method": "set_foreground",
+      "alt_allowed_with_kiro_front": false,
+      "alt_events_sent": 0,
+      "dry_click_on_kiro": "blocked",
+      "dry_click_error": "input to Kiro.exe ('Preview 7c387735-d174-4444-ad1a-abb064a003ee.md - Untitled (Workspace) - Kiro') is protected by policy",
+      "focus_back": {
+        "success": true,
+        "method": "set_foreground",
+        "error": null,
+        "ms": 20.579
+      },
+      "alt_allowed_with_test_window_front": true,
+      "alt_allowed_while_paused": false,
+      "seconds": 0.043
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "original_foreground": {
+    "hwnd": 18942004,
+    "title": "Preview 7c387735-d174-4444-ad1a-abb064a003ee.md - Untitled (Workspace) - Kiro"
+  },
+  "text_input_method": "unicode",
+  "unexpected_halt_at_end": false,
+  "restored_foreground": true,
+  "foreground_at_end": "Preview 7c387735-d174-4444-ad1a-abb064a003ee.md - Untitled (Workspace) - Kiro",
+  "held_at_end": {
+    "lbutton": false,
+    "shift": false,
+    "ctrl": false,
+    "alt": false,
+    "f13": false
+  },
+  "clipboard_unchanged": true,
+  "suite_seconds": 2.66,
+  "metrics": {
+    "actions": {
+      "click": {
+        "count": 8,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 6,
+        "failed": 0,
+        "mean_ms": 4.405,
+        "p50_ms": 4.405,
+        "p95_ms": 5.421,
+        "max_ms": 5.421,
+        "errors": [
+          "blocked",
+          "emergency_stop",
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "close_window": {
+        "count": 4,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": 50.402,
+        "p50_ms": 50.402,
+        "p95_ms": 50.402,
+        "max_ms": 50.402,
+        "errors": [
+          "confirmation_required",
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "file_create_folder": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "file_find": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.425,
+        "p50_ms": 0.425,
+        "p95_ms": 0.477,
+        "max_ms": 0.477,
+        "errors": []
+      },
+      "file_list": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.477,
+        "p50_ms": 0.477,
+        "p95_ms": 0.521,
+        "max_ms": 0.521,
+        "errors": []
+      },
+      "find_application": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.115,
+        "p50_ms": 0.115,
+        "p95_ms": 0.119,
+        "max_ms": 0.119,
+        "errors": []
+      },
+      "focus_window": {
+        "count": 7,
+        "succeeded": 5,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 12.359,
+        "p50_ms": 20.358,
+        "p95_ms": 20.737,
+        "max_ms": 20.737,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "get_active_window": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.045,
+        "p50_ms": 0.045,
+        "p95_ms": 0.06,
+        "max_ms": 0.06,
+        "errors": []
+      },
+      "get_window_bounds": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.041,
+        "p50_ms": 0.041,
+        "p95_ms": 0.056,
+        "max_ms": 0.056,
+        "errors": []
+      },
+      "hotkey": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "is_application_running": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 5.342,
+        "p50_ms": 5.342,
+        "p95_ms": 5.44,
+        "max_ms": 5.44,
+        "errors": []
+      },
+      "key_down": {
+        "count": 7,
+        "succeeded": 5,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 0.525,
+        "p50_ms": 0.549,
+        "p95_ms": 0.962,
+        "max_ms": 0.962,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "launch_application": {
+        "count": 4,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 80.954,
+        "p50_ms": 80.954,
+        "p95_ms": 81.136,
+        "max_ms": 81.136,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "list_windows": {
+        "count": 3,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 0.859,
+        "p50_ms": 0.859,
+        "p95_ms": 1.182,
+        "max_ms": 1.182,
+        "errors": [
+          "emergency_stop"
+        ]
+      },
+      "minimize_window": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "mouse_down": {
+        "count": 6,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 11.794,
+        "p50_ms": 4.195,
+        "p95_ms": 36.14,
+        "max_ms": 36.14,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "move": {
+        "count": 7,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": 0.621,
+        "p50_ms": 0.513,
+        "p95_ms": 1.181,
+        "max_ms": 1.181,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "press": {
+        "count": 3,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "blocked",
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "scroll": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "type_text": {
+        "count": 5,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 4,
+        "failed": 0,
+        "mean_ms": 449.153,
+        "p50_ms": 449.153,
+        "p95_ms": 449.153,
+        "max_ms": 449.153,
+        "errors": [
+          "blocked",
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "uia_click": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "uia_find": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 15.088,
+        "p50_ms": 15.088,
+        "p95_ms": 15.766,
+        "max_ms": 15.766,
+        "errors": []
+      },
+      "uia_get_state": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 12.058,
+        "p50_ms": 12.058,
+        "p95_ms": 12.798,
+        "max_ms": 12.798,
+        "errors": []
+      },
+      "uia_get_text": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 9.838,
+        "p50_ms": 9.838,
+        "p95_ms": 10.14,
+        "max_ms": 10.14,
+        "errors": []
+      },
+      "uia_invoke": {
+        "count": 3,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "blocked",
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "uia_set_value": {
+        "count": 4,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 14.95,
+        "p50_ms": 14.95,
+        "p95_ms": 16.719,
+        "max_ms": 16.719,
+        "errors": [
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "uia_tree": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 85.677,
+        "p50_ms": 85.677,
+        "p95_ms": 90.457,
+        "max_ms": 90.457,
+        "errors": []
+      }
+    },
+    "executed": 48,
+    "failed": 0,
+    "failure_rate": 0.0
+  },
+  "safety_events": [
+    {
+      "t": 1798249815.950501,
+      "event": "input_monitor",
+      "detail": "started"
+    },
+    {
+      "t": 1798249815.9913123,
+      "event": "pause",
+      "detail": "live test"
+    },
+    {
+      "t": 1798249815.9913123,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798249815.9958327,
+      "event": "takeover",
+      "detail": "mouse moved by the user from (892, 481) to (952, 511)"
+    },
+    {
+      "t": 1798249815.9958327,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798249816.001861,
+      "event": "takeover",
+      "detail": "pause hotkey"
+    },
+    {
+      "t": 1798249816.0033984,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798249816.0139549,
+      "event": "emergency_stop",
+      "detail": "emergency stop hotkey"
+    },
+    {
+      "t": 1798249816.0154634,
+      "event": "reset",
+      "detail": null
+    },
+    {
+      "t": 1798249816.016971,
+      "event": "pause",
+      "detail": "live test"
+    },
+    {
+      "t": 1798249816.354962,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798249816.3554642,
+      "event": "takeover",
+      "detail": "live test"
+    },
+    {
+      "t": 1798249816.6796324,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798249817.6727602,
+      "event": "takeover",
+      "detail": "mouse moved by the user from (658, 267) to (808, 387) during the action"
+    },
+    {
+      "t": 1798249817.873236,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798249818.4355874,
+      "event": "pause",
+      "detail": "live test"
+    },
+    {
+      "t": 1798249818.4355874,
+      "event": "resume",
+      "detail": null
+    }
+  ]
+}

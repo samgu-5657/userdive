@@ -1,0 +1,1282 @@
+{
+  "generated": "2026-12-23 12:38:10",
+  "environment": {
+    "per_monitor_dpi_aware_v2": true,
+    "system_dpi": 96,
+    "virtual_screen": {
+      "left": 0,
+      "top": 0,
+      "width": 2560,
+      "height": 1440
+    },
+    "primary_metrics": [
+      2560,
+      1440
+    ],
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "width": 2560,
+        "height": 1440,
+        "dpi": 96,
+        "scale": 1.0
+      }
+    ],
+    "notes": "All coordinates are physical pixels (process is per-monitor DPI aware v2). UIA BoundingRectangle, mss capture and SendInput share this space."
+  },
+  "server": {
+    "model_path": "UI-TARS-1.5-7B.Q8_0.gguf",
+    "modalities": {
+      "vision": true,
+      "video": true,
+      "audio": false
+    },
+    "n_ctx": 32768,
+    "build_info": "b13662-532f04bf6"
+  },
+  "capture": {
+    "monitor_region": {
+      "left": 0,
+      "top": 0,
+      "width": 2560,
+      "height": 1440
+    },
+    "capture_size": [
+      2560,
+      1440
+    ],
+    "capture_equals_region": true,
+    "uia_candidates": 62
+  },
+  "official_references": [
+    "https://github.com/bytedance/UI-TARS/blob/main/README_coordinates.md",
+    "https://github.com/bytedance/UI-TARS/blob/main/codes/ui_tars/action_parser.py",
+    "https://github.com/xlang-ai/OSWorld/blob/main/mm_agents/uitars15_v1.py"
+  ],
+  "prompt_language": "Chinese",
+  "runs": [
+    {
+      "model_input_size": [
+        1708,
+        952
+      ],
+      "expected_image_tokens": 2074,
+      "targets": [
+        {
+          "region": "top-left",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Help",
+          "type_word": "menu",
+          "rect": [
+            355,
+            0,
+            399,
+            35
+          ],
+          "center": [
+            377.0,
+            17.5
+          ],
+          "candidates": 17,
+          "instruction": "Click the \"Help\" menu.",
+          "raw_output": "Thought: 我看到界面顶部的菜单栏了，要找Help菜单的话，它就在最右边。让我把鼠标移过去点一下，这样就能打开帮助选项了。\nAction: click(start_box='(252,12)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 56,
+            "prompt_tokens": 2359,
+            "total_tokens": 2415,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 3.915,
+          "parsed": {
+            "action_text": "click(start_box='(252,12)')",
+            "action_type": "click",
+            "raw_point": [
+              252.0,
+              12.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                645.1,
+                17.3
+              ],
+              "dx": 268.1,
+              "dy": -0.2,
+              "dist": 268.1,
+              "dist_pct_of_diagonal": 9.13,
+              "dx_pct_of_width": 10.47,
+              "dy_pct_of_height": -0.02,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                252.0,
+                12.0
+              ],
+              "dx": -125.0,
+              "dy": -5.5,
+              "dist": 125.1,
+              "dist_pct_of_diagonal": 4.26,
+              "dx_pct_of_width": -4.88,
+              "dy_pct_of_height": -0.38,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                377.7,
+                18.2
+              ],
+              "dx": 0.7,
+              "dy": 0.7,
+              "dist": 1.0,
+              "dist_pct_of_diagonal": 0.03,
+              "dx_pct_of_width": 0.03,
+              "dy_pct_of_height": 0.05,
+              "inside": true
+            }
+          },
+          "verdict": "PASS"
+        },
+        {
+          "region": "top-center",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Go Back (Alt+LeftArrow)",
+          "type_word": "button",
+          "rect": [
+            947,
+            6,
+            969,
+            29
+          ],
+          "center": [
+            958.0,
+            17.5
+          ],
+          "candidates": 3,
+          "instruction": "Click the \"Go Back (Alt+LeftArrow)\" button.",
+          "raw_output": "Thought: 我看到界面顶部有个\"Go\"菜单，这应该就是返回按钮了。虽然任务要求用Alt+LeftArrow快捷键，但既然菜单里就有现成的按钮，那我就直接点击\"Go\"菜单来完成这个任务吧。\nAction: click(start_box='(156,13)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 73,
+            "prompt_tokens": 2365,
+            "total_tokens": 2438,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 4.1,
+          "parsed": {
+            "action_text": "click(start_box='(156,13)')",
+            "action_type": "click",
+            "raw_point": [
+              156.0,
+              13.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                399.4,
+                18.7
+              ],
+              "dx": -558.6,
+              "dy": 1.2,
+              "dist": 558.6,
+              "dist_pct_of_diagonal": 19.02,
+              "dx_pct_of_width": -21.82,
+              "dy_pct_of_height": 0.08,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                156.0,
+                13.0
+              ],
+              "dx": -802.0,
+              "dy": -4.5,
+              "dist": 802.0,
+              "dist_pct_of_diagonal": 27.31,
+              "dx_pct_of_width": -31.33,
+              "dy_pct_of_height": -0.31,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                233.8,
+                19.7
+              ],
+              "dx": -724.2,
+              "dy": 2.2,
+              "dist": 724.2,
+              "dist_pct_of_diagonal": 24.66,
+              "dx_pct_of_width": -28.29,
+              "dy_pct_of_height": 0.15,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "top-right",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Open Agent Focus",
+          "type_word": "button",
+          "rect": [
+            2155,
+            6,
+            2250,
+            29
+          ],
+          "center": [
+            2202.5,
+            17.5
+          ],
+          "candidates": 10,
+          "instruction": "Click the \"Open Agent Focus\" button.",
+          "raw_output": "Thought: 我看到界面顶部有个\"Open Agent Focus\"按钮，这正是我需要点击的。让我把鼠标移过去，点击一下这个按钮，这样就能打开Agent Focus了。\nAction: click(start_box='(1470,13)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 59,
+            "prompt_tokens": 2361,
+            "total_tokens": 2420,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 3.944,
+          "parsed": {
+            "action_text": "click(start_box='(1470,13)')",
+            "action_type": "click",
+            "raw_point": [
+              1470.0,
+              13.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                3763.2,
+                18.7
+              ],
+              "dx": 1560.7,
+              "dy": 1.2,
+              "dist": 1560.7,
+              "dist_pct_of_diagonal": 53.14,
+              "dx_pct_of_width": 60.96,
+              "dy_pct_of_height": 0.08,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                1470.0,
+                13.0
+              ],
+              "dx": -732.5,
+              "dy": -4.5,
+              "dist": 732.5,
+              "dist_pct_of_diagonal": 24.94,
+              "dx_pct_of_width": -28.61,
+              "dy_pct_of_height": -0.31,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                2203.3,
+                19.7
+              ],
+              "dx": 0.8,
+              "dy": 2.2,
+              "dist": 2.3,
+              "dist_pct_of_diagonal": 0.08,
+              "dx_pct_of_width": 0.03,
+              "dy_pct_of_height": 0.15,
+              "inside": true
+            }
+          },
+          "verdict": "PASS"
+        },
+        {
+          "region": "middle-left",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "F",
+          "type_word": "item",
+          "rect": [
+            246,
+            731,
+            268,
+            756
+          ],
+          "center": [
+            257.0,
+            743.5
+          ],
+          "candidates": 14,
+          "instruction": "Click the \"F\" item.",
+          "raw_output": "Thought: 我看到界面左侧有个\"Find in File\"按钮，这正是我需要的。点击它就能打开搜索功能，让我快速定位到\"F\"相关的项。现在我就点击这个按钮开始搜索。\nAction: click(start_box='(142,492)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 64,
+            "prompt_tokens": 2359,
+            "total_tokens": 2423,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 3.995,
+          "parsed": {
+            "action_text": "click(start_box='(142,492)')",
+            "action_type": "click",
+            "raw_point": [
+              142.0,
+              492.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                363.5,
+                708.5
+              ],
+              "dx": 106.5,
+              "dy": -35.0,
+              "dist": 112.1,
+              "dist_pct_of_diagonal": 3.82,
+              "dx_pct_of_width": 4.16,
+              "dy_pct_of_height": -2.43,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                142.0,
+                492.0
+              ],
+              "dx": -115.0,
+              "dy": -251.5,
+              "dist": 276.5,
+              "dist_pct_of_diagonal": 9.42,
+              "dx_pct_of_width": -4.49,
+              "dy_pct_of_height": -17.47,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                212.8,
+                744.2
+              ],
+              "dx": -44.2,
+              "dy": 0.7,
+              "dist": 44.2,
+              "dist_pct_of_diagonal": 1.5,
+              "dx_pct_of_width": -1.73,
+              "dy_pct_of_height": 0.05,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "center",
+          "verdict": "NO_UIA_TARGET"
+        },
+        {
+          "region": "middle-right",
+          "verdict": "NO_UIA_TARGET"
+        },
+        {
+          "region": "bottom-left",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "No Problems",
+          "type_word": "button",
+          "rect": [
+            125,
+            1416,
+            191,
+            1438
+          ],
+          "center": [
+            158.0,
+            1427.0
+          ],
+          "candidates": 6,
+          "instruction": "Click the \"No Problems\" button.",
+          "raw_output": "Thought: 我仔细观察了当前界面，发现这里并没有\"无问题\"按钮。看来我需要调整一下思路，先向用户说明这个情况，看看他们是否需要我帮忙完成其他任务。\nAction: finished(content='我仔细查看了当前界面，发现并没有找到名为\\\"No Problems\\\"的按钮。看来这个任务暂时无法完成，我需要向用户说明这个情况。')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 83,
+            "prompt_tokens": 2360,
+            "total_tokens": 2443,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 4.253,
+          "parsed": {
+            "action_text": "finished(content='我仔细查看了当前界面，发现并没有找到名为\\\"No Problems\\\"的按钮。看来这个任务暂时无法完成，我需要向用户说明这个情况。')",
+            "action_type": "finished",
+            "raw_point": null,
+            "format": null
+          },
+          "verdict": "PARSE_FAILED"
+        },
+        {
+          "region": "bottom-center",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Always deny",
+          "type_word": "button",
+          "rect": [
+            1063,
+            1247,
+            1161,
+            1278
+          ],
+          "center": [
+            1112.0,
+            1262.5
+          ],
+          "candidates": 6,
+          "instruction": "Click the \"Always deny\" button.",
+          "raw_output": "Thought: 我看到界面底部弹出了一个权限确认框，里面有几个按钮。根据任务要求，我需要点击\"Always deny\"按钮来拒绝这个请求。这个按钮就在对话框的右下角，我现在就去点击它。\nAction: click(start_box='(754,835)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 70,
+            "prompt_tokens": 2360,
+            "total_tokens": 2430,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 4.092,
+          "parsed": {
+            "action_text": "click(start_box='(754,835)')",
+            "action_type": "click",
+            "raw_point": [
+              754.0,
+              835.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                1930.2,
+                1202.4
+              ],
+              "dx": 818.2,
+              "dy": -60.1,
+              "dist": 820.4,
+              "dist_pct_of_diagonal": 27.93,
+              "dx_pct_of_width": 31.96,
+              "dy_pct_of_height": -4.17,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                754.0,
+                835.0
+              ],
+              "dx": -358.0,
+              "dy": -427.5,
+              "dist": 557.6,
+              "dist_pct_of_diagonal": 18.98,
+              "dx_pct_of_width": -13.98,
+              "dy_pct_of_height": -29.69,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                1130.1,
+                1263.0
+              ],
+              "dx": 18.1,
+              "dy": 0.5,
+              "dist": 18.1,
+              "dist_pct_of_diagonal": 0.62,
+              "dx_pct_of_width": 0.71,
+              "dy_pct_of_height": 0.04,
+              "inside": true
+            }
+          },
+          "verdict": "PASS"
+        },
+        {
+          "region": "bottom-right",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Cancel",
+          "type_word": "button",
+          "rect": [
+            1954,
+            1294,
+            1997,
+            1317
+          ],
+          "center": [
+            1975.5,
+            1305.5
+          ],
+          "candidates": 6,
+          "instruction": "Click the \"Cancel\" button.",
+          "raw_output": "Thought: 我看到界面底部有个弹窗，里面有个\"Cancel\"按钮。既然任务要求点击取消按钮，那我就直接点击这个按钮好了。这样应该能关闭当前的弹窗。\nAction: click(start_box='(1326,861)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 62,
+            "prompt_tokens": 2359,
+            "total_tokens": 2421,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 3.975,
+          "parsed": {
+            "action_text": "click(start_box='(1326,861)')",
+            "action_type": "click",
+            "raw_point": [
+              1326.0,
+              861.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                3394.6,
+                1239.8
+              ],
+              "dx": 1419.1,
+              "dy": -65.7,
+              "dist": 1420.6,
+              "dist_pct_of_diagonal": 48.36,
+              "dx_pct_of_width": 55.43,
+              "dy_pct_of_height": -4.56,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                1326.0,
+                861.0
+              ],
+              "dx": -649.5,
+              "dy": -444.5,
+              "dist": 787.0,
+              "dist_pct_of_diagonal": 26.8,
+              "dx_pct_of_width": -25.37,
+              "dy_pct_of_height": -30.87,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                1987.4,
+                1302.4
+              ],
+              "dx": 11.9,
+              "dy": -3.1,
+              "dist": 12.4,
+              "dist_pct_of_diagonal": 0.42,
+              "dx_pct_of_width": 0.47,
+              "dy_pct_of_height": -0.22,
+              "inside": true
+            }
+          },
+          "verdict": "PASS"
+        }
+      ],
+      "measured_prompt_tokens_with_image": 2359,
+      "measured_prompt_tokens_text_only": 278,
+      "measured_image_tokens_incl_markers": 2081
+    },
+    {
+      "model_input_size": [
+        1232,
+        672
+      ],
+      "expected_image_tokens": 1056,
+      "targets": [
+        {
+          "region": "top-left",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Help",
+          "type_word": "menu",
+          "rect": [
+            355,
+            0,
+            399,
+            35
+          ],
+          "center": [
+            377.0,
+            17.5
+          ],
+          "candidates": 17,
+          "instruction": "Click the \"Help\" menu.",
+          "raw_output": "Thought: 让我看看界面...啊,在顶部菜单栏找到了\"Help\"选项。这正是我要找的,现在我只需要点击它就能打开帮助菜单了。这个位置很好找,就在菜单栏的最右侧。\nAction: click(start_box='(181,13)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 67,
+            "prompt_tokens": 1341,
+            "total_tokens": 1408,
+            "prompt_tokens_details": {
+              "cached_tokens": 276
+            }
+          },
+          "latency_s": 1.809,
+          "parsed": {
+            "action_text": "click(start_box='(181,13)')",
+            "action_type": "click",
+            "raw_point": [
+              181.0,
+              13.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                463.4,
+                18.7
+              ],
+              "dx": 86.4,
+              "dy": 1.2,
+              "dist": 86.4,
+              "dist_pct_of_diagonal": 2.94,
+              "dx_pct_of_width": 3.37,
+              "dy_pct_of_height": 0.08,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                181.0,
+                13.0
+              ],
+              "dx": -196.0,
+              "dy": -4.5,
+              "dist": 196.1,
+              "dist_pct_of_diagonal": 6.67,
+              "dx_pct_of_width": -7.66,
+              "dy_pct_of_height": -0.31,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                376.1,
+                27.9
+              ],
+              "dx": -0.9,
+              "dy": 10.4,
+              "dist": 10.4,
+              "dist_pct_of_diagonal": 0.35,
+              "dx_pct_of_width": -0.04,
+              "dy_pct_of_height": 0.72,
+              "inside": true
+            }
+          },
+          "verdict": "PASS"
+        },
+        {
+          "region": "top-center",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Go Back (Alt+LeftArrow)",
+          "type_word": "button",
+          "rect": [
+            947,
+            6,
+            969,
+            29
+          ],
+          "center": [
+            958.0,
+            17.5
+          ],
+          "candidates": 3,
+          "instruction": "Click the \"Go Back (Alt+LeftArrow)\" button.",
+          "raw_output": "Thought: 我看到界面上有个\"Alt+LeftArrow\"的按钮，这应该就是返回按钮了。虽然它没有明确标出\"返回\"字样，但根据Alt+左箭头的快捷键提示，这确实是我要找的返回按钮。现在我需要点击它来完成返回操作。\nAction: click(start_box='(104,13)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 83,
+            "prompt_tokens": 1347,
+            "total_tokens": 1430,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 2.024,
+          "parsed": {
+            "action_text": "click(start_box='(104,13)')",
+            "action_type": "click",
+            "raw_point": [
+              104.0,
+              13.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                266.2,
+                18.7
+              ],
+              "dx": -691.8,
+              "dy": 1.2,
+              "dist": 691.8,
+              "dist_pct_of_diagonal": 23.55,
+              "dx_pct_of_width": -27.02,
+              "dy_pct_of_height": 0.08,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                104.0,
+                13.0
+              ],
+              "dx": -854.0,
+              "dy": -4.5,
+              "dist": 854.0,
+              "dist_pct_of_diagonal": 29.08,
+              "dx_pct_of_width": -33.36,
+              "dy_pct_of_height": -0.31,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                216.1,
+                27.9
+              ],
+              "dx": -741.9,
+              "dy": 10.4,
+              "dist": 742.0,
+              "dist_pct_of_diagonal": 25.26,
+              "dx_pct_of_width": -28.98,
+              "dy_pct_of_height": 0.72,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "top-right",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Open Agent Focus",
+          "type_word": "button",
+          "rect": [
+            2155,
+            6,
+            2250,
+            29
+          ],
+          "center": [
+            2202.5,
+            17.5
+          ],
+          "candidates": 10,
+          "instruction": "Click the \"Open Agent Focus\" button.",
+          "raw_output": "Thought: 我看到界面右上角有个\"Open Agent Focus\"按钮，这正是我需要点击的。让我把鼠标移过去，点击一下这个按钮，这样就能完成任务了。\nAction: click(start_box='(1107,8)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 59,
+            "prompt_tokens": 1343,
+            "total_tokens": 1402,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 1.737,
+          "parsed": {
+            "action_text": "click(start_box='(1107,8)')",
+            "action_type": "click",
+            "raw_point": [
+              1107.0,
+              8.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                2833.9,
+                11.5
+              ],
+              "dx": 631.4,
+              "dy": -6.0,
+              "dist": 631.4,
+              "dist_pct_of_diagonal": 21.5,
+              "dx_pct_of_width": 24.66,
+              "dy_pct_of_height": -0.42,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                1107.0,
+                8.0
+              ],
+              "dx": -1095.5,
+              "dy": -9.5,
+              "dist": 1095.5,
+              "dist_pct_of_diagonal": 37.3,
+              "dx_pct_of_width": -42.79,
+              "dy_pct_of_height": -0.66,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                2300.3,
+                17.1
+              ],
+              "dx": 97.8,
+              "dy": -0.4,
+              "dist": 97.8,
+              "dist_pct_of_diagonal": 3.33,
+              "dx_pct_of_width": 3.82,
+              "dy_pct_of_height": -0.02,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "middle-left",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "F",
+          "type_word": "item",
+          "rect": [
+            246,
+            731,
+            268,
+            756
+          ],
+          "center": [
+            257.0,
+            743.5
+          ],
+          "candidates": 14,
+          "instruction": "Click the \"F\" item.",
+          "raw_output": "Thought: 我看到界面上有个\"Allow\"按钮，这应该就是我要点击的\"F\"项了。让我点击它来完成这个任务吧。\nAction: click(start_box='(416,589)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 52,
+            "prompt_tokens": 1341,
+            "total_tokens": 1393,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 1.653,
+          "parsed": {
+            "action_text": "click(start_box='(416,589)')",
+            "action_type": "click",
+            "raw_point": [
+              416.0,
+              589.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                1065.0,
+                848.2
+              ],
+              "dx": 808.0,
+              "dy": 104.7,
+              "dist": 814.7,
+              "dist_pct_of_diagonal": 27.74,
+              "dx_pct_of_width": 31.56,
+              "dy_pct_of_height": 7.27,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                416.0,
+                589.0
+              ],
+              "dx": 159.0,
+              "dy": -154.5,
+              "dist": 221.7,
+              "dist_pct_of_diagonal": 7.55,
+              "dx_pct_of_width": 6.21,
+              "dy_pct_of_height": -10.73,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                864.4,
+                1262.1
+              ],
+              "dx": 607.4,
+              "dy": 518.6,
+              "dist": 798.7,
+              "dist_pct_of_diagonal": 27.19,
+              "dx_pct_of_width": 23.73,
+              "dy_pct_of_height": 36.02,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "center",
+          "verdict": "NO_UIA_TARGET"
+        },
+        {
+          "region": "middle-right",
+          "verdict": "NO_UIA_TARGET"
+        },
+        {
+          "region": "bottom-left",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "No Problems",
+          "type_word": "button",
+          "rect": [
+            125,
+            1416,
+            191,
+            1438
+          ],
+          "center": [
+            158.0,
+            1427.0
+          ],
+          "candidates": 6,
+          "instruction": "Click the \"No Problems\" button.",
+          "raw_output": "Thought: 我看到界面底部有个弹窗，上面写着\"Your approval is required to continue\"。要继续操作的话，我得先处理这个弹窗。弹窗里有个紫色的\"Allow\"按钮，我需要点击它来确认我的操作权限。\nAction: click(start_box='(414,589)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 75,
+            "prompt_tokens": 1342,
+            "total_tokens": 1417,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 1.945,
+          "parsed": {
+            "action_text": "click(start_box='(414,589)')",
+            "action_type": "click",
+            "raw_point": [
+              414.0,
+              589.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                1059.8,
+                848.2
+              ],
+              "dx": 901.8,
+              "dy": -578.8,
+              "dist": 1071.6,
+              "dist_pct_of_diagonal": 36.48,
+              "dx_pct_of_width": 35.23,
+              "dy_pct_of_height": -40.2,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                414.0,
+                589.0
+              ],
+              "dx": 256.0,
+              "dy": -838.0,
+              "dist": 876.2,
+              "dist_pct_of_diagonal": 29.83,
+              "dx_pct_of_width": 10.0,
+              "dy_pct_of_height": -58.19,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                860.3,
+                1262.1
+              ],
+              "dx": 702.3,
+              "dy": -164.9,
+              "dist": 721.4,
+              "dist_pct_of_diagonal": 24.56,
+              "dx_pct_of_width": 27.43,
+              "dy_pct_of_height": -11.45,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "bottom-center",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Always deny",
+          "type_word": "button",
+          "rect": [
+            1063,
+            1247,
+            1161,
+            1278
+          ],
+          "center": [
+            1112.0,
+            1262.5
+          ],
+          "candidates": 6,
+          "instruction": "Click the \"Always deny\" button.",
+          "raw_output": "Thought: 我看到界面底部弹出了一个请求确认的对话框，里面有个\"Always deny\"按钮。为了完成任务，我需要点击这个按钮来拒绝这个请求。这个按钮就在对话框的中间位置，很容易找到。\nAction: click(start_box='(448,591)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 69,
+            "prompt_tokens": 1342,
+            "total_tokens": 1411,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 1.867,
+          "parsed": {
+            "action_text": "click(start_box='(448,591)')",
+            "action_type": "click",
+            "raw_point": [
+              448.0,
+              591.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                1146.9,
+                851.0
+              ],
+              "dx": 34.9,
+              "dy": -411.5,
+              "dist": 412.9,
+              "dist_pct_of_diagonal": 14.06,
+              "dx_pct_of_width": 1.36,
+              "dy_pct_of_height": -28.57,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                448.0,
+                591.0
+              ],
+              "dx": -664.0,
+              "dy": -671.5,
+              "dist": 944.4,
+              "dist_pct_of_diagonal": 32.15,
+              "dx_pct_of_width": -25.94,
+              "dy_pct_of_height": -46.63,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                930.9,
+                1266.4
+              ],
+              "dx": -181.1,
+              "dy": 3.9,
+              "dist": 181.1,
+              "dist_pct_of_diagonal": 6.17,
+              "dx_pct_of_width": -7.07,
+              "dy_pct_of_height": 0.27,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        },
+        {
+          "region": "bottom-right",
+          "window": "Untitled (Workspace) - Kiro",
+          "name": "Cancel",
+          "type_word": "button",
+          "rect": [
+            1954,
+            1294,
+            1997,
+            1317
+          ],
+          "center": [
+            1975.5,
+            1305.5
+          ],
+          "candidates": 6,
+          "instruction": "Click the \"Cancel\" button.",
+          "raw_output": "Thought: 我看到界面底部有个弹窗，上面有个\"Cancel\"按钮。要完成任务很简单，我只需要把鼠标移到这个按钮上点一下就行了。这个按钮就在弹窗的右下角，很容易找到。\nAction: click(start_box='(967,633)')",
+          "finish_reason": "stop",
+          "usage": {
+            "completion_tokens": 67,
+            "prompt_tokens": 1341,
+            "total_tokens": 1408,
+            "prompt_tokens_details": {
+              "cached_tokens": 269
+            }
+          },
+          "latency_s": 1.845,
+          "parsed": {
+            "action_text": "click(start_box='(967,633)')",
+            "action_type": "click",
+            "raw_point": [
+              967.0,
+              633.0
+            ],
+            "format": "start_box (x,y)"
+          },
+          "hypotheses": {
+            "A_relative_1000": {
+              "screen": [
+                2475.5,
+                911.5
+              ],
+              "dx": 500.0,
+              "dy": -394.0,
+              "dist": 636.6,
+              "dist_pct_of_diagonal": 21.67,
+              "dx_pct_of_width": 19.53,
+              "dy_pct_of_height": -27.36,
+              "inside": false
+            },
+            "B_capture_pixels": {
+              "screen": [
+                967.0,
+                633.0
+              ],
+              "dx": -1008.5,
+              "dy": -672.5,
+              "dist": 1212.2,
+              "dist_pct_of_diagonal": 41.27,
+              "dx_pct_of_width": -39.39,
+              "dy_pct_of_height": -46.7,
+              "inside": false
+            },
+            "C_model_input_pixels": {
+              "screen": [
+                2009.4,
+                1356.4
+              ],
+              "dx": 33.9,
+              "dy": 50.9,
+              "dist": 61.2,
+              "dist_pct_of_diagonal": 2.08,
+              "dx_pct_of_width": 1.32,
+              "dy_pct_of_height": 3.54,
+              "inside": false
+            }
+          },
+          "verdict": "FAIL"
+        }
+      ],
+      "measured_prompt_tokens_with_image": 1341,
+      "measured_prompt_tokens_text_only": 278,
+      "measured_image_tokens_incl_markers": 1063
+    }
+  ],
+  "crop_test": {
+    "crop_box_capture_px": [
+      1920,
+      0,
+      2560,
+      360
+    ],
+    "targets": [
+      {
+        "name": "Customize Layout...",
+        "type_word": "button",
+        "rect": [
+          2257,
+          6,
+          2280,
+          29
+        ],
+        "center": [
+          2268.5,
+          17.5
+        ],
+        "model_input_size": [
+          1204,
+          672
+        ],
+        "instruction": "Click the \"Customize Layout...\" button.",
+        "raw_output": "Thought: 我看到界面右上角有个三条横线的菜单按钮，这应该就是我要找的入口了。点击它应该能展开更多选项，让我看看里面有没有\"Customize Layout...\"这个按钮。\nAction: click(start_box='(1162,95)')",
+        "parsed": {
+          "action_text": "click(start_box='(1162,95)')",
+          "action_type": "click",
+          "raw_point": [
+            1162.0,
+            95.0
+          ],
+          "format": "start_box (x,y)"
+        },
+        "C_model_input_pixels_via_crop_to_screen": {
+          "screen": [
+            2537.7,
+            50.9
+          ],
+          "dx": 269.2,
+          "dy": 33.4,
+          "dist": 271.2,
+          "dist_pct_of_diagonal": 9.23,
+          "dx_pct_of_width": 10.51,
+          "dy_pct_of_height": 2.32,
+          "inside": false
+        },
+        "A_relative_1000_of_crop": {
+          "screen": [
+            2663.7,
+            34.2
+          ],
+          "dx": 395.2,
+          "dy": 16.7,
+          "dist": 395.5,
+          "dist_pct_of_diagonal": 13.47,
+          "dx_pct_of_width": 15.44,
+          "dy_pct_of_height": 1.16,
+          "inside": false
+        },
+        "verdict": "FAIL"
+      }
+    ]
+  },
+  "summary": {
+    "A_relative_1000": {
+      "n": 13,
+      "inside": 0,
+      "median_dist_px": 636.6,
+      "max_dist_px": 1560.7
+    },
+    "B_capture_pixels": {
+      "n": 13,
+      "inside": 0,
+      "median_dist_px": 787.0,
+      "max_dist_px": 1212.2
+    },
+    "C_model_input_pixels": {
+      "n": 13,
+      "inside": 5,
+      "median_dist_px": 61.2,
+      "max_dist_px": 798.7
+    },
+    "raw_x_ratio_between_sizes": {
+      "expected_if_model_pixels": 1.386,
+      "expected_if_relative_or_capture": 1.0,
+      "observed": [
+        1.392,
+        1.5,
+        1.328,
+        0.341,
+        1.683,
+        1.371
+      ],
+      "observed_median": 1.382
+    },
+    "best_hypothesis": "C_model_input_pixels",
+    "verdict_counts": {
+      "PASS": 5,
+      "FAIL": 8,
+      "NO_UIA_TARGET": 4,
+      "PARSE_FAILED": 1
+    }
+  }
+}

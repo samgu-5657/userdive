@@ -1,0 +1,31 @@
+gate {'waited_s': 5.0, 'quiet_s': 5.0}
+observer 20:46:06.740 .. 20:46:14.963
+test phase 20:46:11.822 .. 20:46:13.941 (2.1 s)
+  input testing agent = 20
+  input testing physical = 230
+  input testing sim = 24
+PHYSICAL during/after test: first 20:46:12.038 last 20:46:13.941 {'mouse_move': 226, 'mouse_button': 4}
+
+=== test_live_safety_fixes patched=True {'passed': 5, 'failed': 1}
+  test_00_focus_test_window: passed
+  test_01_pause_releases_keys_and_buttons: passed
+  test_02_detected_takeover_releases_keys_and_buttons: passed | ['cursor_position(mouse moved by the user from (892, 481) to (952, 511); injected_is_user=False)']
+  test_03_pause_hotkey_releases_and_resumes: passed | ['system_hotkey(pause_hotkey_fired; injected_is_user=False)', 'system_hotkey(pause_hotkey_fired; injected_is_user=False)']
+  test_04_emergency_stop_releases_and_refuses_everything: passed | ['system_hotkey(emergency stop hotkey; injected_is_user=False)']
+  test_05_reads_work_and_writes_are_refused_while_halted[pause-paused]: failed
+  detections {'cursor_position': 1, 'system_hotkey': 3}
+  hooks installed=2 ok=True alive_s=0.47086334228515625 agent_events monitor=20 observer=20 final={'agent_events': 20, 'foreign_injected_events': 24, 'physical_events': 24, 'errors': 0, 'injected_is_user': False, 'healthy': True, 'hooks': 2}
+
+TOTAL {'passed': 5, 'failed': 1, 'det:cursor_position': 1, 'det:system_hotkey': 3}
+cursor_restore {'physical_events_since_test_start': 230, 'test_start_cursor': [1094, 1212], 'cursor_before_restore': [1134, 1265], 'attempted': False, 'reason': 'physical input seen; cursor left alone', 'cursor_after': [1134, 1265]}
+test_start {'t': 1798249571.822588, 'cursor': [1094, 1212], 'foreground': ['Kiro.exe', 'Chrome_WidgetWin_1']}
+test_end {'t': 1798249573.9412575, 'cursor': [1134, 1265], 'foreground': ['Kiro.exe', 'Chrome_WidgetWin_1']}
+agent_input_targets {'key|python.exe|LCATestWindow': 4, 'mouse_button|python.exe|LCATestWindow': 4}
+still_down [] async_down [] callback_errors 0 foreground_at_end ['Kiro.exe', 'Chrome_WidgetWin_1']
+alt_events:
+  20:46:12.639 sim down fg=python.exe LCA Test Window
+  20:46:12.641 sim up fg=python.exe LCA Test Window
+  20:46:12.642 sim down fg=python.exe LCA Test Window
+  20:46:12.644 sim up fg=python.exe LCA Test Window
+  20:46:12.652 sim down fg=python.exe LCA Test Window
+  20:46:12.654 sim up fg=python.exe LCA Test Window

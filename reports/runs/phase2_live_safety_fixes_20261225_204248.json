@@ -1,0 +1,82 @@
+{
+  "run_id": "20261225_204248",
+  "tests": {
+    "test_00_focus_test_window": {
+      "method": "already_foreground",
+      "ms": 0.067,
+      "seconds": 0.0
+    },
+    "test_01_pause_releases_keys_and_buttons": {
+      "seconds": 0.044
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "original_foreground": {
+    "hwnd": 18942004,
+    "title": "Preview 7c387735-d174-4444-ad1a-abb064a003ee.md - Untitled (Workspace) - Kiro"
+  },
+  "text_input_method": "unicode",
+  "unexpected_halt_at_end": true,
+  "restored_foreground": true,
+  "foreground_at_end": "Preview 7c387735-d174-4444-ad1a-abb064a003ee.md - Untitled (Workspace) - Kiro",
+  "held_at_end": {
+    "lbutton": false,
+    "shift": false,
+    "ctrl": false,
+    "alt": false,
+    "f13": false
+  },
+  "clipboard_unchanged": true,
+  "suite_seconds": 0.21,
+  "metrics": {
+    "actions": {
+      "focus_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.067,
+        "p50_ms": 0.067,
+        "p95_ms": 0.067,
+        "max_ms": 0.067,
+        "errors": []
+      },
+      "move": {
+        "count": 1,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      }
+    },
+    "executed": 1,
+    "failed": 0,
+    "failure_rate": 0.0
+  },
+  "safety_events": [
+    {
+      "t": 1798249368.3347373,
+      "event": "input_monitor",
+      "detail": "started"
+    },
+    {
+      "t": 1798249368.3407743,
+      "event": "takeover",
+      "detail": "physical mouse move"
+    }
+  ]
+}

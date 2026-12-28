@@ -1,0 +1,19 @@
+# Local Model Client configuration. Only local endpoints are accepted (loopback; private LAN
+# only with allow_lan = true). There is no cloud fallback.
+# Environment overrides: LCA_MODEL_BASE_URL, LCA_MODEL_API_KEY, LCA_MODEL_ID.
+[model_client]
+base_url = "http://127.0.0.1:8080/v1"
+# api_key = ""            # optional (llama-server --api-key); prefer the LCA_MODEL_API_KEY env var
+# model = ""              # optional; default = first id reported by GET /v1/models
+connect_timeout = 5.0
+read_timeout = 180.0
+write_timeout = 30.0
+health_timeout = 5.0
+stream = true
+max_retries = 2
+retry_backoff = 0.5
+allow_lan = false
+raw_log_dir = "logs/model_calls"
+image_max_tokens = 2116   # llama.cpp default cap for Qwen-VL images
+image_min_tokens = 1024   # grounding needs >= 1024 image tokens
+capability_cache_s = 30.0

@@ -1,0 +1,427 @@
+{
+  "generated": "2026-12-23 12:59:28",
+  "server": {
+    "model_id": "UI-TARS-1.5-7B.Q8_0.gguf",
+    "model_path": "UI-TARS-1.5-7B.Q8_0.gguf",
+    "vision": true,
+    "n_ctx": 32768,
+    "build": "b13662-532f04bf6",
+    "endpoint_latency_ms": {
+      "health": 3.27,
+      "models": 0.37,
+      "props": 0.39
+    }
+  },
+  "vram_before": {
+    "llama_server_pids": [
+      20972
+    ],
+    "llama_server_dedicated_MiB": {
+      "20972": 11841.7
+    },
+    "adapter_dedicated_MiB": {
+      "luid_0x00000000_0x000184BB_phys_0": 12969.6
+    },
+    "source": "PDH \\GPU Process Memory(*)\\Dedicated Usage (WDDM, vendor-neutral)"
+  },
+  "text_nonstream": [
+    {
+      "latency_s": 0.643,
+      "first_token_s": null,
+      "headers_s": null,
+      "tokens_per_second": 83.15004997154963,
+      "completion_tokens": 52,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 52,
+        "total_tokens": 77,
+        "cached_tokens": 15
+      },
+      "timings": {
+        "prompt_n": 10,
+        "prompt_ms": 20.313,
+        "prompt_per_second": 492.2955742627874,
+        "predicted_n": 52,
+        "predicted_ms": 613.349,
+        "predicted_per_second": 83.15004997154963,
+        "cache_n": 15
+      },
+      "images": [],
+      "content": "长城，是世界文化遗产，是中华民族的象征，是世界建筑史上的奇迹。它蜿蜒于崇山峻岭之间，是古代劳动人民智慧和汗水的结晶。长城不仅是中国的骄傲，也是全人类的宝贵财富。"
+    },
+    {
+      "latency_s": 0.627,
+      "first_token_s": null,
+      "headers_s": null,
+      "tokens_per_second": 83.69519195738437,
+      "completion_tokens": 52,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 52,
+        "total_tokens": 77,
+        "cached_tokens": 24
+      },
+      "timings": {
+        "prompt_n": 1,
+        "prompt_ms": 12.217,
+        "prompt_per_second": 81.85315543914217,
+        "predicted_n": 52,
+        "predicted_ms": 609.354,
+        "predicted_per_second": 83.69519195738437,
+        "cache_n": 24
+      },
+      "images": [],
+      "content": "长城，是世界文化遗产，是中华民族的象征，是世界建筑史上的奇迹。它蜿蜒于崇山峻岭之间，是古代劳动人民智慧和汗水的结晶。长城不仅是中国的骄傲，也是全人类的宝贵财富。"
+    },
+    {
+      "latency_s": 0.624,
+      "first_token_s": null,
+      "headers_s": null,
+      "tokens_per_second": 83.51250313171886,
+      "completion_tokens": 52,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 52,
+        "total_tokens": 77,
+        "cached_tokens": 24
+      },
+      "timings": {
+        "prompt_n": 1,
+        "prompt_ms": 12.315,
+        "prompt_per_second": 81.20178643930167,
+        "predicted_n": 52,
+        "predicted_ms": 610.687,
+        "predicted_per_second": 83.51250313171886,
+        "cache_n": 24
+      },
+      "images": [],
+      "content": "长城，是世界文化遗产，是中华民族的象征，是世界建筑史上的奇迹。它蜿蜒于崇山峻岭之间，是古代劳动人民智慧和汗水的结晶。长城不仅是中国的骄傲，也是全人类的宝贵财富。"
+    }
+  ],
+  "text_stream": [
+    {
+      "latency_s": 0.623,
+      "first_token_s": 0.013,
+      "headers_s": 0.001,
+      "tokens_per_second": 83.60546091198803,
+      "completion_tokens": 52,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 52,
+        "total_tokens": 77,
+        "cached_tokens": 24
+      },
+      "timings": {
+        "prompt_n": 1,
+        "prompt_ms": 12.495,
+        "prompt_per_second": 80.03201280512205,
+        "predicted_n": 52,
+        "predicted_ms": 610.008,
+        "predicted_per_second": 83.60546091198803,
+        "cache_n": 24
+      },
+      "images": [],
+      "content": "长城，是世界文化遗产，是中华民族的象征，是世界建筑史上的奇迹。它蜿蜒于崇山峻岭之间，是古代劳动人民智慧和汗水的结晶。长城不仅是中国的骄傲，也是全人类的宝贵财富。"
+    },
+    {
+      "latency_s": 0.636,
+      "first_token_s": 0.027,
+      "headers_s": 0.014,
+      "tokens_per_second": 83.6460492822841,
+      "completion_tokens": 52,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 52,
+        "total_tokens": 77,
+        "cached_tokens": 24
+      },
+      "timings": {
+        "prompt_n": 1,
+        "prompt_ms": 12.795,
+        "prompt_per_second": 78.15552950371239,
+        "predicted_n": 52,
+        "predicted_ms": 609.712,
+        "predicted_per_second": 83.6460492822841,
+        "cache_n": 24
+      },
+      "images": [],
+      "content": "长城，是世界文化遗产，是中华民族的象征，是世界建筑史上的奇迹。它蜿蜒于崇山峻岭之间，是古代劳动人民智慧和汗水的结晶。长城不仅是中国的骄傲，也是全人类的宝贵财富。"
+    }
+  ],
+  "vram_after_text": {
+    "llama_server_pids": [
+      20972
+    ],
+    "llama_server_dedicated_MiB": {
+      "20972": 11841.7
+    },
+    "adapter_dedicated_MiB": {
+      "luid_0x00000000_0x000184BB_phys_0": 12968.9
+    },
+    "source": "PDH \\GPU Process Memory(*)\\Dedicated Usage (WDDM, vendor-neutral)"
+  },
+  "images": {
+    "png": {
+      "mime": "image/png",
+      "original_size": [
+        2560,
+        1440
+      ],
+      "sent_size": [
+        1708,
+        952
+      ],
+      "bytes": 175458,
+      "source": "C:\\Users\\samgu\\Desktop\\kiro工作区\\reports\\calibration_screenshot.png",
+      "resized": true,
+      "expected_tokens": 2074,
+      "server_may_rescale": false
+    },
+    "jpeg_small": {
+      "mime": "image/jpeg",
+      "original_size": [
+        2560,
+        1440
+      ],
+      "sent_size": [
+        1232,
+        672
+      ],
+      "bytes": 66704,
+      "source": "C:\\Users\\samgu\\Desktop\\kiro工作区\\reports\\calibration_screenshot.png",
+      "resized": true,
+      "expected_tokens": 1056,
+      "server_may_rescale": false
+    }
+  },
+  "vision": {
+    "png_first": {
+      "latency_s": 1.047,
+      "first_token_s": null,
+      "headers_s": null,
+      "tokens_per_second": 80.35469988536741,
+      "completion_tokens": 80,
+      "finish_reason": "length",
+      "usage": {
+        "prompt_tokens": 2102,
+        "completion_tokens": 80,
+        "total_tokens": 2182,
+        "cached_tokens": 2090
+      },
+      "timings": {
+        "prompt_n": 12,
+        "prompt_ms": 22.429,
+        "prompt_per_second": 535.0216237906283,
+        "predicted_n": 80,
+        "predicted_ms": 983.141,
+        "predicted_per_second": 80.35469988536741,
+        "cache_n": 2090
+      },
+      "images": [
+        {
+          "mime": "image/png",
+          "width": 1708,
+          "height": 952,
+          "bytes": 175458,
+          "aligned_to_patch_grid": true,
+          "tokens_if_not_rescaled": 2074
+        }
+      ],
+      "content": "A screenshot of a software interface displaying a terminal window with a command prompt and some text output. The terminal window is part of a larger application window with various menu options and buttons on the left side. The text output includes several lines of code and messages related to a ca"
+    },
+    "png_same_image_new_question": {
+      "latency_s": 0.06,
+      "first_token_s": null,
+      "headers_s": null,
+      "tokens_per_second": 79.53551260637875,
+      "completion_tokens": 2,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 2112,
+        "completion_tokens": 2,
+        "total_tokens": 2114,
+        "cached_tokens": 2090
+      },
+      "timings": {
+        "prompt_n": 22,
+        "prompt_ms": 22.71,
+        "prompt_per_second": 968.7362395420519,
+        "predicted_n": 2,
+        "predicted_ms": 12.573,
+        "predicted_per_second": 79.53551260637875,
+        "cache_n": 2090
+      },
+      "images": [
+        {
+          "mime": "image/png",
+          "width": 1708,
+          "height": 952,
+          "bytes": 175458,
+          "aligned_to_patch_grid": true,
+          "tokens_if_not_rescaled": 2074
+        }
+      ],
+      "content": "Allow"
+    },
+    "png_stream_same_image": {
+      "latency_s": 1.021,
+      "first_token_s": 0.044,
+      "headers_s": 0.024,
+      "tokens_per_second": 80.88005692317931,
+      "completion_tokens": 80,
+      "finish_reason": "length",
+      "usage": {
+        "prompt_tokens": 2102,
+        "completion_tokens": 80,
+        "total_tokens": 2182,
+        "cached_tokens": 2090
+      },
+      "timings": {
+        "prompt_n": 12,
+        "prompt_ms": 19.713,
+        "prompt_per_second": 608.7353523055851,
+        "predicted_n": 80,
+        "predicted_ms": 976.755,
+        "predicted_per_second": 80.88005692317931,
+        "cache_n": 2090
+      },
+      "images": [
+        {
+          "mime": "image/png",
+          "width": 1708,
+          "height": 952,
+          "bytes": 175458,
+          "aligned_to_patch_grid": true,
+          "tokens_if_not_rescaled": 2074
+        }
+      ],
+      "content": "A screenshot of a software interface displaying a terminal window with a command prompt and some text output. The terminal window is part of a larger application window with various menu options and buttons on the left side. The text output includes several lines of code and messages related to a ca"
+    },
+    "jpeg_small_first": {
+      "latency_s": 0.648,
+      "first_token_s": null,
+      "headers_s": null,
+      "tokens_per_second": 81.71714970581826,
+      "completion_tokens": 46,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1084,
+        "completion_tokens": 46,
+        "total_tokens": 1130,
+        "cached_tokens": 1072
+      },
+      "timings": {
+        "prompt_n": 12,
+        "prompt_ms": 23.13,
+        "prompt_per_second": 518.8067444876783,
+        "predicted_n": 46,
+        "predicted_ms": 550.68,
+        "predicted_per_second": 81.71714970581826,
+        "cache_n": 1072
+      },
+      "images": [
+        {
+          "mime": "image/jpeg",
+          "width": 1232,
+          "height": 672,
+          "bytes": 66704,
+          "aligned_to_patch_grid": true,
+          "tokens_if_not_rescaled": 1056
+        }
+      ],
+      "content": "A screenshot of a software interface displaying a terminal window with multiple lines of text indicating a calibration script is running in the background. The terminal window is part of a larger application with various toolbars and menus on the left side."
+    },
+    "jpeg_small_stream_new_question": {
+      "latency_s": 0.045,
+      "first_token_s": 0.032,
+      "headers_s": 0.012,
+      "tokens_per_second": 79.67492630069317,
+      "completion_tokens": 2,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1094,
+        "completion_tokens": 2,
+        "total_tokens": 1096,
+        "cached_tokens": 1072
+      },
+      "timings": {
+        "prompt_n": 22,
+        "prompt_ms": 20.111,
+        "prompt_per_second": 1093.9286957386505,
+        "predicted_n": 2,
+        "predicted_ms": 12.551,
+        "predicted_per_second": 79.67492630069317,
+        "cache_n": 1072
+      },
+      "images": [
+        {
+          "mime": "image/jpeg",
+          "width": 1232,
+          "height": 672,
+          "bytes": 66704,
+          "aligned_to_patch_grid": true,
+          "tokens_if_not_rescaled": 1056
+        }
+      ],
+      "content": "Allow"
+    }
+  },
+  "vram_after_vision": {
+    "llama_server_pids": [
+      20972
+    ],
+    "llama_server_dedicated_MiB": {
+      "20972": 11841.7
+    },
+    "adapter_dedicated_MiB": {
+      "luid_0x00000000_0x000184BB_phys_0": 12955.4
+    },
+    "source": "PDH \\GPU Process Memory(*)\\Dedicated Usage (WDDM, vendor-neutral)"
+  },
+  "summary": {
+    "text_tokens_per_second_median": 83.60546091198803,
+    "text_nonstream_latency_s": [
+      0.643,
+      0.627,
+      0.624
+    ],
+    "text_stream_first_token_s": [
+      0.013,
+      0.027
+    ],
+    "text_stream_headers_s": [
+      0.001,
+      0.014
+    ],
+    "vision_latency_s": {
+      "png_first": 1.047,
+      "png_same_image_new_question": 0.06,
+      "png_stream_same_image": 1.021,
+      "jpeg_small_first": 0.648,
+      "jpeg_small_stream_new_question": 0.045
+    },
+    "vision_prompt_eval": {
+      "png_first": 12,
+      "png_same_image_new_question": 22,
+      "png_stream_same_image": 12,
+      "jpeg_small_first": 12,
+      "jpeg_small_stream_new_question": 22
+    },
+    "vision_cache_n": {
+      "png_first": 2090,
+      "png_same_image_new_question": 2090,
+      "png_stream_same_image": 2090,
+      "jpeg_small_first": 1072,
+      "jpeg_small_stream_new_question": 1072
+    },
+    "vision_stream_first_token_s": {
+      "png_stream_same_image": 0.044,
+      "jpeg_small_stream_new_question": 0.032
+    }
+  }
+}

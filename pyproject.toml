@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-computer-agent"
+version = "0.0.1"
+description = "Fully local Windows computer-use agent driven by a local llama.cpp (ROCm) model"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "pillow>=10.0",
+    "numpy>=1.26",
+    "mss>=9.0",
+    "comtypes>=1.4",
+    "uiautomation>=2.0.20",
+]
+
+[project.optional-dependencies]
+speech = ["sherpa-onnx>=1.10", "sounddevice>=0.4.6"]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "live: needs the running local llama.cpp server on 127.0.0.1:8080 (run with -m live)",
+    "live_actions: REAL mouse/keyboard/window actions (run with -m live_actions and LCA_LIVE_ACTIONS=1)",
+]
+addopts = "-m \"not live and not live_actions\""

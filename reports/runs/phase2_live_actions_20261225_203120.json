@@ -1,0 +1,591 @@
+{
+  "steps": {
+    "get_active_window": {
+      "title": "LCA Test Window | clicks=0 guarded=0 dbl=0 rclick=0",
+      "process": "python.exe",
+      "success": true,
+      "duration_ms": 0.223,
+      "error": null,
+      "error_code": null
+    },
+    "list_windows": {
+      "count": 7,
+      "success": true,
+      "duration_ms": 1.297,
+      "error": null,
+      "error_code": null
+    },
+    "get_window_bounds": {
+      "bounds": {
+        "hwnd": 592298,
+        "rect": [
+          300,
+          200,
+          1020,
+          760
+        ],
+        "frame": [
+          307,
+          200,
+          1013,
+          753
+        ],
+        "client": [
+          308,
+          231,
+          1012,
+          752
+        ],
+        "minimized": false,
+        "maximized": false
+      },
+      "success": true,
+      "duration_ms": 0.091,
+      "error": null,
+      "error_code": null
+    },
+    "dry_run": {
+      "cursor_unchanged": true,
+      "foreground_unchanged": true,
+      "counters_unchanged": true,
+      "actions": [
+        "click",
+        "type_text",
+        "hotkey",
+        "focus_window",
+        "scroll"
+      ]
+    },
+    "focus_window": {
+      "method": "already_foreground",
+      "success": true,
+      "duration_ms": 0.13,
+      "error": null,
+      "error_code": null
+    },
+    "move_to": {
+      "points": 6,
+      "exact": 6,
+      "ms": [
+        0.42,
+        0.285,
+        0.411,
+        0.386,
+        0.384,
+        0.295
+      ]
+    },
+    "click": {
+      "counter": {
+        "clicks": 1,
+        "guarded": 0,
+        "dbl": 0,
+        "rclick": 0
+      },
+      "success": true,
+      "duration_ms": 4.953,
+      "error": null,
+      "error_code": null
+    },
+    "double_click": {
+      "success": true,
+      "duration_ms": 68.032,
+      "error": null,
+      "error_code": null
+    },
+    "right_click": {
+      "success": true,
+      "duration_ms": 3.991,
+      "error": null,
+      "error_code": null
+    },
+    "scroll": {
+      "top_index_after_down": 3,
+      "top_index_after_up": 0,
+      "success": true,
+      "duration_ms": 32.006,
+      "error": null,
+      "error_code": null
+    },
+    "type_text": {
+      "chars": 55,
+      "chars_per_s": 885.8,
+      "text_ok": true,
+      "success": true,
+      "duration_ms": 62.092,
+      "error": null,
+      "error_code": null
+    },
+    "hotkey": {
+      "selection": [
+        0,
+        55
+      ],
+      "modifiers_released": true,
+      "success": true,
+      "duration_ms": 21.938,
+      "error": null,
+      "error_code": null
+    },
+    "press": {
+      "success": true,
+      "duration_ms": 0.673,
+      "error": null,
+      "error_code": null
+    },
+    "drag": {
+      "selection": [
+        1,
+        31
+      ],
+      "success": true,
+      "duration_ms": 687.259,
+      "error": null,
+      "error_code": null
+    },
+    "uia_find": {
+      "success": true,
+      "duration_ms": 14.768,
+      "error": null,
+      "error_code": null
+    },
+    "uia_get_state": {
+      "success": true,
+      "duration_ms": 12.207,
+      "error": null,
+      "error_code": null,
+      "element": {
+        "name": "",
+        "control_type": "Edit",
+        "control_type_id": 50004,
+        "automation_id": "101",
+        "class_name": "Edit",
+        "rect": [
+          328,
+          251,
+          988,
+          283
+        ],
+        "enabled": true,
+        "offscreen": false,
+        "has_focus": true,
+        "focusable": true,
+        "is_password": false,
+        "pid": 20936,
+        "hwnd": 1968308,
+        "patterns": [
+          "Value",
+          "Text",
+          "LegacyIAccessible"
+        ],
+        "value": "drag to select this text please",
+        "read_only": false
+      }
+    },
+    "uia_set_value": {
+      "success": true,
+      "duration_ms": 13.471,
+      "error": null,
+      "error_code": null
+    },
+    "uia_invoke": {
+      "success": true,
+      "duration_ms": 16.045,
+      "error": null,
+      "error_code": null
+    },
+    "uia_select": {
+      "success": true,
+      "duration_ms": 22.2,
+      "error": null,
+      "error_code": null
+    },
+    "uia_tree": {
+      "success": true,
+      "duration_ms": 87.126,
+      "error": null,
+      "error_code": null,
+      "nodes": 111
+    },
+    "protected_click_blocked": {
+      "uia_error": "control 'Allow' looks like a permission/consent control; it is never actuated automatically",
+      "dry_run_error": "control 'Allow' looks like a permission/consent control; it is never actuated automatically",
+      "success": false,
+      "duration_ms": 3.115,
+      "error": "control 'Allow' looks like a permission/consent control; it is never actuated automatically",
+      "error_code": "blocked"
+    },
+    "takeover": {
+      "then": "user_takeover",
+      "after_resume": true,
+      "success": false,
+      "duration_ms": 3.607,
+      "error": "mouse moved by the user from (528, 490) to (608, 530); executor paused",
+      "error_code": "user_takeover"
+    },
+    "emergency_stop": {
+      "typed_before_stop": 27,
+      "of": 400,
+      "stop_latency_s": 0.01,
+      "next_action": "emergency_stop",
+      "modifiers_released": true,
+      "success": false,
+      "duration_ms": 410.233,
+      "error": "executor stopped: emergency stop hotkey",
+      "error_code": "emergency_stop"
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "original_foreground": {
+    "hwnd": 18942004,
+    "title": "● lca_restructure.ps1 - Untitled (Workspace) - Kiro"
+  },
+  "applications": {
+    "notepad": {
+      "path": "C:\\WINDOWS\\System32\\notepad.exe",
+      "source": "config",
+      "running": false,
+      "find_ms": 0.053,
+      "running_ms": 5.509
+    },
+    "edge": {
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "source": "config",
+      "running": true,
+      "find_ms": 0.073,
+      "running_ms": 4.856
+    },
+    "chrome": {
+      "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "source": "config",
+      "running": true,
+      "find_ms": 0.083,
+      "running_ms": 4.766
+    },
+    "vscode": {
+      "path": "C:\\Users\\samgu\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+      "source": "config",
+      "running": false,
+      "find_ms": 0.082,
+      "running_ms": 4.629
+    }
+  },
+  "unexpected_halt_at_end": false,
+  "restored_foreground": true,
+  "foreground_at_end": "● lca_restructure.ps1 - Untitled (Workspace) - Kiro",
+  "metrics": {
+    "actions": {
+      "click": {
+        "count": 5,
+        "succeeded": 3,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 7.428,
+        "p50_ms": 7.165,
+        "p95_ms": 10.166,
+        "max_ms": 10.166,
+        "errors": [
+          "blocked",
+          "user_takeover"
+        ]
+      },
+      "double_click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 68.032,
+        "p50_ms": 68.032,
+        "p95_ms": 68.032,
+        "max_ms": 68.032,
+        "errors": []
+      },
+      "drag": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 687.259,
+        "p50_ms": 687.259,
+        "p95_ms": 687.259,
+        "max_ms": 687.259,
+        "errors": []
+      },
+      "find_application": {
+        "count": 4,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.073,
+        "p50_ms": 0.077,
+        "p95_ms": 0.083,
+        "max_ms": 0.083,
+        "errors": []
+      },
+      "focus_window": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 10.32,
+        "p50_ms": 10.32,
+        "p95_ms": 20.511,
+        "max_ms": 20.511,
+        "errors": []
+      },
+      "get_active_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.223,
+        "p50_ms": 0.223,
+        "p95_ms": 0.223,
+        "max_ms": 0.223,
+        "errors": []
+      },
+      "get_window_bounds": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.091,
+        "p50_ms": 0.091,
+        "p95_ms": 0.091,
+        "max_ms": 0.091,
+        "errors": []
+      },
+      "hotkey": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 21.938,
+        "p50_ms": 21.938,
+        "p95_ms": 21.938,
+        "max_ms": 21.938,
+        "errors": []
+      },
+      "is_application_running": {
+        "count": 4,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 4.94,
+        "p50_ms": 4.811,
+        "p95_ms": 5.509,
+        "max_ms": 5.509,
+        "errors": []
+      },
+      "list_windows": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 1.297,
+        "p50_ms": 1.297,
+        "p95_ms": 1.297,
+        "max_ms": 1.297,
+        "errors": []
+      },
+      "move": {
+        "count": 9,
+        "succeeded": 8,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 0.365,
+        "p50_ms": 0.385,
+        "p95_ms": 0.435,
+        "max_ms": 0.435,
+        "errors": [
+          "emergency_stop"
+        ]
+      },
+      "press": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.76,
+        "p50_ms": 0.76,
+        "p95_ms": 0.846,
+        "max_ms": 0.846,
+        "errors": []
+      },
+      "right_click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 3.991,
+        "p50_ms": 3.991,
+        "p95_ms": 3.991,
+        "max_ms": 3.991,
+        "errors": []
+      },
+      "scroll": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 36.971,
+        "p50_ms": 36.971,
+        "p95_ms": 41.935,
+        "max_ms": 41.935,
+        "errors": []
+      },
+      "type_text": {
+        "count": 3,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 62.092,
+        "p50_ms": 62.092,
+        "p95_ms": 62.092,
+        "max_ms": 62.092,
+        "errors": [
+          "emergency_stop",
+          "user_takeover"
+        ]
+      },
+      "uia_find": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 14.768,
+        "p50_ms": 14.768,
+        "p95_ms": 14.768,
+        "max_ms": 14.768,
+        "errors": []
+      },
+      "uia_get_state": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 12.207,
+        "p50_ms": 12.207,
+        "p95_ms": 12.207,
+        "max_ms": 12.207,
+        "errors": []
+      },
+      "uia_invoke": {
+        "count": 2,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 16.045,
+        "p50_ms": 16.045,
+        "p95_ms": 16.045,
+        "max_ms": 16.045,
+        "errors": [
+          "blocked"
+        ]
+      },
+      "uia_select": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 22.2,
+        "p50_ms": 22.2,
+        "p95_ms": 22.2,
+        "max_ms": 22.2,
+        "errors": []
+      },
+      "uia_set_value": {
+        "count": 3,
+        "succeeded": 3,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 15.919,
+        "p50_ms": 14.28,
+        "p95_ms": 20.007,
+        "max_ms": 20.007,
+        "errors": []
+      },
+      "uia_tree": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 87.126,
+        "p50_ms": 87.126,
+        "p95_ms": 87.126,
+        "max_ms": 87.126,
+        "errors": []
+      }
+    },
+    "executed": 41,
+    "failed": 0,
+    "failure_rate": 0.0
+  },
+  "input_backend": {
+    "moves": 42,
+    "setcursor_corrections": 0
+  },
+  "input_monitor": {
+    "agent_events": 234,
+    "foreign_injected_events": 10,
+    "physical_events": 0,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": false
+  },
+  "safety_events": [
+    {
+      "t": 1798248680.9923465,
+      "event": "input_monitor",
+      "detail": "started"
+    },
+    {
+      "t": 1798248683.6907628,
+      "event": "takeover",
+      "detail": "mouse moved by the user from (528, 490) to (608, 530)"
+    },
+    {
+      "t": 1798248683.6907628,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798248684.1240075,
+      "event": "emergency_stop",
+      "detail": "emergency stop hotkey"
+    },
+    {
+      "t": 1798248684.1335807,
+      "event": "reset",
+      "detail": null
+    }
+  ],
+  "run_id": "20261225_203120"
+}

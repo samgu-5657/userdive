@@ -1,0 +1,91 @@
+gate {'waited_s': 8.0, 'quiet_s': 8.0}
+observer 20:50:07.066 .. 20:50:42.028
+test phase 20:50:15.148 .. 20:50:41.014 (25.9 s)
+  input testing agent = 592
+  input testing other_injected = 2
+  input testing sim = 72
+
+=== test_live_safety_fixes patched=True {'passed': 12}
+  test_00_focus_test_window: passed
+  test_01_pause_releases_keys_and_buttons: passed
+  test_02_detected_takeover_releases_keys_and_buttons: passed | ['cursor_position(mouse moved by the user from (892, 481) to (952, 511); injected_is_user=False)']
+  test_03_pause_hotkey_releases_and_resumes: passed | ['system_hotkey(pause_hotkey_fired; injected_is_user=False)', 'system_hotkey(pause_hotkey_fired; injected_is_user=False)']
+  test_04_emergency_stop_releases_and_refuses_everything: passed | ['system_hotkey(emergency stop hotkey; injected_is_user=False)']
+  test_05_reads_work_and_writes_are_refused_while_halted[pause-paused]: passed
+  test_05_reads_work_and_writes_are_refused_while_halted[takeover-user_takeover]: passed
+  test_06_takeover_detected_during_long_typing: passed | ['cursor_position(mouse moved by the user from (658, 267) to (808, 387) during the action; injected_is_user=False)']
+  test_07_dry_run_has_no_real_effect: passed
+  test_08_window_with_other_tabs_is_not_owned: passed
+  test_09_security_prompt_window_blocks_input_and_alt: passed
+  test_10_no_alt_into_protected_window_and_focus_from_background: passed
+  detections {'cursor_position': 2, 'system_hotkey': 3}
+  hooks installed=2 ok=True alive_s=2.513998031616211 agent_events monitor=150 observer=150 final={'agent_events': 150, 'foreign_injected_events': 24, 'physical_events': 0, 'errors': 0, 'injected_is_user': False, 'healthy': True, 'hooks': 2}
+
+=== test_live_actions patched=True {'passed': 15, 'skipped': 1}
+  test_01_read_only_window_queries: passed
+  test_02_dry_run_does_not_touch_desktop: passed
+  test_03_focus_test_window: passed
+  test_04_mouse_move_is_pixel_exact: passed
+  test_05_click_button: passed
+  test_06_double_and_right_click: passed
+  test_07_scroll_list: passed
+  test_08_type_unicode_text: passed
+  test_09_hotkeys_and_keys: passed
+  test_10_drag_selects_text: passed
+  test_11_uia_queries_and_patterns: passed
+  test_12_permission_button_is_blocked: passed
+  test_13_takeover_detection: passed | ['cursor_position(mouse moved by the user from (528, 490) to (608, 530); injected_is_user=False)']
+  test_14_emergency_stop_hotkey: passed | ['system_hotkey(emergency stop hotkey; injected_is_user=False)']
+  test_15_notepad_end_to_end: skipped
+  test_16_find_applications: passed
+  detections {'cursor_position': 1, 'system_hotkey': 1}
+  hooks installed=2 ok=True alive_s=3.1590728759765625 agent_events monitor=232 observer=232 final={'agent_events': 232, 'foreign_injected_events': 10, 'physical_events': 0, 'errors': 0, 'injected_is_user': False, 'healthy': True, 'hooks': 2}
+
+=== test_live_takeover_sim patched=True {'passed': 21}
+  test_00_hooks_installed: passed
+  test_01_own_input_is_not_a_takeover: passed
+  test_02_record_how_setcursorpos_is_seen: passed
+  test_03_foreign_injected_input_is_ignored_by_default: passed
+  test_04_simulated_user_input_interrupts_long_action[drag-mouse]: passed | ['windows_hook(physical mouse move; injected_is_user=True)']
+  test_04_simulated_user_input_interrupts_long_action[drag-key]: passed | ['windows_hook(physical keyboard input; injected_is_user=True)']
+  test_04_simulated_user_input_interrupts_long_action[scroll-mouse]: passed | ['windows_hook(physical mouse move; injected_is_user=True)']
+  test_04_simulated_user_input_interrupts_long_action[scroll-key]: passed | ['windows_hook(physical keyboard input; injected_is_user=True)']
+  test_04_simulated_user_input_interrupts_long_action[type_text-mouse]: passed | ['windows_hook(physical mouse move; injected_is_user=True)']
+  test_04_simulated_user_input_interrupts_long_action[type_text-key]: passed | ['windows_hook(physical keyboard input; injected_is_user=True)']
+  test_05_idle_simulated_input_releases_held_key_and_button: passed | ['windows_hook(physical keyboard input; injected_is_user=True)']
+  test_06_execute_many_is_cancelled_even_after_resume: passed | ['windows_hook(physical keyboard input; injected_is_user=True)']
+  test_07_pause_hotkey_with_keys_counted_as_user_input: passed | ['windows_hook(physical keyboard input; injected_is_user=True)', 'system_hotkey(pause_hotkey_fired; injected_is_user=True)', 'system_hotkey(pause_hotkey_fired; injected_is_user=True)']
+  test_08_emergency_stop_hotkey_releases: passed | ['system_hotkey(emergency stop hotkey; injected_is_user=False)']
+  test_09_alt_allowed_foreground: passed
+  test_10_alt_refused[kiro]: passed
+  test_10_alt_refused[security_window]: passed
+  test_10_alt_refused[not_allowed]: passed
+  test_10_alt_refused[paused]: passed
+  test_10_alt_refused[takeover]: passed
+  test_10_alt_refused[no_guard]: passed
+  detections {'windows_hook': 9, 'system_hotkey': 3}
+  hooks installed=2 ok=True alive_s=17.455692291259766 agent_events monitor=210 observer=210 final={'agent_events': 210, 'foreign_injected_events': 11, 'physical_events': 16, 'errors': 0, 'injected_is_user': False, 'healthy': True, 'hooks': 2}
+
+TOTAL {'passed': 48, 'det:cursor_position': 3, 'det:system_hotkey': 7, 'skipped': 1, 'det:windows_hook': 9}
+cursor_restore {'physical_events_since_test_start': 0, 'test_start_cursor': [1130, 1342], 'cursor_before_restore': [1130, 1342], 'attempted': False, 'reason': 'already at the test start position', 'cursor_after': [1130, 1342]}
+test_start {'t': 1798249815.1487217, 'cursor': [1130, 1342], 'foreground': ['Kiro.exe', 'Chrome_WidgetWin_1']}
+test_end {'t': 1798249841.0148754, 'cursor': [1130, 1342], 'foreground': ['Kiro.exe', 'Chrome_WidgetWin_1']}
+agent_input_targets {'key|python.exe|LCATestWindow': 209, 'mouse_button|python.exe|LCATestWindow': 22, 'mouse_wheel|python.exe|LCATestWindow': 19}
+still_down [] async_down [] callback_errors 0 foreground_at_end ['Kiro.exe', 'Chrome_WidgetWin_1']
+alt_events:
+  20:50:16.001 sim down fg=python.exe LCA Test Window
+  20:50:16.003 sim up fg=python.exe LCA Test Window
+  20:50:16.004 sim down fg=python.exe LCA Test Window
+  20:50:16.005 sim up fg=python.exe LCA Test Window
+  20:50:16.013 sim down fg=python.exe LCA Test Window
+  20:50:16.015 sim up fg=python.exe LCA Test Window
+  20:50:22.136 sim down fg=python.exe LCA Test Window
+  20:50:22.139 sim up fg=python.exe LCA Test Window
+  20:50:27.889 sim down fg=python.exe LCA Test Window
+  20:50:27.890 sim up fg=python.exe LCA Test Window
+  20:50:29.891 sim down fg=python.exe LCA Test Window
+  20:50:29.893 sim up fg=python.exe LCA Test Window
+  20:50:30.299 sim down fg=python.exe LCA Test Window
+  20:50:30.300 sim up fg=python.exe LCA Test Window
+  20:50:31.318 agent down fg=python.exe LCA Test Window
+  20:50:31.318 agent up fg=python.exe LCA Test Window

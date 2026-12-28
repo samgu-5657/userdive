@@ -1,0 +1,86 @@
+{
+ "seconds_observed": 9.4,
+ "physical_event_counts": {},
+ "injected_event_counts": {
+  "agent|button|left|down": 6,
+  "agent|button|left|up": 6,
+  "agent|key|124|down": 3,
+  "agent|key|124|up": 3,
+  "agent|key|160|down": 2,
+  "agent|key|160|up": 2,
+  "agent|key|231|down": 61,
+  "agent|key|231|up": 61,
+  "agent|move": 6,
+  "sim|key|160|down": 3,
+  "sim|key|160|up": 3,
+  "sim|key|162|down": 3,
+  "sim|key|162|up": 3,
+  "sim|key|164|down": 3,
+  "sim|key|164|up": 3,
+  "sim|key|80|down": 2,
+  "sim|key|80|up": 2,
+  "sim|key|83|down": 1,
+  "sim|key|83|up": 1
+ },
+ "agent_input_targets": {
+  "button|python.exe|LCATestWindow": 6,
+  "key|python.exe|LCATestWindow": 66
+ },
+ "alt_events": [
+  {
+   "t": 5.834,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.836,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.837,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.839,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.847,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.849,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  }
+ ],
+ "injected_still_down": [],
+ "async_keys_down_at_end": [],
+ "foreground_at_end": [
+  "Kiro.exe",
+  "Chrome_WidgetWin_1"
+ ],
+ "callback_errors": 0
+}

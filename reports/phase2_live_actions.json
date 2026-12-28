@@ -1,0 +1,331 @@
+{
+  "steps": {
+    "get_active_window": {
+      "title": "LCA Test Window | clicks=0 guarded=0 dbl=0 rclick=0",
+      "process": "python.exe",
+      "success": true,
+      "duration_ms": 0.174,
+      "error": null,
+      "error_code": null
+    },
+    "list_windows": {
+      "count": 5,
+      "success": true,
+      "duration_ms": 0.719,
+      "error": null,
+      "error_code": null
+    },
+    "get_window_bounds": {
+      "bounds": {
+        "hwnd": 1378028,
+        "rect": [
+          300,
+          200,
+          1020,
+          760
+        ],
+        "frame": [
+          307,
+          200,
+          1013,
+          753
+        ],
+        "client": [
+          308,
+          231,
+          1012,
+          752
+        ],
+        "minimized": false,
+        "maximized": false
+      },
+      "success": true,
+      "duration_ms": 0.079,
+      "error": null,
+      "error_code": null
+    },
+    "focus_window": {
+      "method": "already_foreground",
+      "success": true,
+      "duration_ms": 0.039,
+      "error": null,
+      "error_code": null
+    },
+    "move_to": {
+      "points": 6,
+      "exact": 6,
+      "ms": [
+        0.583,
+        0.475,
+        0.206,
+        0.136,
+        0.147,
+        0.136
+      ]
+    },
+    "click": {
+      "counter": {
+        "clicks": 1,
+        "guarded": 0,
+        "dbl": 0,
+        "rclick": 0
+      },
+      "success": true,
+      "duration_ms": 4.167,
+      "error": null,
+      "error_code": null
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "original_foreground": {
+    "hwnd": 526326,
+    "title": "Untitled (Workspace) - Kiro"
+  },
+  "restored_foreground": true,
+  "metrics": {
+    "actions": {
+      "click": {
+        "count": 4,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": 4.167,
+        "p50_ms": 4.167,
+        "p95_ms": 4.167,
+        "max_ms": 4.167,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "double_click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 56.82,
+        "p50_ms": 56.82,
+        "p95_ms": 56.82,
+        "max_ms": 56.82,
+        "errors": []
+      },
+      "find_application": {
+        "count": 1,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "focus_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.039,
+        "p50_ms": 0.039,
+        "p95_ms": 0.039,
+        "max_ms": 0.039,
+        "errors": []
+      },
+      "get_active_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.174,
+        "p50_ms": 0.174,
+        "p95_ms": 0.174,
+        "max_ms": 0.174,
+        "errors": []
+      },
+      "get_window_bounds": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.079,
+        "p50_ms": 0.079,
+        "p95_ms": 0.079,
+        "max_ms": 0.079,
+        "errors": []
+      },
+      "hotkey": {
+        "count": 1,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "is_application_running": {
+        "count": 1,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "list_windows": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.719,
+        "p50_ms": 0.719,
+        "p95_ms": 0.719,
+        "max_ms": 0.719,
+        "errors": []
+      },
+      "move": {
+        "count": 7,
+        "succeeded": 6,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 0.28,
+        "p50_ms": 0.176,
+        "p95_ms": 0.583,
+        "max_ms": 0.583,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "press": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "right_click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 3.939,
+        "p50_ms": 3.939,
+        "p95_ms": 3.939,
+        "max_ms": 3.939,
+        "errors": []
+      },
+      "scroll": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "uia_find": {
+        "count": 1,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "uia_invoke": {
+        "count": 1,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "uia_set_value": {
+        "count": 2,
+        "succeeded": 0,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "max_ms": null,
+        "errors": [
+          "user_takeover"
+        ]
+      }
+    },
+    "executed": 13,
+    "failed": 0,
+    "failure_rate": 0.0
+  },
+  "input_backend": {
+    "moves": 9,
+    "setcursor_corrections": 0
+  },
+  "safety_events": [
+    {
+      "t": 1798050811.109079,
+      "event": "takeover",
+      "detail": "mouse moved by the user from (892, 481) to (851, 481)"
+    },
+    {
+      "t": 1798050814.4707768,
+      "event": "reset",
+      "detail": null
+    },
+    {
+      "t": 1798050814.4707768,
+      "event": "resume",
+      "detail": null
+    }
+  ]
+}

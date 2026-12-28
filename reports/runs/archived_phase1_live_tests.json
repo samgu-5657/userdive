@@ -1,0 +1,197 @@
+{
+  "health": {
+    "status": "ok",
+    "model_id": "UI-TARS-1.5-7B.Q8_0.gguf",
+    "model_path": "UI-TARS-1.5-7B.Q8_0.gguf",
+    "vision": true,
+    "n_ctx": 32768,
+    "build": "b13662-532f04bf6",
+    "latency_ms": {
+      "health": 0.27,
+      "models": 0.24,
+      "props": 0.27
+    },
+    "models": [
+      {
+        "id": "UI-TARS-1.5-7B.Q8_0.gguf",
+        "aliases": [
+          "UI-TARS-1.5-7B.Q8_0.gguf"
+        ],
+        "input_modalities": [
+          "text",
+          "image",
+          "video"
+        ]
+      }
+    ]
+  },
+  "text_chat": {
+    "content": "2",
+    "latency_s": 0.054356499982532114,
+    "tps": 81.29420372327453,
+    "usage": {
+      "prompt_tokens": 30,
+      "completion_tokens": 2,
+      "total_tokens": 32,
+      "cached_tokens": 14
+    }
+  },
+  "text_stream": {
+    "content": "北京是中国的首都，是国家政治、文化、国际交往中心，拥有丰富的历史文化遗产和现代化的城市风貌。",
+    "deltas": 24,
+    "headers_s": 0.0045261999766808,
+    "first_token_s": 0.02201359998434782,
+    "latency_s": 0.3133337000035681,
+    "tps": 82.40343347639485,
+    "usage": {
+      "prompt_tokens": 24,
+      "completion_tokens": 25,
+      "total_tokens": 49,
+      "cached_tokens": 14
+    }
+  },
+  "multi_turn": {
+    "first": "好的。",
+    "second": "蓝色鲸鱼。"
+  },
+  "vision_png": {
+    "content": "File, Edit, Selection, View, Go, Run, Terminal, Help",
+    "menus_found": [
+      "File",
+      "Edit",
+      "Selection",
+      "View",
+      "Go",
+      "Run",
+      "Terminal",
+      "Help"
+    ],
+    "image": {
+      "mime": "image/png",
+      "original_size": [
+        2560,
+        1440
+      ],
+      "sent_size": [
+        1708,
+        952
+      ],
+      "bytes": 175458,
+      "source": "C:\\Users\\samgu\\Desktop\\kiro工作区\\reports\\calibration_screenshot.png",
+      "resized": true,
+      "expected_tokens": 2074,
+      "server_may_rescale": false
+    },
+    "sent": [
+      {
+        "mime": "image/png",
+        "width": 1708,
+        "height": 952,
+        "bytes": 175458,
+        "aligned_to_patch_grid": true,
+        "tokens_if_not_rescaled": 2074
+      }
+    ],
+    "latency_s": 3.71661979999044,
+    "usage": {
+      "prompt_tokens": 2121,
+      "completion_tokens": 16,
+      "total_tokens": 2137,
+      "cached_tokens": 14
+    },
+    "timings": {
+      "prompt_n": 2107,
+      "prompt_ms": 3493.915,
+      "prompt_per_second": 603.0484427926839,
+      "predicted_n": 16,
+      "predicted_ms": 187.714,
+      "predicted_per_second": 79.90879742587127,
+      "cache_n": 14
+    }
+  },
+  "vision_jpeg_stream": {
+    "content": "File, Edit, Selection, View, Run, Terminal, Help",
+    "menus_found": [
+      "File",
+      "Edit",
+      "Selection",
+      "View",
+      "Run",
+      "Terminal",
+      "Help"
+    ],
+    "image": {
+      "mime": "image/jpeg",
+      "original_size": [
+        2560,
+        1440
+      ],
+      "sent_size": [
+        1232,
+        672
+      ],
+      "bytes": 66704,
+      "source": "C:\\Users\\samgu\\Desktop\\kiro工作区\\reports\\calibration_screenshot.png",
+      "resized": true,
+      "expected_tokens": 1056,
+      "server_may_rescale": false
+    },
+    "headers_s": 0.04022269998677075,
+    "first_token_s": 1.1186487000086345,
+    "latency_s": 1.2791709000011906,
+    "deltas": 13,
+    "usage": {
+      "prompt_tokens": 1103,
+      "completion_tokens": 14,
+      "total_tokens": 1117,
+      "cached_tokens": 15
+    },
+    "timings": {
+      "prompt_n": 1088,
+      "prompt_ms": 1078.54,
+      "prompt_per_second": 1008.7711165093552,
+      "predicted_n": 14,
+      "predicted_ms": 160.365,
+      "predicted_per_second": 81.06507030835905,
+      "cache_n": 15
+    }
+  },
+  "uitars_native": {
+    "raw": "Thought: 我看到界面顶部的菜单栏了，要找Help菜单的话，它就在最右边。让我把鼠标移过去点一下，这样就能打开帮助选项了。\nAction: click(start_box='(252,12)')",
+    "action": "click",
+    "raw_point": [
+      252.0,
+      12.0
+    ],
+    "sent_size": [
+      1708,
+      952
+    ],
+    "latency_s": 0.774488900002325,
+    "note": "parsed only; nothing executed"
+  },
+  "json": {
+    "json_object": "{\n  \"answer\": 7\n}",
+    "json_schema": "{\n  \"answer\": 7\n}"
+  },
+  "cancel": {
+    "deltas_before_cancel": 10,
+    "stop_s": 0.0010409000096842647,
+    "slot_processing_after": false,
+    "partial": "从1开始数到300，用",
+    "followup": "好的！有什么我可以帮助你的吗？",
+    "result": true
+  },
+  "timeout": {
+    "raised_after_s": 0.30213840000214987,
+    "slot_processing_after": true
+  },
+  "offline": {
+    "status": "offline",
+    "errors": [
+      "/health: ConnectError: [WinError 10061] 由于目标计算机积极拒绝，无法连接。"
+    ],
+    "error": "local model server http://127.0.0.1:8099/v1 is offline; cannot resolve model id",
+    "elapsed_s": 2.0406753999996
+  }
+}

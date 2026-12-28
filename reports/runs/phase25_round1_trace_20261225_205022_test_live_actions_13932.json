@@ -1,0 +1,391 @@
+{
+ "pid": 13932,
+ "session_start": 1798249818.8503513,
+ "patched": true,
+ "suite": "test_live_actions",
+ "events": [
+  {
+   "t": 1798249819.0367699,
+   "event": "input_monitor",
+   "detail": "started",
+   "test": "test_01_read_only_window_queries",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249821.709917,
+   "event": "takeover",
+   "detail": "mouse moved by the user from (528, 490) to (608, 530)",
+   "test": "test_13_takeover_detection",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249821.709982,
+   "event": "resume",
+   "detail": null,
+   "test": "test_13_takeover_detection",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249822.1382713,
+   "event": "emergency_stop",
+   "detail": "emergency stop hotkey",
+   "test": "test_14_emergency_stop_hotkey",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249822.1428776,
+   "event": "reset",
+   "detail": null,
+   "test": "test_14_emergency_stop_hotkey",
+   "injected_is_user": false
+  }
+ ],
+ "monitors": [
+  {
+   "start": 1798249819.036621,
+   "install_ok": true,
+   "hooks_installed": 2,
+   "stop": 1798249822.195694,
+   "final": {
+    "agent_events": 232,
+    "foreign_injected_events": 10,
+    "physical_events": 0,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": true,
+    "hooks": 2
+   }
+  }
+ ],
+ "tests": [
+  {
+   "test": "test_01_read_only_window_queries",
+   "start": 1798249818.9786015,
+   "end": 1798249819.0386448,
+   "monitors": [
+    {
+     "agent_events": 0,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_02_dry_run_does_not_touch_desktop",
+   "start": 1798249819.0386868,
+   "end": 1798249819.274109,
+   "monitors": [
+    {
+     "agent_events": 0,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_03_focus_test_window",
+   "start": 1798249819.2741547,
+   "end": 1798249819.2746525,
+   "monitors": [
+    {
+     "agent_events": 0,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_mouse_move_is_pixel_exact",
+   "start": 1798249819.2746868,
+   "end": 1798249819.2774734,
+   "monitors": [
+    {
+     "agent_events": 6,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_05_click_button",
+   "start": 1798249819.2775002,
+   "end": 1798249819.3065987,
+   "monitors": [
+    {
+     "agent_events": 9,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_06_double_and_right_click",
+   "start": 1798249819.3066425,
+   "end": 1798249819.3990688,
+   "monitors": [
+    {
+     "agent_events": 17,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_07_scroll_list",
+   "start": 1798249819.3991127,
+   "end": 1798249820.3950253,
+   "monitors": [
+    {
+     "agent_events": 25,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_08_type_unicode_text",
+   "start": 1798249820.395071,
+   "end": 1798249820.4776287,
+   "monitors": [
+    {
+     "agent_events": 138,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_09_hotkeys_and_keys",
+   "start": 1798249820.4776688,
+   "end": 1798249820.521988,
+   "monitors": [
+    {
+     "agent_events": 146,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_drag_selects_text",
+   "start": 1798249820.5220337,
+   "end": 1798249821.2299118,
+   "monitors": [
+    {
+     "agent_events": 175,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_11_uia_queries_and_patterns",
+   "start": 1798249821.2299557,
+   "end": 1798249821.38805,
+   "monitors": [
+    {
+     "agent_events": 175,
+     "foreign_injected_events": 2,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_12_permission_button_is_blocked",
+   "start": 1798249821.388092,
+   "end": 1798249821.7057724,
+   "monitors": [
+    {
+     "agent_events": 175,
+     "foreign_injected_events": 2,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_13_takeover_detection",
+   "start": 1798249821.7058163,
+   "end": 1798249821.7105408,
+   "monitors": [
+    {
+     "agent_events": 177,
+     "foreign_injected_events": 2,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_14_emergency_stop_hotkey",
+   "start": 1798249821.710575,
+   "end": 1798249822.1432076,
+   "monitors": [
+    {
+     "agent_events": 232,
+     "foreign_injected_events": 10,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_15_notepad_end_to_end",
+   "start": 1798249822.1432476,
+   "end": 1798249822.143711,
+   "monitors": [
+    {
+     "agent_events": 232,
+     "foreign_injected_events": 10,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_16_find_applications",
+   "start": 1798249822.143734,
+   "end": 1798249822.3480644,
+   "monitors": []
+  }
+ ],
+ "outcomes": [
+  {
+   "test": "test_01_read_only_window_queries",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_02_dry_run_does_not_touch_desktop",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_03_focus_test_window",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_mouse_move_is_pixel_exact",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_05_click_button",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_06_double_and_right_click",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_07_scroll_list",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_08_type_unicode_text",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_09_hotkeys_and_keys",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_drag_selects_text",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_11_uia_queries_and_patterns",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_12_permission_button_is_blocked",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_13_takeover_detection",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_14_emergency_stop_hotkey",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_15_notepad_end_to_end",
+   "when": "setup",
+   "outcome": "skipped"
+  },
+  {
+   "test": "test_16_find_applications",
+   "when": "call",
+   "outcome": "passed"
+  }
+ ],
+ "session_end": 1798249822.3486233
+}

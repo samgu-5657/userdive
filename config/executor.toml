@@ -1,0 +1,35 @@
+# Windows Action Executor configuration.
+[executor]
+dry_run = true                    # real input must be enabled explicitly (ExecutorController.enable_live())
+action_timeout_s = 30.0
+dedupe_window_s = 0.3             # identical side-effect action within this window is rejected
+takeover_detection = true         # low-level mouse/keyboard hooks: physical user input pauses the executor
+injected_input_is_user = false    # true: input injected by other software (macros, remote tools) also counts
+takeover_tolerance_px = 3
+read_only_while_paused = true     # read-only queries keep working while paused / taken over; writes never do
+read_only_while_stopped = false   # after an emergency stop everything is refused until reset()
+emergency_stop_hotkey = "ctrl+alt+shift+s"
+pause_hotkey = "ctrl+alt+shift+p" # toggles pause / user takeover
+type_interval_s = 0.0
+max_text_length = 20000
+focus_alt_fallback = true
+uia_transaction_timeout_ms = 3000
+applications_config = "config/applications.toml"
+file_roots = ["~/Desktop", "~/Documents", "~/Downloads"]
+
+[safety]
+# Processes that never receive automatic input (the IDE hosting this agent, consent/credential UI).
+protected_processes = ["Kiro.exe", "consent.exe", "CredentialUIBroker.exe", "LogonUI.exe", "SecHealthUI.exe"]
+blocked_hotkeys = ["win+r", "win+x", "win+l", "ctrl+alt+delete", "ctrl+shift+escape", "win+ctrl+d"]
+confirm_hotkeys = ["alt+f4", "ctrl+w", "ctrl+shift+w", "shift+delete", "ctrl+shift+delete"]
+# Permission / consent controls: NEVER actuated automatically (regex, case-insensitive).
+permission_patterns = ['\ballow\b', '\bapprove\b', '\bgrant\b', '\bauthori[sz]e\b', '\btrust\b', 'run anyway',
+                       '\bdeny\b', '允许', '拒绝', '批准', '授权', '授予', '信任', '仍要运行']
+# Destructive or data-sending controls: need user confirmation.
+destructive_patterns = ['\bdelete\b', '\bremove\b', '\buninstall\b', '\binstall\b', '\bformat\b', '\bsend\b',
+                        '\bsubmit\b', '\bpay\b', '\bpurchase\b', '\bbuy\b', '\bcheckout\b', '\baccept\b',
+                        '删除', '移除', '卸载', '安装', '格式化', '发送', '提交', '支付', '付款', '购买', '结算']
+# Text of an ancestor/window that marks a permission prompt: every control inside is blocked.
+permission_context_patterns = ['user account control', '用户帐户控制', '用户账户控制', 'approval is required',
+                               'permission request', 'requesting permission', '权限请求', '需要你的批准',
+                               'windows security']

@@ -1,0 +1,671 @@
+{
+ "pid": 30968,
+ "session_start": 1798249822.5743084,
+ "patched": true,
+ "suite": "test_live_takeover_sim",
+ "events": [
+  {
+   "t": 1798249822.7697754,
+   "event": "input_monitor",
+   "detail": "started",
+   "test": "test_00_hooks_installed",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249824.0566921,
+   "event": "resume",
+   "detail": null,
+   "test": "test_02_record_how_setcursorpos_is_seen",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249824.6614265,
+   "event": "takeover",
+   "detail": "physical mouse move",
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-mouse]",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249824.6643276,
+   "event": "resume",
+   "detail": null,
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-mouse]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249825.0659466,
+   "event": "takeover",
+   "detail": "physical keyboard input",
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-key]",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249825.067976,
+   "event": "resume",
+   "detail": null,
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-key]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249825.4704762,
+   "event": "takeover",
+   "detail": "physical mouse move",
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-mouse]",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249825.4720345,
+   "event": "resume",
+   "detail": null,
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-mouse]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249825.8737316,
+   "event": "takeover",
+   "detail": "physical keyboard input",
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-key]",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249825.8773441,
+   "event": "resume",
+   "detail": null,
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-key]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249826.641676,
+   "event": "takeover",
+   "detail": "physical mouse move",
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-mouse]",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249826.6469784,
+   "event": "resume",
+   "detail": null,
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-mouse]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249827.0532665,
+   "event": "takeover",
+   "detail": "physical keyboard input",
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-key]",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249827.0566597,
+   "event": "resume",
+   "detail": null,
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-key]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249827.0685349,
+   "event": "takeover",
+   "detail": "physical keyboard input",
+   "test": "test_05_idle_simulated_input_releases_held_key_and_button",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249827.0691547,
+   "event": "resume",
+   "detail": null,
+   "test": "test_05_idle_simulated_input_releases_held_key_and_button",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249827.3750553,
+   "event": "takeover",
+   "detail": "physical keyboard input",
+   "test": "test_06_execute_many_is_cancelled_even_after_resume",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249827.375494,
+   "event": "resume",
+   "detail": null,
+   "test": "test_06_execute_many_is_cancelled_even_after_resume",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249827.8889332,
+   "event": "takeover",
+   "detail": "physical keyboard input",
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249827.8899689,
+   "event": "pause_hotkey_fired",
+   "detail": null,
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249827.8899784,
+   "event": "takeover",
+   "detail": "pause hotkey",
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249829.892538,
+   "event": "pause_hotkey_fired",
+   "detail": null,
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249829.8925533,
+   "event": "resume",
+   "detail": null,
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "injected_is_user": true
+  },
+  {
+   "t": 1798249830.293888,
+   "event": "resume",
+   "detail": null,
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249830.3000221,
+   "event": "emergency_stop",
+   "detail": "emergency stop hotkey",
+   "test": "test_08_emergency_stop_hotkey_releases",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249830.3012867,
+   "event": "reset",
+   "detail": null,
+   "test": "test_08_emergency_stop_hotkey_releases",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249837.9533272,
+   "event": "pause",
+   "detail": "test",
+   "test": "test_10_alt_refused[paused]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249837.9533958,
+   "event": "resume",
+   "detail": null,
+   "test": "test_10_alt_refused[paused]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249838.034338,
+   "event": "takeover",
+   "detail": "test",
+   "test": "test_10_alt_refused[takeover]",
+   "injected_is_user": false
+  },
+  {
+   "t": 1798249838.0344105,
+   "event": "resume",
+   "detail": null,
+   "test": "test_10_alt_refused[takeover]",
+   "injected_is_user": false
+  }
+ ],
+ "monitors": [
+  {
+   "start": 1798249822.7696438,
+   "install_ok": true,
+   "hooks_installed": 2,
+   "stop": 1798249840.225336,
+   "final": {
+    "agent_events": 210,
+    "foreign_injected_events": 11,
+    "physical_events": 16,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": true,
+    "hooks": 2
+   }
+  }
+ ],
+ "tests": [
+  {
+   "test": "test_00_hooks_installed",
+   "start": 1798249822.7123852,
+   "end": 1798249822.7710266,
+   "monitors": [
+    {
+     "agent_events": 0,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_01_own_input_is_not_a_takeover",
+   "start": 1798249822.7710686,
+   "end": 1798249823.856001,
+   "monitors": [
+    {
+     "agent_events": 78,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_02_record_how_setcursorpos_is_seen",
+   "start": 1798249823.8560467,
+   "end": 1798249824.057478,
+   "monitors": [
+    {
+     "agent_events": 79,
+     "foreign_injected_events": 0,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_03_foreign_injected_input_is_ignored_by_default",
+   "start": 1798249824.057518,
+   "end": 1798249824.259636,
+   "monitors": [
+    {
+     "agent_events": 79,
+     "foreign_injected_events": 3,
+     "physical_events": 0,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-mouse]",
+   "start": 1798249824.2596855,
+   "end": 1798249824.6646328,
+   "monitors": [
+    {
+     "agent_events": 98,
+     "foreign_injected_events": 3,
+     "physical_events": 1,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-key]",
+   "start": 1798249824.6646767,
+   "end": 1798249825.0682907,
+   "monitors": [
+    {
+     "agent_events": 117,
+     "foreign_injected_events": 3,
+     "physical_events": 2,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-mouse]",
+   "start": 1798249825.0683327,
+   "end": 1798249825.4723415,
+   "monitors": [
+    {
+     "agent_events": 125,
+     "foreign_injected_events": 3,
+     "physical_events": 3,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-key]",
+   "start": 1798249825.4723816,
+   "end": 1798249825.8776608,
+   "monitors": [
+    {
+     "agent_events": 133,
+     "foreign_injected_events": 3,
+     "physical_events": 4,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-mouse]",
+   "start": 1798249825.8777008,
+   "end": 1798249826.647295,
+   "monitors": [
+    {
+     "agent_events": 164,
+     "foreign_injected_events": 3,
+     "physical_events": 5,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-key]",
+   "start": 1798249826.6473331,
+   "end": 1798249827.0569687,
+   "monitors": [
+    {
+     "agent_events": 195,
+     "foreign_injected_events": 3,
+     "physical_events": 6,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_05_idle_simulated_input_releases_held_key_and_button",
+   "start": 1798249827.0570068,
+   "end": 1798249827.069456,
+   "monitors": [
+    {
+     "agent_events": 200,
+     "foreign_injected_events": 3,
+     "physical_events": 7,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_06_execute_many_is_cancelled_even_after_resume",
+   "start": 1798249827.0694923,
+   "end": 1798249827.8884735,
+   "monitors": [
+    {
+     "agent_events": 203,
+     "foreign_injected_events": 3,
+     "physical_events": 8,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "start": 1798249827.8885136,
+   "end": 1798249830.2942314,
+   "monitors": [
+    {
+     "agent_events": 203,
+     "foreign_injected_events": 3,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_08_emergency_stop_hotkey_releases",
+   "start": 1798249830.2942715,
+   "end": 1798249830.3015518,
+   "monitors": [
+    {
+     "agent_events": 208,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_09_alt_allowed_foreground",
+   "start": 1798249830.301588,
+   "end": 1798249831.3522415,
+   "monitors": [
+    {
+     "agent_events": 210,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_alt_refused[kiro]",
+   "start": 1798249831.3523064,
+   "end": 1798249833.525692,
+   "monitors": [
+    {
+     "agent_events": 210,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_alt_refused[security_window]",
+   "start": 1798249833.5257454,
+   "end": 1798249835.7270641,
+   "monitors": [
+    {
+     "agent_events": 210,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_alt_refused[not_allowed]",
+   "start": 1798249835.7271252,
+   "end": 1798249837.8811588,
+   "monitors": [
+    {
+     "agent_events": 210,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_alt_refused[paused]",
+   "start": 1798249837.8812199,
+   "end": 1798249837.9631004,
+   "monitors": [
+    {
+     "agent_events": 210,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_alt_refused[takeover]",
+   "start": 1798249837.9631653,
+   "end": 1798249838.0430489,
+   "monitors": [
+    {
+     "agent_events": 210,
+     "foreign_injected_events": 11,
+     "physical_events": 16,
+     "errors": 0,
+     "injected_is_user": false,
+     "healthy": true,
+     "hooks": 2
+    }
+   ]
+  },
+  {
+   "test": "test_10_alt_refused[no_guard]",
+   "start": 1798249838.043108,
+   "end": 1798249840.2772312,
+   "monitors": []
+  }
+ ],
+ "outcomes": [
+  {
+   "test": "test_00_hooks_installed",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_01_own_input_is_not_a_takeover",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_02_record_how_setcursorpos_is_seen",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_03_foreign_injected_input_is_ignored_by_default",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-mouse]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[drag-key]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-mouse]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[scroll-key]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-mouse]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_04_simulated_user_input_interrupts_long_action[type_text-key]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_05_idle_simulated_input_releases_held_key_and_button",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_06_execute_many_is_cancelled_even_after_resume",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_07_pause_hotkey_with_keys_counted_as_user_input",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_08_emergency_stop_hotkey_releases",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_09_alt_allowed_foreground",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_alt_refused[kiro]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_alt_refused[security_window]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_alt_refused[not_allowed]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_alt_refused[paused]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_alt_refused[takeover]",
+   "when": "call",
+   "outcome": "passed"
+  },
+  {
+   "test": "test_10_alt_refused[no_guard]",
+   "when": "call",
+   "outcome": "passed"
+  }
+ ],
+ "session_end": 1798249840.2778244
+}

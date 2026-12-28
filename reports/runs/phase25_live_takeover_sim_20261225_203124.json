@@ -1,0 +1,255 @@
+{
+  "run_id": "20261225_203124",
+  "input_source": "SIMULATED (injected events)",
+  "tests": {
+    "test_00_hooks_installed": {
+      "stats": {
+        "agent_events": 0,
+        "foreign_injected_events": 0,
+        "physical_events": 0,
+        "errors": 0,
+        "injected_is_user": false,
+        "healthy": true
+      }
+    },
+    "test_01_own_input_is_not_a_takeover": {
+      "results": [
+        [
+          "move",
+          true,
+          null
+        ],
+        [
+          "click",
+          true,
+          null
+        ],
+        [
+          "type_text",
+          true,
+          null
+        ],
+        [
+          "hotkey",
+          true,
+          null
+        ],
+        [
+          "press",
+          true,
+          null
+        ],
+        [
+          "drag",
+          true,
+          null
+        ],
+        [
+          "scroll",
+          true,
+          null
+        ],
+        [
+          "key_down",
+          true,
+          null
+        ],
+        [
+          "key_up",
+          true,
+          null
+        ]
+      ],
+      "before": {
+        "agent_events": 0,
+        "foreign_injected_events": 0,
+        "physical_events": 0,
+        "errors": 0,
+        "injected_is_user": false,
+        "healthy": true
+      },
+      "after": {
+        "agent_events": 78,
+        "foreign_injected_events": 0,
+        "physical_events": 0,
+        "errors": 0,
+        "injected_is_user": false,
+        "healthy": true
+      },
+      "state": "running"
+    },
+    "test_02_record_how_setcursorpos_is_seen": {
+      "physical_delta": 0,
+      "foreign_delta": 0
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "monitor": {
+    "agent_events": 78,
+    "foreign_injected_events": 0,
+    "physical_events": 0,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": true
+  },
+  "held_at_end": {
+    "lbutton": false,
+    "shift": false,
+    "ctrl": false,
+    "alt": false,
+    "f13": false
+  },
+  "foreground_restored": true,
+  "safety_events": [
+    {
+      "t": 1798248684.7034905,
+      "event": "input_monitor",
+      "detail": "started"
+    },
+    {
+      "t": 1798248685.9766338,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798248685.9766338,
+      "event": "takeover",
+      "detail": "mouse moved by the user from (378, 411) to (932, 521)"
+    }
+  ],
+  "metrics": {
+    "actions": {
+      "click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 38.418,
+        "p50_ms": 38.418,
+        "p95_ms": 38.418,
+        "max_ms": 38.418,
+        "errors": []
+      },
+      "drag": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 623.616,
+        "p50_ms": 623.616,
+        "p95_ms": 623.616,
+        "max_ms": 623.616,
+        "errors": []
+      },
+      "focus_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.054,
+        "p50_ms": 0.054,
+        "p95_ms": 0.054,
+        "max_ms": 0.054,
+        "errors": []
+      },
+      "hotkey": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 22.123,
+        "p50_ms": 22.123,
+        "p95_ms": 22.123,
+        "max_ms": 22.123,
+        "errors": []
+      },
+      "key_down": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.435,
+        "p50_ms": 0.435,
+        "p95_ms": 0.435,
+        "max_ms": 0.435,
+        "errors": []
+      },
+      "key_up": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.182,
+        "p50_ms": 0.182,
+        "p95_ms": 0.182,
+        "max_ms": 0.182,
+        "errors": []
+      },
+      "move": {
+        "count": 2,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 0.685,
+        "p50_ms": 0.685,
+        "p95_ms": 0.685,
+        "max_ms": 0.685,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "press": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 1.302,
+        "p50_ms": 1.302,
+        "p95_ms": 1.302,
+        "max_ms": 1.302,
+        "errors": []
+      },
+      "scroll": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 158.017,
+        "p50_ms": 158.017,
+        "p95_ms": 158.017,
+        "max_ms": 158.017,
+        "errors": []
+      },
+      "type_text": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 24.227,
+        "p50_ms": 24.227,
+        "p95_ms": 24.227,
+        "max_ms": 24.227,
+        "errors": []
+      }
+    },
+    "executed": 10,
+    "failed": 0,
+    "failure_rate": 0.0
+  }
+}

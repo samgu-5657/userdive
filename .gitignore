@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Logs: every model request/response is logged here, keep them local
+logs/
+
+# Screenshots of the real desktop may contain private content (other apps, browser tabs)
+reports/*.png
+reports/calibration_done.txt
+
+# One-off development probes: their outputs contain machine-specific data and screenshots
+scripts/probes/*.out.*
+scripts/probes/*.err.txt
+scripts/probes/*.png
+scripts/probes/*.txt
+
+# Model weights never belong in the repository
+*.gguf
+*.onnx
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

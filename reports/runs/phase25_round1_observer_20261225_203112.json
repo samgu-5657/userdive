@@ -1,0 +1,117 @@
+{
+ "seconds_observed": 15.3,
+ "physical_event_counts": {
+  "mouse_button_or_wheel": 5,
+  "mouse_move": 199
+ },
+ "injected_event_counts": {
+  "agent|button|left|down": 14,
+  "agent|button|left|up": 14,
+  "agent|button|right|down": 1,
+  "agent|button|right|up": 1,
+  "agent|key|124|down": 4,
+  "agent|key|124|up": 4,
+  "agent|key|160|down": 4,
+  "agent|key|160|up": 4,
+  "agent|key|231|down": 162,
+  "agent|key|231|up": 162,
+  "agent|key|35|down": 1,
+  "agent|key|35|up": 1,
+  "agent|key|36|down": 2,
+  "agent|key|36|up": 2,
+  "agent|key|46|down": 2,
+  "agent|key|46|up": 2,
+  "agent|move": 71,
+  "agent|wheel": 11,
+  "other_injected|key|185|down": 1,
+  "other_injected|key|185|up": 1,
+  "sim|key|160|down": 4,
+  "sim|key|160|up": 4,
+  "sim|key|162|down": 4,
+  "sim|key|162|up": 4,
+  "sim|key|164|down": 4,
+  "sim|key|164|up": 4,
+  "sim|key|80|down": 2,
+  "sim|key|80|up": 2,
+  "sim|key|83|down": 2,
+  "sim|key|83|up": 2
+ },
+ "agent_input_targets": {
+  "button|python.exe|LCATestWindow": 15,
+  "key|python.exe|LCATestWindow": 175,
+  "wheel|python.exe|LCATestWindow": 11
+ },
+ "alt_events": [
+  {
+   "t": 5.859,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.861,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.862,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.864,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.872,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 5.874,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 11.979,
+   "down": true,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  },
+  {
+   "t": 11.981,
+   "down": false,
+   "origin": "sim",
+   "foreground_process": "python.exe",
+   "foreground_class": "LCATestWindow",
+   "test_title": "LCA Test Window"
+  }
+ ],
+ "injected_still_down": [],
+ "async_keys_down_at_end": [],
+ "foreground_at_end": [
+  "Kiro.exe",
+  "Chrome_WidgetWin_1"
+ ],
+ "callback_errors": 0
+}

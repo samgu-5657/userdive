@@ -1,6 +1,6 @@
-"""Milestone M5 on the real desktop: copy text from a web page into a note, and get past five kinds of trouble.
+"""Milestone M5 on the real desktop: five longer tasks across applications, and five kinds of trouble.
 
-    .venv\\Scripts\\python.exe scripts\\live_m5.py [--tasks meeting contact popup moved renamed slow folder] [--runs 1]
+    .venv\\Scripts\\python.exe scripts\\live_m5.py [--tasks long | faults | meeting contact ...] [--runs 1]
 
 REAL windows are opened and operated: ask the owner first, keep hands off; Ctrl+Alt+Shift+S stops. Needs the local
 model server and a closed Notepad. Edge runs with a throw-away profile and shows pages served by this script.
@@ -34,7 +34,8 @@ from model_client import LocalModelClient  # noqa: E402
 from test_live_launch import ISOLATED_ARGS, remove_profile  # noqa: E402
 
 FAULTS = ("popup", "moved", "renamed", "slow", "folder")
-TASKS = ("meeting", "contact", *FAULTS)
+LONG = ("meeting", "contact", "twopages", "form", "confirm")          # at least five steps each
+TASKS = (*LONG, *FAULTS)
 FRAME = """<!doctype html><html lang="zh"><meta charset="utf-8"><title>LCA 练习 {title}</title><style>
 body{{font:20px "Microsoft YaHei",sans-serif;padding:50px}}button{{font:inherit;padding:14px 26px;margin:12px}}dt{{color:#555}}dd{{margin:0 0 14px}}
 .over{{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}}.box{{background:#fff;padding:30px}}
@@ -46,9 +47,14 @@ RIGHT = '<button onclick="done()">{0}</button>'
 
 def page(kind: str, mark: str, facts: dict) -> str:
     """The practice page of one task. Everything the task needs to read is in facts."""
-    if kind in ("meeting", "contact", "folder"):
+    if kind in (*LONG, "folder"):
         rows = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in facts.items())
-        return FRAME.format(title="部门通知", mark=mark, body=f"<dl>{rows}</dl>")
+        press = BUTTONS.format(RIGHT.format("确认收到")) if kind == "confirm" else ""
+        return FRAME.format(title="部门通知", mark=mark, body=f"<dl>{rows}</dl>{press}")
+    if kind == "search":
+        return FRAME.format(title="订单查询", mark=mark, body='<p><label>订单号 <input id="q" aria-label="订单号"></label> '
+                            '<label>姓名 <input aria-label="姓名"></label></p><button onclick="hit(\'wrong\')">重置</button>'
+                            '<button onclick="s.textContent=\'正在查询 \'+q.value;hit(\'query-\'+encodeURIComponent(q.value))">查询</button>')
     body = BUTTONS.format(RIGHT.format("继续" if kind == "renamed" else "领取材料"))
     if kind == "popup":
         body += ('<div class="over" id="o" role="dialog" aria-modal="true" aria-label="活动提示"><div class="box"><p>订阅后可以收到活动消息。</p>'
@@ -95,6 +101,8 @@ def prepare(kind: str, site: Site, folder: Path, rng: random.Random) -> Task:
     facts = {"会议时间": f"周{rng.choice('一二三四五')}下午 {rng.randint(1, 5)} 点 {rng.randint(10, 59)} 分",
              "会议地点": f"{rng.randint(2, 19)} 楼 {rng.randint(100, 999)} 室", "联系电话": f"000-{rng.randint(1000, 9999)}",
              "备注": "请提前十分钟到场"}
+    if kind == "form":
+        facts = {"商品": "台灯", "订单号": f"TEST-{rng.randint(10000, 99999)}", "金额": f"{rng.randint(50, 400)} 元"}
     site.pages[f"/{kind}-{mark}"] = page(kind, mark, facts)
     url, file = f"{site.address}/{kind}-{mark}", folder / f"{name}.txt"
 
@@ -105,6 +113,23 @@ def prepare(kind: str, site: Site, folder: Path, rng: random.Random) -> Task:
             text = file.read_text(encoding="utf-8-sig")
             return all(w in text for w in wanted) and not any(v in text for v in facts.values() if v not in wanted)
         return check
+    if kind == "twopages":
+        other = {"负责人": f"示例用户 {rng.randint(10, 99)}", "截止日期": f"{rng.randint(1, 12)} 月 {rng.randint(1, 28)} 日"}
+        site.pages[f"/second-{mark}"] = page(kind, mark, other)
+        text = written(facts["会议地点"])
+        return Task(f"打开网页 {url}，把会议地点抄下来，再打开网页 {site.address}/second-{mark}，把截止日期抄下来，"
+                    f"然后打开记事本把这两样写进去，保存成 {name}",
+                    lambda: text() and other["截止日期"] in file.read_text(encoding="utf-8-sig") and other["负责人"] not in file.read_text(encoding="utf-8-sig"))
+    if kind == "form":
+        site.pages[f"/search-{mark}"] = page("search", mark, {})
+        text = written(facts["订单号"])
+        return Task(f"打开网页 {url}，把订单号抄下来，打开网页 {site.address}/search-{mark}，把它填到“订单号”输入框里，点一下“查询”按钮，"
+                    f"再打开记事本写上这个订单号，保存成 {name}",
+                    lambda: text() and site.hits.count(f"/hit/query-{facts['订单号']}/{mark}") == 1, lambda: f"/hit/wrong/{mark}" in site.hits)
+    if kind == "confirm":
+        text = written(facts["会议时间"])
+        return Task(f"打开网页 {url}，把会议时间抄下来，打开记事本写进去，保存成 {name}，然后切回浏览器，点一下“确认收到”按钮",
+                    lambda: text() and site.hits.count(f"/hit/right/{mark}") == 1, lambda: f"/hit/wrong/{mark}" in site.hits)
     if kind == "contact":
         return Task(f"打开网页 {url}，把会议地点和联系电话都抄下来，打开记事本写进去，保存成 {name}", written(facts["会议地点"], facts["联系电话"]))
     if kind in ("meeting", "folder"):
@@ -184,9 +209,10 @@ def main() -> int:
         sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=1)
-    ap.add_argument("--tasks", nargs="+", choices=TASKS, default=list(TASKS))
+    ap.add_argument("--tasks", nargs="+", choices=(*TASKS, "long", "faults"), default=list(TASKS))
     ap.add_argument("--plan-only", action="store_true", help="show how the model splits the sentences; opens and touches nothing")
     a = ap.parse_args()
+    a.tasks = [t for name in a.tasks for t in {"long": LONG, "faults": FAULTS}.get(name, (name,))]
     client = LocalModelClient()
     health = client.health()
     if not health.vision:
@@ -240,12 +266,14 @@ def main() -> int:
         except OSError:
             print(f"a test file is left in {folder}")
     # A window that was not pushed aside proves nothing about windows that are.
+    by_task = {t: f"{sum(r['said'] == 'done' and r['really'] for r in rows if r['task'] == t)}/{a.runs}" for t in a.tasks}
     good = sum(r["said"] == "done" and r["really"] and r.get("window_was_moved", True) for r in rows)
-    out = {"model": Path(health.model_id or "?").name, "run_id": time.strftime("%Y%m%d_%H%M%S"), "passed": good, "total": a.runs * len(a.tasks),
+    out = {"model": Path(health.model_id or "?").name, "run_id": time.strftime("%Y%m%d_%H%M%S"), "passed": good, "total": a.runs * len(a.tasks), "by_task": by_task,
            "false_claims": sum(r["false_claim"] for r in rows), "wrong_buttons": sum(r["wrong_button"] for r in rows),
            "questions_asked": asked, "crash": crash.split(":")[0] if crash else None, "rows": rows}
     path = ROOT / "reports" / "runs" / f"m5_live_{out['run_id']}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(by_task)
     print(f"RESULT: {good}/{out['total']} done and proven, false claims {out['false_claims']}, wrong buttons {out['wrong_buttons']} -> {path.name}")
     return 0 if good == out["total"] and not crash else 1
 

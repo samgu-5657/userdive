@@ -79,6 +79,7 @@ class Hands:
         self.settle_s, self.wait_s = settle_s, wait_s
         self.copied: list[str] = []          # texts copied in this task, in memory only
         self.window: int | None = None       # the window the task works in
+        self.used: dict[str, int] = {}       # the window last worked with, per application
         self.note: OwnTab | None = None
         self.coming: tuple[Step, ...] = ()   # later steps of the plan: a note needs its name when it is created
 
@@ -168,7 +169,7 @@ class Hands:
         r = self.ctl.launch_application(app)
         if not r.success or not r.data.get("hwnd"):
             return failed(f"没能打开{s['app']}：{r.error or '没有出现窗口'}")
-        self.window = r.data["hwnd"]
+        self.window = self.used[app] = r.data["hwnd"]
         if not self._focus(self.window):
             return Outcome("unsure", f"{s['app']}已经打开，但不在最前面")
         return Outcome("done", f"已打开{s['app']}")
@@ -307,7 +308,7 @@ class Hands:
         r = self.ctl.launch_application(app, [url])
         if not r.success or not r.data.get("hwnd"):
             return failed(f"没能打开网页：{r.error or '没有出现窗口'}")
-        self.window = hwnd = r.data["hwnd"]
+        self.window = self.used[app] = hwnd = r.data["hwnd"]
         host = urlsplit(url).hostname.lower().removeprefix("www.")
 
         def shown():
@@ -329,7 +330,10 @@ class Hands:
     def _switch_window(self, s) -> Outcome:
         name = s.get("app") or s.get("target") or ""
         app = self._app_id(name)
-        if app:
+        there = {w["hwnd"] for w in (self._read("list_windows") or {}).get("windows", [])}
+        if app and self.used.get(app) in there:
+            hwnd = self.used[app]            # "back to the browser": the one we used, not another one of the user's
+        elif app:
             r = self.ctl.activate_application(app)
             hwnd = (r.data.get("window") or {}).get("hwnd") if r.success else None
         else:

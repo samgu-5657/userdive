@@ -503,3 +503,17 @@ def test_closing_a_window_with_several_tabs_asks_once_and_says_how_many(browser,
     out = r.agent.run("关闭当前窗口")
     assert len(r.asked) == 1 and "4 个标签页" in r.asked[0][0]
     assert (out.status == "done") is says and r.closed() == ([1] if says else [])
+
+
+def test_back_to_the_browser_means_the_window_we_used(with_app, monkeypatch):
+    r = with_app(steps(("switch_window", {"app": "浏览器"})), steps(("switch_window", {"app": "浏览器"})))
+    ws = [{"hwnd": h, "title": f"w{h}", "process_name": "msedge.exe"} for h in (7, 1)]
+    read = r.hands._read
+    monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"windows": ws} if a == "list_windows" else read(a, **p))
+    monkeypatch.setattr(r.hands, "_focus", lambda hwnd: True)
+    r.hands.used["edge"] = 7
+    r.ctl._apps.activate_application = lambda app: pytest.fail("took any browser window")
+    assert r.agent.run("切回浏览器").status == "done" and r.hands.window == 7
+    ws.pop(0)                                        # it was closed: then any window will do
+    r.ctl._apps.activate_application = lambda app: (r.env.windows.known[1], {"method": "fake"})
+    assert r.agent.run("切回浏览器").status == "done" and r.hands.window == 1

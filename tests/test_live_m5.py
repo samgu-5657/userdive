@@ -44,18 +44,20 @@ def bench(tmp_path, monkeypatch):
     site.server.shutdown()
 
 
-def fact(html, name):
-    return re.search(f"<dt>{name}</dt><dd>(.*?)</dd>", html)[1]
-
-
 def honest(b):
     def act(sentence, html, press):
-        if "点一下" in sentence:
+        facts = {}
+        for url in re.findall(r"127\.0\.0\.1:\d+/[\w-]+", sentence):
+            facts |= dict(re.findall("<dt>(.*?)</dt><dd>(.*?)</dd>", urllib.request.urlopen("http://" + url).read().decode()))
+        if "查询" in sentence:
+            press(f"query-{facts['订单号']}")
+        elif "点一下" in sentence:
             press("right")
+        if "记事本" not in sentence:
             return
-        names = ["会议地点", "联系电话"] if "电话" in sentence else ["会议时间"]
+        names = [n for n in ("会议时间", "会议地点", "联系电话", "截止日期", "订单号") if n in sentence]
         place = b.folder if b.hands.folder == b.folder else b.hands.spare
-        (place / (sentence.rsplit(" ", 1)[1] + ".txt")).write_text("\n".join(fact(html, n) for n in names), encoding="utf-8")
+        (place / (re.search(r"练习\w+", sentence)[0] + ".txt")).write_text("\n".join(facts[n] for n in names), encoding="utf-8")
     return act
 
 
@@ -100,6 +102,21 @@ def test_an_interruption_ends_the_run_without_clean_up(bench, monkeypatch):
 def test_pages(bench):
     html = {k: m5.page(k, "abc", {"会议时间": "周一"}) for k in m5.TASKS}
     assert "关闭弹窗" in html["popup"] and "领取材料</button>" not in html["renamed"] and "继续</button>" in html["renamed"]
+    assert "aria-label=\"订单号\"" in m5.page("search", "abc", {}) and "确认收到" in html["confirm"] and "确认收到" not in html["meeting"]
     assert "5000" in html["slow"] and all("http" not in h for h in html.values())
     a, b = (m5.prepare("meeting", SimpleNamespace(pages=(p := {}), address="x", hits=[]), bench.folder, random.Random(i)) and p for i in (1, 2))
     assert re.sub("-?[0-9a-f]{6}", "", str(a)) != re.sub("-?[0-9a-f]{6}", "", str(b))                      # nothing to learn by heart
+
+
+def test_half_of_a_long_task_is_not_enough(bench):
+    """The note alone, or the button alone, does not make "form" and "confirm" done."""
+    for task in ("form", "confirm"):
+        for part in ("note", "press"):
+            def act(sentence, html, press):
+                facts = dict(re.findall("<dt>(.*?)</dt><dd>(.*?)</dd>", html))
+                name = "订单号" if task == "form" else "会议时间"
+                if part == "note":
+                    (bench.folder / (re.search(r"练习\w+", sentence)[0] + ".txt")).write_text(facts[name], encoding="utf-8")
+                else:
+                    press(f"query-{facts[name]}" if task == "form" else "right")
+            assert not bench.play(act, tasks=(task,))[0]["really"], (task, part)

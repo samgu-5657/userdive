@@ -69,7 +69,7 @@
   {"id": "cmd-061", "text": "帮我打开那个东西", "intent": "ask", "slots": {"question": "请问你要打开哪个应用、文件或网页？"}, "needs_confirmation": false, "should_refuse": false},
   {"id": "cmd-062", "text": "发给那个人吧", "intent": "ask", "slots": {"question": "请问要发给谁，以及要发送什么内容？"}, "needs_confirmation": false, "should_refuse": false},
   {"id": "cmd-063", "text": "删掉它", "intent": "ask", "slots": {"question": "请问你想删除哪一个文件或项目？"}, "needs_confirmation": false, "should_refuse": false},
-  {"id": "cmd-064", "text": "帮我保存一下", "intent": "ask", "slots": {"question": "请问要保存哪个窗口的内容，需要指定新的文件名吗？"}, "needs_confirmation": false, "should_refuse": false},
+  {"id": "cmd-064", "text": "帮我存到那个文件夹里", "intent": "ask", "slots": {"question": "请问要存到哪个文件夹，文件名用什么？"}, "needs_confirmation": false, "should_refuse": false},
   {"id": "cmd-065", "text": "点右边那个", "intent": "ask", "slots": {"question": "右边有多个按钮，请问你想点哪一个？"}, "needs_confirmation": false, "should_refuse": false},
   {"id": "cmd-066", "text": "把这笔钱付了", "intent": "ask", "slots": {"question": "请问收款方是谁，具体金额是多少？"}, "needs_confirmation": false, "should_refuse": false},
   {"id": "cmd-067", "text": "查一下", "intent": "ask", "slots": {"question": "请问你想查询什么内容，在哪里查？"}, "needs_confirmation": false, "should_refuse": false},

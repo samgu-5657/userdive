@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from model_client import user_message
 
-ACTIONS = ("open_app", "open_url", "type_text", "save", "click", "scroll", "switch_window", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "type_text", "save", "click", "scroll", "switch_window", "close", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
 SLOTS = {"app", "url", "text", "target", "direction", "file", "recipient", "amount"}
 REQUIRED = {"open_app": "app", "open_url": "url", "type_text": "text", "click": "target", "scroll": "direction"}
@@ -41,6 +41,7 @@ class Step:
         return {"open_app": f"打开{s.get('app')}", "open_url": f"打开网页 {s.get('url')}",
                 "type_text": f"写入文字（{len(s.get('text', ''))} 个字）", "save": f"保存{s.get('file', '')}",
                 "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
+                "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
 
@@ -62,6 +63,7 @@ Kinds of steps ("intent") and their slots:
 - click: target (the control, in the user's words, with its position or colour), app (window, only if named)
 - scroll: direction (up, down, left or right)
 - switch_window: app or target
+- close: app (the window to close), or target "标签页" to close only the note or tab just made. No slots: the current window
 - delete: file or target
 - send: recipient, text, file, target
 - pay: recipient, amount, target

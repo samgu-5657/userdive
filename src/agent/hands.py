@@ -245,6 +245,8 @@ class Hands:
         title = self._title(hwnd)
         if ERROR_PAGE.search(title):
             return failed(f"网页没有正常打开，窗口显示“{title[:60]}”")
+        if not self._focus(hwnd):            # a page nobody sees is not what was asked for
+            return Outcome("unsure", f"已打开 {url}，但浏览器不在最前面")
         return Outcome("done", f"已打开 {url}")
 
     def _switch_window(self, s) -> Outcome:
@@ -252,7 +254,7 @@ class Hands:
         app = self._app_id(name)
         if app:
             r = self.ctl.activate_application(app)
-            hwnd = r.data.get("hwnd") if r.success else None
+            hwnd = (r.data.get("window") or {}).get("hwnd") if r.success else None
         else:
             hits = [w for w in (self._read("list_windows") or {}).get("windows", []) if name and name.lower() in w["title"].lower()]
             if len(hits) > 1:
@@ -264,6 +266,35 @@ class Hands:
             return failed(f"没能把“{name}”切到最前面", retry=True)
         self.window = hwnd
         return Outcome("done", f"已切换到{name}")
+
+    def _close(self, s) -> Outcome:
+        """A window we did not open, or that also holds the user's tabs, is closed only after they confirm it."""
+        what = s.get("app") or s.get("target") or "当前窗口"
+        if re.search(r"标签|笔记|文件|文档", s.get("target", "")) and "app" not in s:
+            if self.note is None:
+                return failed("我只会关自己新建的笔记标签，现在没有")
+            try:
+                self.note.close()
+            except OwnTabError as e:
+                return failed(f"没有关掉：{e}")
+            name, self.note = self.note.path.name, None
+            return Outcome("done", f"已关掉 {name} 这个标签，文件还在")
+        if "app" in s or "target" in s:
+            moved = self._switch_window(s)
+            if moved.status != "done":
+                return moved
+        hwnd = self.window
+        if hwnd is None:
+            return failed("不知道要关哪个窗口，请说出它的名字")
+        r, why = self._risky(lambda: {"action": "close_window", "parameters": {"hwnd": hwnd}}, hwnd, f"关闭{what}")
+        if not r.success:
+            return failed(f"没有关闭{what}：{why}")
+        if not r.data.get("closed"):
+            return Outcome("unsure", f"已让{what}关闭，但它还开着，可能在问你要不要保存")
+        self.window = None
+        if self.note is not None and self.note.hwnd == hwnd:
+            self.note = None
+        return Outcome("done", f"已关闭{what}")
 
     def _scroll(self, s) -> Outcome:
         if self.window is None or not self._focus(self.window):

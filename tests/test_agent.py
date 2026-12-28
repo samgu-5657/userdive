@@ -11,7 +11,8 @@ from PIL import Image
 import agent.hands as hands_module
 from agent import Agent, Approver, Hands, Interpreter, Limits, PlanError, Step, quick_command
 from agent.plan import parse_plan, review, web_address
-from executor import SafetyState
+from executor import ExecutorConfig, SafetyState
+from executor.applications import ApplicationManager
 from executor.own_tab import OwnTab
 from executor.results import ActionResult
 from executor.safety import ElementContext
@@ -305,3 +306,50 @@ def test_speech_that_was_not_meant_for_us_is_ignored(rig):
     model = FakeModel(steps(("save", {})))
     Interpreter(model).interpret("存一下")
     assert "microphone" not in model.asked[0]
+
+
+@pytest.fixture
+def with_app(rig, monkeypatch):
+    """The real result of activating an application holds the window in data["window"] (this was read wrongly once)."""
+    def make(*answers, **kw):
+        r = rig(["刷新"], *answers, **kw)
+        r.ctl._apps.specs.update(ApplicationManager.load(ExecutorConfig.load().applications_config, r.env.windows).specs)
+        r.ctl._apps.activate_application = lambda app: (r.env.windows.known[1], {"method": "fake"})
+        r.closed = lambda: [h for what, h in r.env.windows.calls if what == "close"]
+        return r
+    return make
+
+
+def test_switching_to_an_application_finds_its_window(with_app):
+    r = with_app(steps(("switch_window", {"app": "记事本"})))
+    r.hands.window = None
+    assert r.agent.run("切到记事本").status == "done" and r.hands.window == 1
+
+
+@pytest.mark.parametrize("says", [True, False])
+def test_closing_a_window_we_did_not_open_asks_first(with_app, says):
+    r = with_app(steps(("close", {"app": "记事本"})), says=says)
+    out = r.agent.run("关上记事本")
+    assert len(r.asked) == 1 and "关闭记事本" in r.asked[0][0]
+    assert (out.status == "done") is says and r.closed() == ([1] if says else [])
+    assert says or "没有同意" in out.message
+
+
+def test_closing_our_own_window_needs_no_question(with_app):
+    r = with_app(steps(("close", {})))
+    r.ctl.safety.owned_windows.add(1)
+    assert r.agent.run("关掉").status == "done" and r.asked == [] and r.closed() == [1] and r.hands.window is None
+
+
+def test_closing_a_tab_without_a_note_of_ours_touches_nothing(with_app):
+    r = with_app(steps(("close", {"target": "标签页"})))
+    assert r.agent.run("把标签页关了").status == "failed" and r.closed() == [] and r.asked == []
+
+
+def test_a_page_behind_other_windows_is_not_called_done(rig, monkeypatch):
+    r = rig(["刷新"], steps(("open_url", {"url": "example.com"})))
+    r.ctl.launch_application = lambda app, args: ActionResult(True, "l", 0.0, data={"hwnd": 2})
+    read = r.hands._read
+    monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"text": "example.com"} if a == "uia_get_text" else read(a, **p))
+    out = r.agent.run("打开 example.com")
+    assert out.status == "unsure" and "不在最前面" in out.message and ("focus", 2) in r.env.windows.calls

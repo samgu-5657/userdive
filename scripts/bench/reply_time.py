@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from agent import Agent, Interpreter, TaskResult  # noqa: E402
 from executor.safety import SafetyState  # noqa: E402
 from model_client import LocalModelClient  # noqa: E402
+from speech import conversation  # noqa: E402
 from speech.conversation import Conversation  # noqa: E402
 from speech.ears import Ears  # noqa: E402
 
@@ -47,9 +48,12 @@ def main() -> int:
     ap.add_argument("folder", type=Path)
     ap.add_argument("--old", action="store_true")
     ap.add_argument("--no-ahead", action="store_true", help="answer quickly, but start only after the sentence has ended")
+    ap.add_argument("--ahead-s", type=float, help="silence before understanding starts; default: as built in")
     ap.add_argument("--count", type=int, default=6)
     ap.add_argument("--models", type=Path, default=Path.home() / "Desktop" / "rocm" / "speech")
     a = ap.parse_args()
+    if a.ahead_s:
+        conversation.AHEAD_S = a.ahead_s
     client = LocalModelClient()
     brain = Agent(None, Interpreter(client, spoken=True, quick=not a.old), SimpleNamespace())
     ready, got = threading.Event(), {}
@@ -59,7 +63,12 @@ def main() -> int:
         got.update(at=time.perf_counter(), text=text, plan=p.message or [s.describe() for s in getattr(p, "steps", ())])
         ready.set()
         return TaskResult("done", "")
-    agent = SimpleNamespace(run=run, think_ahead=lambda text: None if a.old or a.no_ahead else brain.think_ahead(text))
+    guesses = []
+
+    def think_ahead(text):
+        guesses.append(text)
+        brain.think_ahead(text)
+    agent = SimpleNamespace(run=run, think_ahead=lambda text: None if a.old or a.no_ahead else think_ahead(text))
     safety = SimpleNamespace(state=SafetyState.RUNNING, reason=None)
     source = SimpleNamespace(start=lambda f: setattr(source, "take", f), stop=lambda: None, take=None)
     waits = []
@@ -86,7 +95,7 @@ def main() -> int:
                 print("no plan for", f.name, flush=True)
         c.close()
     if waits:
-        print(f"{'old' if a.old else 'no ahead' if a.no_ahead else 'new'}: median {statistics.median(waits):.2f} s, worst {max(waits):.2f} s, {len(waits)} sentences")
+        print(f"{'old' if a.old else 'no ahead' if a.no_ahead else 'new'}: median {statistics.median(waits):.2f} s, worst {max(waits):.2f} s, {len(waits)} sentences, {len(guesses)} early starts")
     return 0
 
 

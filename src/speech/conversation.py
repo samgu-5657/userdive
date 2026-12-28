@@ -22,7 +22,8 @@ from .recorder import DEFAULT_SAMPLE_RATE_OUT, StreamingResampler
 
 GO_ON = re.compile(r"^(?:请|你|那|好|可以|行|了|吧|\s|[，,。])*(?:继续|接着做|接着来|恢复)(?:吧|了|做|任务|执行|听|\s|[，,。!！])*$")
 MAX_WAITING = 3
-AHEAD_S = 0.4                            # so long a silence: start understanding, before the sentence has surely ended
+AHEAD_S = 0.6                            # so long a silence: start understanding, before the sentence has surely ended.
+                                         # Sooner, the last word is often still missing and the early start was in vain
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
 
 

@@ -68,7 +68,8 @@ Kinds of steps ("intent") and their slots:
 - click: target (the control, in the user's words, with its position or colour), app (window, only if named)
 - scroll: direction (up, down, left or right)
 - switch_window: app or target
-- close: app (the window to close), or target "标签页" to close only the note or tab just made. No slots: the current window
+- close: app (the window to close), or target "网页" for only the current web page or browser tab ("关闭这个网页"),
+  or target "标签页" for the note just made. No slots: the current window
 - delete: file or target
 - send: recipient, text, file, target
 - pay: recipient, amount, target

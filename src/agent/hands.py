@@ -130,9 +130,7 @@ class Hands:
             return r, "你没有同意，所以没有执行"
         # Clicking the button is physical input, so the executor now thinks the user took over. The approval says
         # go on; a stop or pause does not get undone.
-        time.sleep(0.3)
-        if safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical"):
-            safety.resume()
+        self._after_question()
         if safety.state is not SafetyState.RUNNING:
             return r, "已被你中断"
         if not self._focus(hwnd):
@@ -353,6 +351,11 @@ class Hands:
                 return failed(f"没有关掉：{e}")
             name, self.note = self.note.path.name, None
             return Outcome("done", f"已关掉 {name} 这个标签，文件还在")
+        if re.search(r"网页|页面|标签", s.get("target", "")) and "app" not in s and self._tabs(self.window) > 1:
+            return self._close_tab(self.window)
+        if re.search(r"网页|页面|标签", s.get("target", "")):
+            s = {}                           # the only page: closing it closes the window
+            what = "当前网页"
         app = self._app_id(what)
         same = [w["hwnd"] for w in (self._read("list_windows") or {}).get("windows", [])
                 if app and (w.get("process_name") or "").lower() == PROCESSES[app]]
@@ -365,7 +368,13 @@ class Hands:
         hwnd = self.window
         if hwnd is None:
             return failed("不知道要关哪个窗口，请说出它的名字")
-        r, why = self._risky(lambda: {"action": "close_window", "parameters": {"hwnd": hwnd}}, hwnd, f"关闭{what}")
+        tabs = self._tabs(hwnd)
+        asked = f"关闭{what}" + (f"（里面有 {tabs} 个标签页）" if tabs > 1 else "")
+        if tabs > 1 and hwnd in self.ctl.safety.owned_windows:       # for other windows the executor asks anyway
+            if not self.approver.ask_user(asked, self._title(hwnd), "会关掉里面所有的标签页"):
+                return failed(f"你没有同意，所以没有关闭{what}")
+            self._after_question()
+        r, why = self._risky(lambda: {"action": "close_window", "parameters": {"hwnd": hwnd}}, hwnd, asked)
         if not r.success:
             return failed(f"没有关闭{what}：{why}")
         if not r.data.get("closed"):
@@ -374,6 +383,37 @@ class Hands:
         if self.note is not None and self.note.hwnd == hwnd:
             self.note = None
         return Outcome("done", f"已关闭{what}")
+
+    def _after_question(self) -> None:
+        """Clicking an answer is physical input, which the executor books as a takeover. The answer says go on; a stop
+        or a pause is not undone."""
+        time.sleep(0.3)
+        safety = self.ctl.safety
+        if safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical"):
+            safety.resume()
+
+    def _tabs(self, hwnd: int | None) -> int:
+        """Open tabs of a browser window, 0 for any other window. Tabs drawn inside a page do not count."""
+        w = next((w for w in (self._read("list_windows") or {}).get("windows", []) if w["hwnd"] == hwnd), None)
+        if w is None or (w.get("process_name") or "").lower() not in (PROCESSES["edge"], PROCESSES["chrome"]):
+            return 0
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        area = page_area(els)
+        return sum(e["control_type"] == "TabItem" and (area is None or not inside(e["rect"], area)) for e in els)
+
+    def _close_tab(self, hwnd: int) -> Outcome:
+        before, title = self._tabs(hwnd), self._title(hwnd)
+        if not self._focus(hwnd):
+            return failed("浏览器不在最前面，没有关网页")
+
+        def build() -> dict | None:          # the page must still be the one that was meant
+            return {"action": "hotkey", "parameters": {"keys": ["ctrl", "w"]}} if self._title(hwnd) == title else None
+        r, why = self._risky(build, hwnd, "关闭当前网页（只关这一个标签页）")
+        if r is None or not r.success:
+            return failed(f"没有关闭网页：{why}")
+        if not self._wait(lambda: self._tabs(hwnd) == before - 1, 3.0):
+            return Outcome("unsure", "已让浏览器关闭这个网页，但没能确认")
+        return Outcome("done", "已关闭这个网页，其他标签页还在")
 
     def _scroll(self, s) -> Outcome:
         if self.window is None or not self._focus(self.window):

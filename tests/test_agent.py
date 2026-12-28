@@ -449,3 +449,56 @@ def test_moving_the_mouse_during_a_step_still_stops_the_task(rig):
     r.agent.on_status = lambda step, state: r.ctl.safety.takeover("physical mouse move") if "第 2/2" in step else None
     out = r.agent.run("点刷新再点帮助")
     assert out.status == "stopped" and "接管" in out.message
+
+
+@pytest.fixture
+def browser(with_app, monkeypatch):
+    """The window is a browser with some tabs of its own and one drawn inside the page."""
+    def make(slots, tabs, owned=True, says=True):
+        r = with_app(steps(("close", slots)), says=says)
+        r.keys, r.tabs = [], [f"页 {i}" for i in range(tabs)]
+        read = r.hands._read
+
+        def fake(a, **p):
+            if a == "list_windows":
+                return {"windows": [{"hwnd": 1, "title": r.tabs[0] if r.tabs else "", "process_name": "msedge.exe"}]}
+            if a == "uia_snapshot":
+                own = [{"name": t, "control_type": "TabItem", "rect": [10 + 40 * i, 0, 45 + 40 * i, 20]} for i, t in enumerate(r.tabs)]
+                return {"elements": [*own, {"name": "网页", "control_type": "Document", "rect": [0, 30, 400, 400]},
+                                     {"name": "网页里的选项卡", "control_type": "TabItem", "rect": [10, 100, 60, 120]}]}
+            return read(a, **p)
+        monkeypatch.setattr(r.hands, "_read", fake)
+        monkeypatch.setattr(r.hands, "_focus", lambda hwnd: True)
+        real = r.ctl.execute
+
+        def execute(action, **kw):
+            res = real(action, **kw)
+            if (action["action"] if isinstance(action, dict) else action.action) == "hotkey" and res.success:
+                r.keys.append(1)
+                r.tabs.pop(0)
+            return res
+        monkeypatch.setattr(r.ctl, "execute", execute)
+        r.ctl.safety.owned_windows.clear()
+        if owned:
+            r.ctl.safety.owned_windows.add(1)
+        return r
+    return make
+
+
+def test_closing_a_page_leaves_the_other_tabs(browser):
+    r = browser({"target": "网页"}, 3)
+    out = r.agent.run("关闭这个网页")
+    assert out.status == "done" and r.keys == [1] and len(r.tabs) == 2 and r.closed() == [] and r.asked == []
+    r = browser({"target": "网页"}, 3, owned=False, says=False)      # the user's own window: only after a yes
+    assert r.agent.run("关闭这个网页").status == "failed" and r.keys == [] and len(r.asked) == 1
+    r = browser({"target": "网页"}, 1)                               # the only page
+    assert r.agent.run("关闭这个网页").status == "done" and r.keys == [] and r.closed() == [1]
+
+
+@pytest.mark.parametrize("owned", [True, False])
+@pytest.mark.parametrize("says", [True, False])
+def test_closing_a_window_with_several_tabs_asks_once_and_says_how_many(browser, owned, says):
+    r = browser({}, 4, owned=owned, says=says)
+    out = r.agent.run("关闭当前窗口")
+    assert len(r.asked) == 1 and "4 个标签页" in r.asked[0][0]
+    assert (out.status == "done") is says and r.closed() == ([1] if says else [])

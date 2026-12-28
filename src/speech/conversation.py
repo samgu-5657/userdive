@@ -149,6 +149,7 @@ class Conversation:
             return
         if quick_command(text):          # nothing is running: this ends an open question at most
             self._question = None
+            self.show("waiting", f"听到“{text}”，现在没有正在做的事")
             return
         if GO_ON.match(text):
             self._need_go_on, self._go_on = False, True

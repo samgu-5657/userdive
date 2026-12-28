@@ -4,8 +4,9 @@ Run only when explicitly enabled:
     $env:LCA_LIVE_ACTIONS = "1"; .venv\\Scripts\\python.exe -m pytest -m live_actions tests\\live_actions
 
 Input goes only to windows these tests create: a dedicated Win32 test window and a Notepad
-window opened on a temp file. Every action runs with an allowlist of those window handles, so a
-focus failure can never send input to another application. The original foreground window and
+tab opened on a temp file. Every action runs with an allowlist of those window handles, so a
+focus failure can never send input to another application. Notepad may restore the user's own tabs into
+the same window: input is sent only while our tab is provably the active one. The original foreground window and
 cursor position are restored at the end. Notepad tests are skipped if Notepad is already running.
 """
 from __future__ import annotations
@@ -19,12 +20,14 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import pytest
 
 import sim_input
 from executor import ExecutorController, ExecutorConfig, SafetyState, win32
+from executor.own_tab import OwnTab
 
 pytestmark = [pytest.mark.live_actions,
               pytest.mark.skipif(os.environ.get("LCA_LIVE_ACTIONS") != "1",
@@ -327,14 +330,15 @@ def test_14_emergency_stop_hotkey(tw):
 @pytest.fixture(scope="module")
 def notepad(tw):
     ctl = tw.ctl
-    # Windows 11 Notepad restores the user's previous-session tabs into the window it opens, and a CJK IME
-    # rewrites injected text there. Opt-in only until the user decides how this test may use Notepad.
+    # Windows 11 Notepad restores the user's previous-session tabs (possibly unsaved notes) into the window
+    # it opens, so this test shares a window with them. Opt-in only.
     if os.environ.get("LCA_LIVE_NOTEPAD") != "1":
-        pytest.skip("Notepad live test needs LCA_LIVE_NOTEPAD=1 (Notepad session restore / IME: see Phase 2 report)")
+        pytest.skip("Notepad live test needs LCA_LIVE_NOTEPAD=1 (it shares a window with restored user tabs)")
     if ctl.is_application_running("notepad").data.get("running"):
         pytest.skip("Notepad is already running; close it to run the Notepad live test")
     fd, path = tempfile.mkstemp(prefix="lca_phase2_", suffix=".txt")
-    os.close(fd)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(f"LCA marker {uuid.uuid4().hex}")      # identifies our tab by content, not only by name
     yield Path(path)
     for _ in range(20):
         try:
@@ -348,55 +352,38 @@ def test_15_notepad_end_to_end(tw, notepad):
     ctl = tw.ctl
     t0 = time.perf_counter()
     lr = ctl.launch_application("notepad", [str(notepad)])
-    assert lr.success, lr
+    assert lr.success, lr.error
     hwnd = lr.data["hwnd"]
-    rec("launch_application", lr, launch_ms=lr.data["duration_ms"], title=lr.data["title"],
-        shared_window=lr.data.get("shared_window"), tabs=lr.data.get("tabs"))
-    # Windows 11 Notepad restores previous-session tabs into the window it opens. Only continue if the
-    # window holds nothing but our temp file; otherwise send no input and leave the window alone.
-    if lr.data.get("shared_window"):          # more than one tab, tabs unreadable, or an existing window reused
-        pytest.fail(f"Notepad window also holds other tabs {lr.data.get('tabs')}; no input sent, window left open. "
-                    "Close all Notepad windows (or turn off 'continue previous session') and rerun")
-    assert hwnd in ctl.safety.owned_windows
+    tab = OwnTab(ctl, hwnd, notepad, notepad.read_text(encoding="utf-8"))
+    tab.claim(lr.data["shared_window"])                # raises, without any input, unless the active tab is ours
+    # counts only: tab names can be the user's and reports are kept in git
+    rec("launch_application", lr, launch_ms=lr.data["duration_ms"], shared_window=tab.shared,
+        other_tabs=len(tab.others), tabs_seen_at_launch=len(lr.data["tabs"] or []),
+        executor_said_shared=lr.data["shared_window"])
     ctl.safety.allowed_windows.add(hwnd)
-    act = ctl.activate_application("notepad")
-    assert act.success and win32.foreground() == hwnd, act
-    rec("activate_application", act, method=act.data.get("method"))
-    active = ctl.get_active_window()
-    assert active.data["window"]["hwnd"] == hwnd
-    find = ctl.execute({"action": "uia_find", "parameters": {"hwnd": hwnd, "control_type": "Document"}})
-    assert find.success and find.data["count"] == 1, find
-    doc = find.data["elements"][0]
-    assert "Value" in doc["patterns"] and doc["read_only"] is False, doc
-    rec("notepad_uia_document", find, control=doc)
-    loc = {"hwnd": hwnd, "control_type": "Document"}
-    # Text goes in through UI Automation (ValuePattern): no keyboard, so no IME rewriting.
-    text = "Phase 2 live test\n第二行：中文输入，标点。123 ABC ~!@#$%^&*()\n"
-    sv = ctl.execute({"action": "uia_set_value", "parameters": {**loc, "value": text}})
-    assert sv.success, sv
-    gt = ctl.execute({"action": "uia_get_text", "parameters": loc})
-    shown = (gt.data.get("text") or "").replace("\r\n", "\n").replace("\r", "\n")
-    assert gt.success and shown.rstrip("\n") == text.rstrip("\n"), repr(shown)
-    x, y = center(doc["rect"])
-    mv = ctl.move_to(x, y)
-    ck = ctl.click(x, y)                       # safe mouse click inside our own document
-    assert mv.success and ck.success, (mv, ck)
-    save = ctl.hotkey("ctrl", "s", target_hwnd=hwnd)
-    assert save.success, save
-    read = lambda: notepad.read_text(encoding="utf-8-sig").replace("\r\n", "\n").rstrip("\n")  # noqa: E731
-    assert wait_for(lambda: read() == text.rstrip("\n"), 5), repr(read())
-    title_saved = wait_for(lambda: not win32.window_text(hwnd).startswith("*") and win32.window_text(hwnd), 3)
-    st = ctl.execute({"action": "uia_get_state", "parameters": loc})
-    assert st.success and st.data["element"]["enabled"]
-    tabs_now = ctl.execute({"action": "uia_find", "parameters": {"hwnd": hwnd, "control_type": "TabItem"}})
-    assert tabs_now.data["count"] <= 1, tabs_now          # still only our own document
-    cl = ctl.close_window(hwnd)                          # allowed without confirmation: window is ours
-    assert cl.success and cl.data["closed"], cl
-    rec("notepad_uia_set_value", sv, chars=len(text))
-    rec("notepad_uia_get_text", gt, text_ok=True)
+    try:
+        act = ctl.activate_application("notepad")
+        assert act.success and win32.foreground() == hwnd, act.error
+        rec("activate_application", act, method=act.data.get("method"))
+        doc = tab.document()
+        DATA["steps"]["notepad_uia_document"] = {"patterns": doc["patterns"], "class_name": doc["class_name"]}
+        text = "Phase 2 live test\n第二行：中文输入，标点。123 ABC ~!@#$%^&*()\n"
+        sv = tab.set_text(text)                        # through UI Automation, read back
+        x, y = center(doc["rect"])
+        mv = ctl.move_to(x, y)
+        ck = ctl.click(x, y)                           # safe mouse click inside our own document
+        assert mv.success and ck.success, (mv.error, ck.error)
+        save = tab.save()
+        on_disk = notepad.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        assert on_disk.rstrip("\n") == text.rstrip("\n"), repr(on_disk)          # our own file
+        cl = tab.close()                               # our tab only; verifies the user's tabs
+    finally:
+        ctl.safety.allowed_windows.discard(hwnd)
+    rec("notepad_uia_set_value", sv, chars=len(text), read_back_ok=True)
     rec("notepad_click_document", ck)
-    rec("notepad_save_hotkey", save, file_ok=True, title_after_save=title_saved)
-    rec("close_window", cl)
+    rec("notepad_save_hotkey", save, file_ok=True, title_shows_saved=True)
+    rec("notepad_close_own", cl, method="ctrl+w (own tab)" if tab.shared else "close_window",
+        other_tabs_unchanged=True, window_left_open=win32.is_window(hwnd))
     DATA["notepad_total_s"] = round(time.perf_counter() - t0, 3)
 
 

@@ -1,0 +1,5 @@
+.                                                                        [100%]
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/live_actions/test_live_actions.py::test_15_notepad_end_to_end
+1 passed, 15 deselected in 4.02s

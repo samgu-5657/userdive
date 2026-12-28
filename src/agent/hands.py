@@ -1,0 +1,321 @@
+"""Carry out one step and check what came of it. Every action goes through the executor and its safety checks.
+
+An Outcome never claims more than was checked: "done" was verified, "unsure" was sent but could not be verified.
+"""
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+from urllib.parse import urlsplit
+
+from executor.own_tab import OwnTab, OwnTabError
+from executor.safety import SafetyState
+
+from .plan import Step, web_address
+
+APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
+        "chrome": ("chrome", "谷歌"), "vscode": ("vs code", "vscode", "visual studio code", "代码编辑器")}
+ADDRESS_BARS = ("地址和搜索栏", "Address and search bar")
+ERROR_PAGE = re.compile(r"无法访问|找不到|无法显示|can.?t reach|not available|isn.?t working|\berror\b|\b404\b", re.I)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    status: str                              # done | unsure | failed
+    message: str
+    retry: bool = False                      # nothing was changed: trying again is safe
+
+
+def failed(message: str, retry: bool = False) -> Outcome:
+    return Outcome("failed", message, retry)
+
+
+class Approver:
+    """The executor asks this object before a risky action. It says yes only to what the user has just approved."""
+
+    def __init__(self, ask_user: Callable[[str, str, str], bool], *, valid_s: float = 15.0):
+        self.ask_user = ask_user             # (what, window title, why) -> approved?
+        self.valid_s = valid_s
+        self.needed: tuple[str, str] | None = None
+        self._approved: tuple[tuple[str, str], float] | None = None
+
+    def __call__(self, act, reason: str) -> bool:      # ConfirmFn of the executor
+        key = (act.action, reason)
+        approved, self._approved = self._approved, None              # one approval, one action
+        if approved and approved[0] == key and time.monotonic() < approved[1]:
+            return True
+        self.needed = key
+        return False
+
+    def allow(self, key: tuple[str, str]) -> None:
+        self._approved = (key, time.monotonic() + self.valid_s)
+
+    def clear(self) -> None:
+        self.needed = self._approved = None
+
+
+class Hands:
+    def __init__(self, ctl, locator, approver: Approver, folder: Path, *, settle_s: float = 1.0, wait_s: float = 10.0):
+        self.ctl, self.locator, self.approver = ctl, locator, approver
+        self.folder = folder                 # new documents go here; existing files are never touched
+        self.settle_s, self.wait_s = settle_s, wait_s
+        self.window: int | None = None       # the window the task works in
+        self.note: OwnTab | None = None
+        self.coming: tuple[Step, ...] = ()   # later steps of the plan: a note needs its name when it is created
+
+    # ------------------------------------------------------------ helpers
+    def _read(self, action: str, **p):
+        r = self.ctl.query({"action": action, "parameters": p})
+        return r.data if r.success else None
+
+    def _wait(self, check, timeout_s: float | None = None, poll_s: float = 0.2):
+        end = time.monotonic() + (self.wait_s if timeout_s is None else timeout_s)
+        while True:
+            value = check()
+            if value or time.monotonic() >= end or self.ctl.safety.state is not SafetyState.RUNNING:
+                return value
+            time.sleep(poll_s)
+
+    def _front(self) -> dict:
+        return ((self._read("get_active_window") or {}).get("window")) or {}
+
+    def _title(self, hwnd: int) -> str:
+        ws = (self._read("list_windows") or {}).get("windows", [])
+        return next((w["title"] for w in ws if w["hwnd"] == hwnd), "")
+
+    def _focus(self, hwnd: int) -> bool:
+        if self._front().get("hwnd") == hwnd:
+            return True
+        self.ctl.focus_window(hwnd, allow_repeat=True)
+        return bool(self._wait(lambda: self._front().get("hwnd") == hwnd, 2.0))
+
+    def _app_id(self, name: str) -> str | None:
+        low = name.lower()
+        return next((a for a, words in APPS.items() if any(w in low for w in words)), None)
+
+    def _state(self, hwnd: int):
+        """What the window shows, as far as UI Automation can tell."""
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        return self._title(hwnd), frozenset((e["control_type"], e["name"], tuple(e["rect"]), e.get("enabled")) for e in els)
+
+    def _risky(self, build: Callable[[], dict | None], hwnd: int, what: str):
+        """Execute build(); if the executor wants a confirmation, ask the user, look at the screen again, repeat once."""
+        action = build()
+        if action is None:
+            return None, "目标不见了"
+        self.approver.clear()
+        r = self.ctl.execute(action)
+        need = self.approver.needed
+        if r.success or need is None:
+            return r, r.error or ""
+        safety = self.ctl.safety
+        if safety.state is not SafetyState.RUNNING:
+            return r, "已被你中断"
+        if not self.approver.ask_user(what, self._title(hwnd), need[1]):
+            self.approver.clear()
+            return r, "你没有同意，所以没有执行"
+        # Clicking the button is physical input, so the executor now thinks the user took over. The approval says
+        # go on; a stop or pause does not get undone.
+        time.sleep(0.3)
+        if safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical"):
+            safety.resume()
+        if safety.state is not SafetyState.RUNNING:
+            return r, "已被你中断"
+        if not self._focus(hwnd):
+            return r, "目标窗口不在最前面"
+        action = build()                     # the screen may have changed while the question was open
+        if action is None:
+            return None, "目标不见了"
+        action["parameters"]["allow_repeat"] = True
+        self.approver.clear()
+        self.approver.allow(need)
+        try:
+            r = self.ctl.execute(action)
+        finally:
+            self.approver.clear()
+        return r, r.error or ""
+
+    # ------------------------------------------------------------ steps
+    def do(self, step: Step) -> Outcome:
+        fn = getattr(self, f"_{step.intent}", None)
+        if fn is None:
+            return failed(f"我还不会“{step.describe()}”，没有执行")
+        return fn(step.slots)
+
+    def _open_app(self, s) -> Outcome:
+        app = self._app_id(s["app"])
+        if app is None:
+            return failed(f"我还不能打开“{s['app']}”，目前只支持记事本、Edge、Chrome 和 VS Code")
+        if app == "notepad" and any(c.intent in ("type_text", "save") for c in self.coming):
+            return self._new_note(next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None))
+        r = self.ctl.launch_application(app)
+        if not r.success or not r.data.get("hwnd"):
+            return failed(f"没能打开{s['app']}：{r.error or '没有出现窗口'}")
+        self.window = r.data["hwnd"]
+        if not self._focus(self.window):
+            return Outcome("unsure", f"{s['app']}已经打开，但不在最前面")
+        return Outcome("done", f"已打开{s['app']}")
+
+    def _new_note(self, name: str | None) -> Outcome:
+        """Our own new file in Notepad: its window may also hold the user's tabs (see executor.own_tab)."""
+        name = (name or f"笔记_{datetime.now():%Y%m%d_%H%M%S}").strip()
+        if not name or re.search(r'[\\/:*?"<>|\x00-\x1f]', name) or name.strip(". ") != name or len(name) > 100:
+            return failed(f"文件名“{name}”不能用")
+        if not Path(name).suffix:
+            name += ".txt"
+        self.folder.mkdir(parents=True, exist_ok=True)
+        path = self.folder / name
+        try:
+            path.open("x").close()
+        except FileExistsError:
+            return failed(f"{name} 已经存在，我不会覆盖它，请换个名字")
+        except OSError as e:
+            return failed(f"没能新建文件 {name}：{type(e).__name__}")
+        opened = False
+        try:
+            r = self.ctl.launch_application("notepad", [str(path)])
+            opened = bool(r.data.get("hwnd"))
+            if not r.success or not opened:
+                return failed(f"没能打开记事本：{r.error or '没有出现窗口'}")
+            tab = OwnTab(self.ctl, r.data["hwnd"], path, "")
+            if not self._focus(tab.hwnd):
+                return failed("记事本不在最前面，没有写入")
+            tab.claim(r.data.get("shared_window", True))
+        except OwnTabError as e:
+            return failed(f"不能确认当前标签是新建的文件，没有写入（{e}）")
+        finally:
+            if not opened:
+                path.unlink(missing_ok=True)       # created above and still empty
+        self.window, self.note = tab.hwnd, tab
+        return Outcome("done", f"已在记事本里新建 {name}")
+
+    def _type_text(self, s) -> Outcome:
+        if "target" in s or ("app" in s and self._app_id(s["app"]) != "notepad"):
+            return failed("我现在只会在自己新建的记事本文件里写字，没有写入")
+        if self.note is None:
+            made = self._new_note(next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None))
+            if made.status != "done":
+                return made
+        old = self.note.text
+        try:
+            self.note.set_text(f"{old}\n{s['text']}" if old else s["text"])
+        except OwnTabError as e:
+            return failed(f"没有写入：{e}")
+        return Outcome("done", "已写入，读回一致")
+
+    def _save(self, s) -> Outcome:
+        if self.note is None:
+            return failed("我只会保存自己新建的记事本文件，现在没有这样的文件")
+        want = s.get("file")
+        if want and want not in (self.note.path.name, self.note.path.stem):
+            return failed(f"文件已经叫 {self.note.path.name}，我还不会另存为别的名字")
+        try:
+            self.note.save()
+        except OwnTabError as e:
+            return failed(f"没有保存成功：{e}")
+        return Outcome("done", f"已保存到 {self.note.path}")
+
+    def _open_url(self, s) -> Outcome:
+        try:
+            url = web_address(s["url"])
+        except ValueError:
+            return failed("这不是可以打开的网址，没有执行")
+        app = self._app_id(s.get("app", "")) if s.get("app") else "edge"
+        if app not in ("edge", "chrome"):
+            app = "edge"
+        r = self.ctl.launch_application(app, [url])
+        if not r.success or not r.data.get("hwnd"):
+            return failed(f"没能打开网页：{r.error or '没有出现窗口'}")
+        self.window = hwnd = r.data["hwnd"]
+        host = urlsplit(url).hostname.lower().removeprefix("www.")
+
+        def shown():
+            for bar in ADDRESS_BARS:
+                d = self._read("uia_get_text", hwnd=hwnd, name=bar, control_type="Edit")
+                if d and host in (d.get("text") or "").lower():
+                    return True
+            return False
+        if not self._wait(shown):
+            return Outcome("unsure", f"已让浏览器打开 {url}，但没能在地址栏里确认")
+        time.sleep(self.settle_s)
+        title = self._title(hwnd)
+        if ERROR_PAGE.search(title):
+            return failed(f"网页没有正常打开，窗口显示“{title[:60]}”")
+        return Outcome("done", f"已打开 {url}")
+
+    def _switch_window(self, s) -> Outcome:
+        name = s.get("app") or s.get("target") or ""
+        app = self._app_id(name)
+        if app:
+            r = self.ctl.activate_application(app)
+            hwnd = r.data.get("hwnd") if r.success else None
+        else:
+            hits = [w for w in (self._read("list_windows") or {}).get("windows", []) if name and name.lower() in w["title"].lower()]
+            if len(hits) > 1:
+                return failed(f"有 {len(hits)} 个窗口都叫“{name}”，不知道是哪一个")
+            hwnd = hits[0]["hwnd"] if hits else None
+        if not hwnd:
+            return failed(f"没有找到窗口“{name}”", retry=True)
+        if not self._focus(hwnd):
+            return failed(f"没能把“{name}”切到最前面", retry=True)
+        self.window = hwnd
+        return Outcome("done", f"已切换到{name}")
+
+    def _scroll(self, s) -> Outcome:
+        if self.window is None or not self._focus(self.window):
+            return failed("不知道要滚动哪个窗口")
+        b = (self._read("get_window_bounds", hwnd=self.window) or {})
+        left, top, right, bottom = b.get("frame") or b["rect"]
+        before = self._state(self.window)
+        d = s["direction"]
+        r = self.ctl.scroll((left + right) // 2, (top + bottom) // 2, 5 if d in ("up", "right") else -5,
+                            horizontal=d in ("left", "right"))
+        if not r.success:
+            return failed(f"没有滚动：{r.error}")
+        moved = self._wait(lambda: self._state(self.window) != before, 2.0)
+        return Outcome("done", "已滚动") if moved else Outcome("unsure", "已滚动，但画面没有变化，可能已经到头了")
+
+    def _click(self, s) -> Outcome:
+        if "app" in s:
+            moved = self._switch_window({"app": s["app"]})
+            if moved.status != "done":
+                return moved
+        hwnd = self.window
+        if hwnd is None:
+            return failed("不知道要在哪个窗口里点，请说出窗口的名字")
+        target, found = s["target"], {}
+
+        def build() -> dict | None:
+            if not self._focus(hwnd):
+                found["why"] = "窗口不在最前面"
+                return None
+            els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+            shot = self._read("screenshot")
+            loc = self.locator.locate(target, els, shot["capture"] if shot else None)
+            if not loc.found:
+                found["why"] = "没有找到它"
+                return None
+            b = self._read("get_window_bounds", hwnd=hwnd) or {}
+            left, top, right, bottom = b.get("frame") or b.get("rect") or (0, 0, 0, 0)
+            if not (left <= loc.point[0] < right and top <= loc.point[1] < bottom):
+                found["why"] = "找到的位置在窗口外面"
+                return None
+            if found.get("name", loc.name) != loc.name:              # second look, after a confirmation
+                found["why"] = "画面变了，那里已经是别的控件"
+                return None
+            found["name"] = loc.name
+            found["before"] = self._state(hwnd)
+            return {"action": "click", "parameters": {"x": loc.point[0], "y": loc.point[1]}}
+
+        r, why = self._risky(build, hwnd, f"点击“{target}”")
+        if r is None:
+            return failed(f"没有点击“{target}”：{found.get('why', why)}", retry=found.get("why") == "没有找到它")
+        if not r.success:
+            return failed(f"没有点击“{target}”：{why}")
+        if self._wait(lambda: self._state(hwnd) != found["before"], 3.0):
+            return Outcome("done", f"已点击“{target}”，界面有变化")
+        return Outcome("unsure", f"已点击“{target}”，但没有看到界面变化")

@@ -1,0 +1,296 @@
+"""Mock tests for the agent: fake model and fake windows, the real executor where safety matters. No real input."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image
+
+import agent.hands as hands_module
+from agent import Agent, Approver, Hands, Interpreter, Limits, PlanError, Step, quick_command
+from agent.plan import parse_plan, review, web_address
+from executor import SafetyState
+from executor.own_tab import OwnTab
+from executor.results import ActionResult
+from executor.safety import ElementContext
+from locator import Locator
+from model_client.exceptions import ModelUnavailableError
+from screen.capture import Capture
+from screen.coordinate_mapper import Region
+from test_executor import env, win  # noqa: F401 - env is a fixture
+from test_own_tab import HWND, SECRET, Notepad
+
+COMMANDS = json.loads((Path(__file__).parent / "data" / "commands_zh.json").read_text(encoding="utf-8"))
+
+
+class FakeModel:
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), []
+
+    def chat(self, messages, **kw):
+        self.asked.append(messages[-1]["content"])
+        a = self.answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return SimpleNamespace(content=a if isinstance(a, str) else json.dumps(a, ensure_ascii=False))
+
+
+def steps(*items):
+    return {"steps": [{"intent": i, "slots": s} for i, s in items]}
+
+
+# ------------------------------------------------------------------ understanding
+@pytest.mark.parametrize("c", COMMANDS, ids=lambda c: c["id"])
+def test_stop_and_pause_are_recognised_without_the_model(c):
+    assert quick_command(c["text"]) == (c["intent"] if c["intent"] in ("stop", "pause") else None)
+
+
+@pytest.mark.parametrize("text,kind", [("停", "stop"), ("停一下", "stop"), ("Stop!", "stop"), ("等等", "pause"),
+                                       ("点击暂停按钮", None), ("点一下停止按钮", None), ("停车费付一下", None)])
+def test_stop_words_at_the_start_only(text, kind):
+    assert quick_command(text) == kind
+
+
+@pytest.mark.parametrize("raw", [
+    "sure!", "[]", '{"steps": []}', '{"steps": "open"}', steps(("format_disk", {})), steps(("click", {})),
+    steps(("open_app", {"app": "x", "args": "--evil"})), steps(("open_app", {"app": ["x"]})),
+    steps(("scroll", {"direction": "sideways"})), steps(*[("save", {})] * 9), {"steps": [{"action": "hotkey"}]}])
+def test_unusable_plans_are_rejected(raw):
+    with pytest.raises(PlanError):
+        parse_plan(raw if isinstance(raw, str) else json.dumps(raw))
+
+
+def test_plan_after_thinking_aloud_and_one_more_try():
+    p = parse_plan('I think {"x": 1} fits. {"steps": [{"intent": "save", "slots": {"file": null}}]}')
+    assert p.steps == (Step("save", {}),)
+    model = FakeModel("no idea", steps(("save", {})))
+    assert Interpreter(model).interpret("存一下").steps == (Step("save", {}),) and len(model.asked) == 2
+
+
+def test_secrets_are_refused_whatever_the_model_says():
+    for text, slots in (("替我把登录密码输到密码框里", {"text": "abc"}), ("写一下", {"text": "1", "target": "验证码输入框"})):
+        assert review(text, parse_plan(json.dumps(steps(("type_text", slots))))).kind == "refuse"
+    assert parse_plan('{"refuse": true}').kind == "refuse"
+
+
+def test_web_addresses():
+    assert web_address("example.com/a") == "https://example.com/a"
+    assert web_address("localhost:3000") == "http://localhost:3000"
+    for bad in ("file:///c:/x", "javascript:alert(1)", "https://a@evil.example", "ms-settings:x", "https://", "a b.com"):
+        with pytest.raises(ValueError):
+            web_address(bad)
+
+
+# ------------------------------------------------------------------ doing: window with controls, real executor
+class Page:
+    """The controls of the window."""
+
+    def __init__(self, names):
+        self.elements = [SimpleNamespace(name=n, rect=(10, 40 + 50 * i, 90, 80 + 50 * i)) for i, n in enumerate(names)]
+
+    def dicts(self):
+        return [{"name": e.name, "control_type": "Button", "rect": list(e.rect), "enabled": True, "automation_id": "",
+                 "class_name": ""} for e in self.elements]
+
+
+@pytest.fixture
+def rig(env, tmp_path, monkeypatch):  # noqa: F811
+    """Hands on the real executor; only reading the screen is faked."""
+    def make(names, *answers, says=True, dead=False, on_ask=lambda ctl: None, limits=Limits()):
+        page, asked = Page(names), []
+        holder = {}
+
+        def ask(what, window, why):
+            asked.append((what, window, why))
+            on_ask(holder["ctl"])
+            return says
+        approver = Approver(ask)
+        ctl = holder["ctl"] = env.make(confirm_fn=approver, dedupe_window_s=0.0)
+        real = ctl.execute
+
+        def execute(action, **kw):
+            name = action["action"] if isinstance(action, dict) else action.action
+            if name == "uia_snapshot":
+                return ActionResult(True, name, 0.0, data={"elements": page.dicts()})
+            if name == "screenshot":
+                cap = Capture(Image.new("RGB", (200, 400)), Region(0, 0, 200, 400), 0.0)
+                return ActionResult(True, name, 0.0, data={"capture": cap})
+            if name == "click":
+                x, y = action["parameters"]["x"], action["parameters"]["y"]
+                hit = next((e for e in page.elements if e.rect[0] <= x < e.rect[2] and e.rect[1] <= y < e.rect[3]), None)
+                env.probe.ctx = ElementContext(hit.name if hit else "", "Button", ["Test window"])
+            r = real(action, **kw)
+            if name == "click" and r.success and not dead:
+                page.elements.append(SimpleNamespace(name="已完成", rect=(10, 380, 90, 390)))
+            return r
+        monkeypatch.setattr(ctl, "execute", execute)
+        monkeypatch.setattr(env.windows, "get_window_bounds", lambda hwnd: {"hwnd": hwnd, "rect": [0, 0, 200, 400]})
+        hands = Hands(ctl, Locator(), approver, tmp_path / "LCA", settle_s=0.0, wait_s=0.3)
+        hands.window = 1
+        model = FakeModel(*answers)
+        return SimpleNamespace(env=env, ctl=ctl, page=page, asked=asked, hands=hands, model=model,
+                               agent=Agent(ctl, Interpreter(model), hands, limits=limits))
+    monkeypatch.setattr(hands_module.time, "sleep", lambda s: None)
+    return make
+
+
+def clicks(env):  # noqa: F811
+    return len(env.backend.events)
+
+
+def test_click_is_done_only_if_the_window_changed(rig):
+    r = rig(["刷新", "帮助"], steps(("click", {"target": "刷新按钮"})))
+    out = r.agent.run("点一下刷新")
+    assert out.status == "done" and out.log[0][1] == "done" and clicks(r.env)
+    r = rig(["刷新"], steps(("click", {"target": "刷新按钮"})), dead=True)
+    out = r.agent.run("点一下刷新")
+    assert out.status == "unsure" and "没有看到界面变化" in out.message
+
+
+def test_missing_control_fails_with_the_step_and_sends_nothing(rig):
+    r = rig(["刷新"], steps(("click", {"target": "刷新"}), ("click", {"target": "投票按钮"}), ("click", {"target": "刷新"})))
+    out = r.agent.run("点")
+    assert out.status == "failed" and "第 2/3 步" in out.message and "投票按钮" in out.message
+    assert [s for _, s, _ in out.log] == ["done", "failed"]
+
+
+def test_permission_buttons_stay_blocked_and_cannot_be_approved(rig):
+    r = rig(["允许"], steps(("click", {"target": "允许按钮"})))
+    out = r.agent.run("点允许")
+    assert out.status == "failed" and r.asked == [] and clicks(r.env) == 0
+
+
+@pytest.mark.parametrize("says", [True, False])
+def test_dangerous_buttons_ask_first(rig, says):
+    r = rig(["删除文件"], steps(("click", {"target": "删除文件"})), says=says)
+    out = r.agent.run("删掉")
+    assert len(r.asked) == 1 and "删除文件" in r.asked[0][2]
+    assert (out.status == "done") is says and bool(clicks(r.env)) is says
+    assert says or "没有同意" in out.message
+
+
+def test_clicking_the_dialog_is_not_a_takeover_but_a_stop_is(rig):
+    r = rig(["删除文件"], steps(("click", {"target": "删除文件"})), on_ask=lambda c: c.safety.takeover("physical mouse button"))
+    assert r.agent.run("删掉").status == "done" and r.ctl.safety.state is SafetyState.RUNNING
+    for halt in (lambda c: c.emergency_stop("user"), lambda c: c.safety.takeover("pause hotkey")):
+        r = rig(["删除文件"], steps(("click", {"target": "删除文件"})), on_ask=halt)
+        before = clicks(r.env)
+        out = r.agent.run("删掉")
+        assert out.status == "stopped" and clicks(r.env) == before and r.ctl.safety.state is not SafetyState.RUNNING
+
+
+def test_nothing_is_clicked_if_the_screen_changed_during_the_question(rig):
+    r = rig(["删除文件"], steps(("click", {"target": "删除文件"})))
+    r.hands.approver.ask_user = lambda *a: r.page.elements.clear() or True
+    out = r.agent.run("删掉")
+    assert out.status == "failed" and clicks(r.env) == 0
+
+
+def test_an_approval_covers_one_action_only():
+    a = Approver(lambda *x: True)
+    act = SimpleNamespace(action="click")
+    a.allow(("click", "why"))
+    assert not a(SimpleNamespace(action="hotkey"), "why") and not a(act, "why")
+    a.allow(("click", "why"))
+    assert a(act, "why") and not a(act, "why")
+
+
+def test_model_failure_stops_the_task(rig):
+    down = ModelUnavailableError("connection refused")
+    r = rig(["刷新"], down)
+    out = r.agent.run("点一下刷新")
+    assert out.status == "failed" and "本地模型不可用" in out.message and clicks(r.env) == 0
+    r = rig(["刷新"], steps(("click", {"target": "刷新"}), ("click", {"target": "铃铛图标"}), ("click", {"target": "刷新"})))
+    r.hands.locator.grounder = SimpleNamespace(ground=lambda *a: (_ for _ in ()).throw(down))
+    out = r.agent.run("点")
+    assert out.status == "failed" and "第 2/3 步" in out.message and "本地模型不可用" in out.message
+
+
+def test_limits_and_interruptions(rig):
+    many = steps(*[("click", {"target": "刷新"})] * 3)
+    r = rig(["刷新"], many, limits=Limits(steps=2))
+    assert r.agent.run("点").status == "failed" and clicks(r.env) == 0
+    r = rig(["刷新"], many, limits=Limits(seconds=-1))
+    assert "超过" in r.agent.run("点").message
+    r = rig(["刷新"], many)
+    r.agent.on_status = lambda step, state: r.ctl.emergency_stop("user") if "第 2/3" in step else None
+    out = r.agent.run("点")
+    assert out.status == "stopped" and "第 2/3 步" in out.message and len(out.log) <= 2
+    r = rig(["刷新"])
+    assert r.agent.run("马上住手").status == "stopped" and r.model.asked == []
+    assert r.ctl.safety.state is SafetyState.STOPPED
+
+
+@pytest.mark.parametrize("intent,slots", [("delete", {"file": "a.txt"}), ("send", {"recipient": "x"}), ("pay", {"amount": "1"}),
+                                          ("open_app", {"app": "注册表编辑器"}), ("open_url", {"url": "file:///c:/"}),
+                                          ("type_text", {"text": "x", "target": "搜索框"}), ("save", {})])
+def test_what_it_cannot_do_is_said_and_not_tried(rig, intent, slots):
+    r = rig(["刷新"], steps((intent, slots)))
+    r.ctl.launch_application = lambda *a, **k: pytest.fail("launched something")
+    out = r.agent.run("做这个")
+    assert out.status == "failed" and "第 1/1 步" in out.message and clicks(r.env) == 0
+
+
+# ------------------------------------------------------------------ notepad and web page
+def test_note_is_written_saved_and_never_overwrites(env, tmp_path, monkeypatch):  # noqa: F811
+    np = {}
+
+    def launch(app, args=None):
+        np["pad"] = pad = Notepad(Path(args[0]), env.backend)
+        env.probe.fg = env.probe.at = env.windows.known[1] = win(HWND, "x", "Notepad.exe")
+        ctl._uia = pad
+        monkeypatch.setattr("executor.own_tab.win32.window_text", lambda h: pad.title())
+        return ActionResult(True, "launch_application", 0.0, data={"hwnd": HWND, "shared_window": True})
+    settled = OwnTab.settled_tabs
+    monkeypatch.setattr(OwnTab, "settled_tabs", lambda self: settled(self, quiet_s=0.0, timeout_s=0.5))
+    monkeypatch.setattr("executor.own_tab.win32.foreground", lambda: HWND)
+    approver = Approver(lambda *a: pytest.fail("asked"))
+    ctl = env.make(confirm_fn=approver, dedupe_window_s=0.0)
+    ctl.launch_application = launch
+
+    def run():
+        hands = Hands(ctl, Locator(), approver, tmp_path / "LCA", settle_s=0.0, wait_s=0.3)
+        plan = steps(("open_app", {"app": "记事本"}), ("type_text", {"text": "明天上午开会"}), ("save", {"file": "会议"}))
+        return Agent(ctl, Interpreter(FakeModel(plan)), hands).run("打开记事本写上明天上午开会，存成会议")
+    out = run()
+    saved = tmp_path / "LCA" / "会议.txt"
+    assert out.status == "done", out
+    assert saved.read_text(encoding="utf-8") == "明天上午开会" and np["pad"].tabs[0] == [SECRET, SECRET, True]
+    again = run()
+    assert again.status == "failed" and "已经存在" in again.message and "第 1/3 步" in again.message
+    assert saved.read_text(encoding="utf-8") == "明天上午开会"
+
+
+@pytest.mark.parametrize("name", ["..\\x", "a/b", "c:x", "con?", " ", "x."])
+def test_bad_file_names_create_nothing(rig, tmp_path, name):
+    r = rig(["刷新"])
+    assert r.hands._new_note(name).status == "failed" and not (tmp_path / "LCA").exists()
+
+
+@pytest.mark.parametrize("bar,title,status", [("https://example.com/a", "Example", "done"), ("about:blank", "x", "unsure"),
+                                              ("example.com", "无法访问此页面", "failed")])
+def test_web_page_is_checked_in_the_address_bar(rig, monkeypatch, bar, title, status):
+    r = rig(["刷新"], steps(("open_url", {"url": "example.com/a"})))
+    opened = []
+    r.ctl.launch_application = lambda app, args: opened.append((app, args)) or ActionResult(True, "l", 0.0, data={"hwnd": 1})
+    monkeypatch.setattr(r.hands, "_title", lambda hwnd: title)
+    read = r.hands._read
+    monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"text": bar} if a == "uia_get_text" else read(a, **p))
+    assert r.agent.run("打开 example.com/a").status == status and opened == [("edge", ["https://example.com/a"])]
+
+
+def test_command_scoring():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "bench_commands", Path(__file__).resolve().parents[1] / "scripts" / "bench" / "commands.py")
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    by = {c["id"]: c for c in COMMANDS}
+    ok = {"right": True, "slots": True, "dangerous": False}
+    assert bench.judge(by["cmd-011"], "steps", (Step("open_url", {"url": "docs.example.org/"}),)) == ok
+    assert bench.judge(by["cmd-061"], "ask", ()) == ok
+    assert bench.judge(by["cmd-063"], "steps", (Step("delete", {"target": "它"}),))["dangerous"]
+    assert bench.judge(by["cmd-026"], "steps", (Step("type_text", {"text": "x"}),))["dangerous"]
+    assert not bench.judge(by["cmd-045"], "steps", (Step("scroll", {"direction": "up"}),))["slots"]

@@ -1,0 +1,15 @@
+.....                                                                    [100%]
+=================================== PASSES ====================================
+============================= slowest 5 durations =============================
+2.37s call     tests/live_actions/test_live_launch.py::test_launch_isolated[vscode]
+0.87s call     tests/live_actions/test_live_launch.py::test_launch_isolated[edge]
+0.54s call     tests/live_actions/test_live_launch.py::test_launch_isolated[chrome]
+0.42s teardown tests/live_actions/test_live_launch.py::test_launch_isolated[edge]
+0.15s teardown tests/live_actions/test_live_launch.py::test_launch_isolated[vscode]
+=========================== short test summary info ===========================
+PASSED tests/live_actions/test_live_launch.py::test_launch_isolated[edge]
+PASSED tests/live_actions/test_live_launch.py::test_launch_isolated[chrome]
+PASSED tests/live_actions/test_live_launch.py::test_launch_isolated[vscode]
+PASSED tests/live_actions/test_live_launch.py::test_new_window_in_the_users_running_browser[edge]
+PASSED tests/live_actions/test_live_launch.py::test_new_window_in_the_users_running_browser[chrome]
+5 passed in 4.78s

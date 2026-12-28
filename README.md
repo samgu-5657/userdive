@@ -6,7 +6,7 @@
 - **模型不直接操作电脑。** 模型只给出决策，Agent 校验后由执行器调用 Windows API 执行。
 - **默认不动手。** 执行器默认是 dry-run（只报告"会做什么"），真实操作必须显式开启。
 
-> 项目处于开发中，目前完成了模型客户端和执行器，还没有自主 Agent 循环和语音。详细进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> 项目处于开发中，目前完成了模型客户端和执行器，还没有自主 Agent 循环和语音。详细进度见 [docs/ROADMAP.md](docs/ROADMAP.md)，后续计划见 [docs/MILESTONES.md](docs/MILESTONES.md)。
 
 ## 目录
 
@@ -82,7 +82,8 @@
 │   ├── calibration/            坐标校准脚本
 │   └── probes/                 开发期的一次性诊断脚本，仅供参考
 ├── docs/
-│   └── ROADMAP.md            开发进度、待办和验收标准
+│   ├── ROADMAP.md            开发进度、待办和验收标准
+│   └── MILESTONES.md         从现在到 1.0 的里程碑
 ├── reports/                  测试与校准结果（JSON）；截图不入库
 └── logs/                     模型调用日志；不入库
 ```
@@ -242,6 +243,13 @@ ctl.close()
   ```
 
   记事本会把以前的标签恢复到同一窗口，测试只在确认当前标签是自己的临时文件时才输入，结束时只关闭自己的标签，窗口留给用户。
+- 应用启动测试也需要单独运行，会依次弹出并关闭 5 个窗口，不发送鼠标键盘输入：
+
+  ```powershell
+  $env:LCA_LIVE_ACTIONS = "1"; $env:LCA_LIVE_APPS = "1"
+  .\.venv\Scripts\python.exe -m pytest -m live_actions tests\live_actions\test_live_launch.py
+  Remove-Item Env:LCA_LIVE_ACTIONS, Env:LCA_LIVE_APPS
+  ```
 
 物理输入人工测试的操作提示显示在测试窗口下方的提示条上。随时按 Ctrl+Alt+Shift+S 可以终止整轮。
 
@@ -255,6 +263,7 @@ ctl.close()
 | 模拟输入实机测试 | 48 通过、1 跳过（Notepad）、0 失败 | `phase25_round1_summary_20261225_205006_986.txt` |
 | Notepad 端到端（2026-12-27 单独运行 2 次） | 每次 1/1 通过 | `phase2_live_actions_20261227_222748.json`、`phase2_live_actions_20261227_224012.json` |
 | 演示脚本 `--live --auto-stop`（2026-12-27） | 全部步骤通过 | `phase2_demo_live_20261227_223926.txt` |
+| 应用启动：Edge、Chrome、VS Code（2026-12-27） | 5/5 通过 | `phase2_live_launch_20261227_224333.json` |
 | 物理输入人工测试 | 7/7 通过 | `phase25_manual_takeover_20261225_221709.json` |
 
 历史结果（Phase 2，执行器重构之前）：实机安全机制 12/12、回归 15 通过 1 跳过；首次实机测试 15/16（Notepad 失败）。真实模型测试 11/11 通过（Phase 1，之后未重跑）。
@@ -309,6 +318,7 @@ UI-TARS-1.5 基于 Qwen2.5-VL，**输出的是发送给模型的那张缩放后�
 - **Notepad 测试与用户的标签共用窗口**：记事本会恢复上次会话的标签（可能有未保存内容）。测试中途失败时会停止输入并保留窗口，可能留下一个 `lca_phase2_` 开头的标签，需要手动关闭。
 - `scripts/phase2_demo.py --live` 与 Notepad 测试共用标签保护（`executor/own_tab.py`），运行前需要先关闭记事本。
 - **剪贴板粘贴输入已实现但未实测**，默认关闭。它存在恢复剪贴板失败、与用户复制操作冲突的风险。
+- 浏览器已在运行时，`launch_application` 带网址启动会误报失败：网页已在现有窗口中打开，但执行器只等新窗口，约 20 秒后超时。
 - 接管检测只验证了基础场景，见[尚未验证的场景](#接管检测尚未验证的场景)。
 - 每个 Agent 鼠标事件都会清零钩子的移动累计。按代码推算，拖动期间非常匀速的慢移动可能检测不到。人工测试的慢速拖动（整段平均 68 px/s）检出了，但没有控制匀速。
 - 执行器启动时如果用户正在移动鼠标，第一个动作可能在接管判定出来之前已经移动了一次光标（模拟输入实机测试中观察到一次）。

@@ -6,7 +6,7 @@ locally below. Unrecognized images or cells return ``None`` instead of guessing.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Any
 
@@ -197,59 +197,28 @@ def _detect_theme(arr: np.ndarray, rows: int, cols: int) -> _ThemeColors | None:
 
 
 def _estimate_shift(arr: np.ndarray, rows: int, cols: int, theme: _ThemeColors) -> tuple[int, int]:
-    """Estimate a small global pixel offset (dx, dy) in {-2..2} from cell border energy."""
+    """Small global offset (dx, dy) in {-2..2} at which every cell's border lines lie where they belong.
+
+    The first line of a cell is a highlight or a grid line, the last one a shadow or a grid line. Judging by colour
+    instead of by edge strength matters: an aligned picture must never be shifted, or hidden cells read as empty.
+    """
     h, w, _ = arr.shape
-    ch = h / float(rows)
-    cw = w / float(cols)
 
-    ys = [int(round(r * ch)) for r in range(1, rows)]
-    xs = [int(round(c * cw)) for c in range(1, cols)]
-    if not ys or not xs:
-        return (0, 0)
+    def misfit(lines: np.ndarray, shades: tuple[np.ndarray, ...]) -> float:
+        return float(np.mean(np.minimum.reduce([_rgb_dist_sq(lines, c) for c in shades])))
 
-    # Sample only narrow bands around expected grid lines (much faster than full-image diff).
-    row_scores: dict[int, float] = {}
-    for dy in (0, -1, 1, -2, 2):
-        total = 0.0
-        cnt = 0
-        for y in ys:
-            yi = y + dy - 1
-            if 0 <= yi < h - 1:
-                total += float(np.mean(np.abs(arr[yi + 1] - arr[yi])))
-                cnt += 1
-        if cnt:
-            row_scores[dy] = total / cnt
+    def best(size: int, count: int, take) -> int:
+        step, found = size / float(count), (math.inf, 0)
+        for d in (0, -1, 1, -2, 2):
+            first = np.rint(np.arange(count) * step).astype(np.int32) + d
+            last = np.rint((np.arange(count) + 1) * step).astype(np.int32) - 1 + d
+            first, last = first[(first >= 0) & (first < size)], last[(last >= 0) & (last < size)]
+            score = misfit(take(first), (theme.hidden_hi, theme.grid_line)) + misfit(take(last), (theme.hidden_lo, theme.grid_line))
+            if score < found[0] * 0.98:                    # clearly better, so 0 wins a tie
+                found = (score, d)
+        return found[1]
 
-    col_scores: dict[int, float] = {}
-    for dx in (0, -1, 1, -2, 2):
-        total = 0.0
-        cnt = 0
-        for x in xs:
-            xi = x + dx - 1
-            if 0 <= xi < w - 1:
-                total += float(np.mean(np.abs(arr[:, xi + 1] - arr[:, xi])))
-                cnt += 1
-        if cnt:
-            col_scores[dx] = total / cnt
-
-    # Prefer (0, 0) unless an offset clearly improves border alignment energy.
-    base_y = row_scores.get(0, 0.0)
-    best_dy = 0
-    best_ry = base_y
-    for dy, sc in row_scores.items():
-        if dy != 0 and sc > best_ry and sc > base_y * 1.25 + 2.0:
-            best_ry = sc
-            best_dy = dy
-
-    base_x = col_scores.get(0, 0.0)
-    best_dx = 0
-    best_rx = base_x
-    for dx, sc in col_scores.items():
-        if dx != 0 and sc > best_rx and sc > base_x * 1.25 + 2.0:
-            best_rx = sc
-            best_dx = dx
-
-    return (best_dx, best_dy)
+    return best(w, cols, lambda i: arr[:, i]), best(h, rows, lambda i: arr[i])
 
 
 def _cell_crop(arr: np.ndarray, r: int, c: int, ch: float, cw: float, dx: int, dy: int) -> np.ndarray:
@@ -418,6 +387,15 @@ def read_board(image: Image.Image, rows: int, cols: int) -> Board:
             row_out.append(_classify_cell(cell, theme))
         board.append(row_out)
     return board
+
+
+def _aligned(arr: np.ndarray, loc: BoardLocation) -> BoardLocation:
+    """The same board with its last pixel of misplacement removed."""
+    crop = arr[loc.y : loc.y + loc.height, loc.x : loc.x + loc.width]
+    dx, dy = _estimate_shift(crop, loc.rows, loc.cols, _THEME_BY_NAME[loc.theme])
+    x = min(max(0, loc.x + dx), arr.shape[1] - loc.width)
+    y = min(max(0, loc.y + dy), arr.shape[0] - loc.height)
+    return replace(loc, x=x, y=y)
 
 
 def find_board(image: Image.Image) -> BoardLocation | None:
@@ -592,6 +570,6 @@ def find_board(image: Image.Image) -> BoardLocation | None:
                                 theme=theme.name,
                             )
             if best_loc is not None and best_valid_ratio == 1.0:
-                return best_loc
+                return _aligned(arr, best_loc)
 
-    return best_loc
+    return _aligned(arr, best_loc) if best_loc is not None else None

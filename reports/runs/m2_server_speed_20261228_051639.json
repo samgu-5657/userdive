@@ -1,0 +1,54 @@
+{
+ "model": "Muse-Glimmer-1.5-30B-NVFP4.gguf",
+ "max_tokens": 2116,
+ "rows": [
+  {
+   "config": "-lm none -ngl 46",
+   "load_s": 5.6,
+   "new_picture_s": [
+    7.9,
+    7.3
+   ],
+   "server_s": [
+    7.8,
+    7.2
+   ],
+   "answer_tokens_per_s": 20.7,
+   "vram_gb_before": 1.7,
+   "vram_gb": 17.9,
+   "spilled_gb": 3.3
+  },
+  {
+   "config": "-lm none -ngl 43",
+   "load_s": 8.6,
+   "new_picture_s": [
+    8.2,
+    7.6
+   ],
+   "server_s": [
+    8.1,
+    7.5
+   ],
+   "answer_tokens_per_s": 17.24,
+   "vram_gb_before": 1.7,
+   "vram_gb": 17.2,
+   "spilled_gb": 4.1
+  },
+  {
+   "config": "-lm none -ngl 40",
+   "load_s": 13.6,
+   "new_picture_s": [
+    8.5,
+    7.9
+   ],
+   "server_s": [
+    8.4,
+    7.8
+   ],
+   "answer_tokens_per_s": 14.74,
+   "vram_gb_before": 1.7,
+   "vram_gb": 16.4,
+   "spilled_gb": 4.8
+  }
+ ]
+}

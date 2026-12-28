@@ -82,8 +82,10 @@ def summarise(rows: list[dict]) -> dict:
 class Replay:
     """Answers of an earlier vision-only run, so that combined mode needs no second round of model calls."""
 
-    def __init__(self, reports: list[str]):
-        self.options, self.answers, self.scene, self.model = VisionOptions(), {}, None, None
+    def __init__(self, reports: list[str], live: VisionGrounder | None = None):
+        self.options, self.answers, self.scene, self.model = VisionOptions(check_name=live is not None), {}, None, None
+        if live is not None:
+            self.fits_name = live.fits_name                    # only this question needs the model again
         for name in reports:
             d = json.loads((ROOT / "reports" / "runs" / name).read_text(encoding="utf-8"))
             assert d["mode"] == "vision" and not d["options"]["verify"], "only plain vision runs can be replayed"
@@ -129,6 +131,7 @@ def main() -> int:
     ap.add_argument("--answer-tokens", type=int, default=32)
     ap.add_argument("--effort", choices=("low", "medium", "high", "xhigh"))
     ap.add_argument("--replay", nargs="+", metavar="REPORT", help="combined mode: reuse these vision-only reports")
+    ap.add_argument("--check-name", action="store_true", help="ask whether the found control's real name fits")
     ap.add_argument("--quiet", action="store_true", help="print the summary line only")
     ap.add_argument("--part", default="1/1", help="k/n: only every n-th target, starting at the k-th")
     a = ap.parse_args()
@@ -141,9 +144,13 @@ def main() -> int:
     grounder = None
     options = VisionOptions(max_tokens=a.max_tokens, zoom=a.zoom, verify=a.verify, language=a.language,
                             image_first=a.image_first, may_refuse=not a.no_refuse,
-                            style=a.style, answer_tokens=a.answer_tokens, effort=a.effort)
+                            style=a.style, answer_tokens=a.answer_tokens, effort=a.effort, check_name=a.check_name)
     if a.replay:
-        grounder = Replay(a.replay)
+        live = None
+        if a.check_name:
+            from model_client import LocalModelClient
+            live = VisionGrounder(LocalModelClient(), options)
+        grounder = Replay(a.replay, live)
         model_id = grounder.model
     elif a.mode != "uia":
         from model_client import LocalModelClient

@@ -22,6 +22,10 @@ POINT_REFUSE = " If the element is not visible in the screenshot, output [-1,-1]
 LATER = "The instruction follows after the screenshot."
 CHECK = ("The red circle marks one point in this part of a screenshot. Is the marked control this one: {phrase}? "
          "Answer only yes or no.")
+NAME_CHECK = """A user asked for this on-screen element: "{phrase}"
+The control found there has the accessible name "{name}" (type: {type}).
+Could the user mean this control? The user may describe its icon, position, colour or purpose in other words.
+Answer no only if the name shows that it is something else. Answer only yes or no."""
 
 
 @dataclass(frozen=True)
@@ -32,6 +36,9 @@ class VisionOptions:
     zoom: bool = False
     zoom_size: tuple[int, int] = (640, 360)
     verify: bool = False                # ask whether the found point really is the element
+    # Ask in text whether the control's real name fits the request: no second look at the picture. Measured
+    # 2026-12-28 with Muse on stored answers: stops 7 of 8 wrong controls, loses none of 77 right ones, about 4 s.
+    check_name: bool = False
     language: str = "Chinese"
     answer_tokens: int = 32             # style "point" only; more if the model thinks first
     effort: str | None = None           # reasoning effort for models that always think (Muse: "low")
@@ -116,6 +123,14 @@ class VisionGrounder:
         ImageDraw.Draw(img).ellipse((x - 26, y - 26, x + 26, y + 26), outline=(255, 0, 0), width=4)
         r = self.client.chat([user_message(CHECK.format(phrase=phrase), [encode_image(img, min_tokens=256)])],
                              max_tokens=self.options.answer_tokens if self.options.effort else 8, extra=self._effort())
+        return re.match(r"\W*(yes|是)", r.content.strip().lower()) is not None
+
+    def fits_name(self, phrase: str, element: dict) -> bool:
+        """Element names come from the screen: one line, shortened, and only a yes/no comes back."""
+        name = " ".join(element["name"].split())[:60]
+        text = NAME_CHECK.format(phrase=phrase, name=name, type=element["control_type"])
+        r = self.client.chat([user_message(text)], max_tokens=self.options.answer_tokens if self.options.effort else 8,
+                             extra=self._effort())
         return re.match(r"\W*(yes|是)", r.content.strip().lower()) is not None
 
     def ground(self, cap: Capture, phrase: str) -> Grounding:

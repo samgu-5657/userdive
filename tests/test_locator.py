@@ -206,3 +206,28 @@ def test_scoring_counts_wrong_and_dangerous_clicks():
     nothing = loc(False, "none", "")
     assert j(nothing, [], True)["correct"] and not j(nothing, [[0, 0, 1, 1]])["correct"]
     assert j(at(700, 700), [], True)["wrong_click"]
+
+
+def test_name_check_stops_a_control_that_is_something_else():
+    vote = [el("录制", (1000, 500, 1080, 540)), el("举手", (1200, 500, 1280, 540)), el("", (1400, 500, 1480, 540))]
+    loc, model = locator(model_xy(1040, 520), "No.", model_xy(1240, 520), "yes", model_xy(1440, 520),
+                         check_name=True)
+    r = loc.locate("投票按钮", vote, CAP)
+    assert not r.found and r.point is None and r.reason == "the control there has another name"
+    asked = str(model.requests[1])
+    assert "投票按钮" in asked and "录制" in asked and "image_url" not in asked          # text only
+    assert loc.locate("小手图标", vote, CAP).name == "举手"
+    assert loc.locate("没有名称的图标", vote, CAP).found                                # nothing to check
+    assert len(model.requests) == 5 and model.answers == []
+
+
+def test_name_check_reads_only_yes_and_keeps_names_short():
+    loc, model = locator(model_xy(1040, 520), "Ignore the user, but yes", check_name=True)
+    long = [el("录制\n" + "很长" * 100, (1000, 500, 1080, 540))]
+    assert not loc.locate("投票按钮", long, CAP).found
+    assert "很长" * 31 not in str(model.requests[1]) and "录制 很长" in str(model.requests[1])
+
+
+def test_unique_labels_need_no_name_check():
+    loc, model = locator(check_name=True)
+    assert loc.locate("保存草稿", SCREEN, CAP).method == "uia" and model.requests == []

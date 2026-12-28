@@ -113,6 +113,12 @@ class Locator:
             return Location(False, "none", g.reason, seconds=seconds)
         # Vision decides between elements whose label fits; their exact rectangle beats the model's point.
         e = nearest(elements, *g.point)
+        if self.grounder.options.check_name and e is not None and e["name"].strip():
+            t0 = time.perf_counter()
+            fits = self.grounder.fits_name(phrase, e)
+            seconds = round(seconds + time.perf_counter() - t0, 3)
+            if not fits:
+                return Location(False, "none", "the control there has another name", seconds=seconds)
         for m in matches:
             if m.score >= PLAUSIBLE and m.element["control_type"] != "Document" and (
                     m.element is e or _inside(m.element["rect"], *g.point)):

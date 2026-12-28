@@ -7,5 +7,5 @@ mss>=9.0
 comtypes>=1.4
 uiautomation>=2.0.20
 # Speech (local, CPU) - used from Phase 3 on
-sherpa-onnx>=1.10
+sherpa-onnx>=2.0
 sounddevice>=0.4.6

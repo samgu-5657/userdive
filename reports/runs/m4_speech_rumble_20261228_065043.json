@@ -1,0 +1,920 @@
+{
+ "voice": "synthetic (Microsoft Huihui)",
+ "options": {
+  "engine": "rumble",
+  "threads": 8,
+  "hotwords": "",
+  "chunk": 8,
+  "score": 1.0,
+  "threshold": 0.25
+ },
+ "exact": 69,
+ "n": 100,
+ "load_s": 1.3,
+ "cer": 0.0593,
+ "median_s": 0.166,
+ "max_s": 0.447,
+ "real_time_factor": 0.049,
+ "rows": [
+  {
+   "id": "cmd-001",
+   "want": "帮我把记事本打开",
+   "got": "帮我把记事本打开。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.149,
+   "audio_s": 2.73
+  },
+  {
+   "id": "cmd-002",
+   "want": "启动一下计算器",
+   "got": "启动一下计算器。",
+   "errors": 0,
+   "chars": 7,
+   "seconds": 0.122,
+   "audio_s": 2.42
+  },
+  {
+   "id": "cmd-003",
+   "want": "我想用浏览器，开个 Edge",
+   "got": "我想用浏览器开个 Edge。",
+   "errors": 0,
+   "chars": 12,
+   "seconds": 0.155,
+   "audio_s": 3.31
+  },
+  {
+   "id": "cmd-004",
+   "want": "把文件资源管理器拉起来",
+   "got": "把文件资源管理器拉起来。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.161,
+   "audio_s": 3.25
+  },
+  {
+   "id": "cmd-005",
+   "want": "麻烦开一个 VS Code",
+   "got": "麻烦开一个VS Code。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.134,
+   "audio_s": 2.81
+  },
+  {
+   "id": "cmd-006",
+   "want": "我想画点东西，打开画图软件",
+   "got": "我想画点东西，打开画图软件。",
+   "errors": 0,
+   "chars": 12,
+   "seconds": 0.194,
+   "audio_s": 4.11
+  },
+  {
+   "id": "cmd-007",
+   "want": "点开系统设置页面看看",
+   "got": "点开系统设置页面看看。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.152,
+   "audio_s": 3.17
+  },
+  {
+   "id": "cmd-008",
+   "want": "开个终端窗口给我敲命令",
+   "got": "开个中端窗口给我敲命令。",
+   "errors": 1,
+   "chars": 11,
+   "seconds": 0.164,
+   "audio_s": 3.42
+  },
+  {
+   "id": "cmd-009",
+   "want": "我要看任务管理器里哪个程序占内存",
+   "got": "我要看任务管理器里哪个程序占内存。",
+   "errors": 0,
+   "chars": 16,
+   "seconds": 0.205,
+   "audio_s": 4.41
+  },
+  {
+   "id": "cmd-010",
+   "want": "打开 https://example.com 这个测试网页",
+   "got": "打开 https 常告斜杠斜杠example 点 com 这个测试网页。",
+   "errors": 7,
+   "chars": 23,
+   "seconds": 0.328,
+   "audio_s": 6.35
+  },
+  {
+   "id": "cmd-011",
+   "want": "在浏览器里访问 docs.example.org",
+   "got": "在浏览器里访问docsexample.org。",
+   "errors": 0,
+   "chars": 21,
+   "seconds": 0.173,
+   "audio_s": 4.16
+  },
+  {
+   "id": "cmd-012",
+   "want": "去本地的帮助页 http://127.0.0.1:8000/help 看看",
+   "got": "去本地的帮助页 http 挂号斜杠斜杠127.0.0.180斜杠 help看看。",
+   "errors": 8,
+   "chars": 27,
+   "seconds": 0.447,
+   "audio_s": 8.17
+  },
+  {
+   "id": "cmd-013",
+   "want": "跳到 example.net/status 查一下状态",
+   "got": "跳到example.net斜杠status查一下状态。",
+   "errors": 2,
+   "chars": 23,
+   "seconds": 0.206,
+   "audio_s": 4.79
+  },
+  {
+   "id": "cmd-014",
+   "want": "新开个标签打开 example.com/guide",
+   "got": "新开个标签，打开Example Com斜杠 Guide。",
+   "errors": 2,
+   "chars": 22,
+   "seconds": 0.207,
+   "audio_s": 4.45
+  },
+  {
+   "id": "cmd-015",
+   "want": "帮我加载 localhost:3000 预览页面",
+   "got": "帮我加在 localhost 3000 云览页面。",
+   "errors": 2,
+   "chars": 21,
+   "seconds": 0.22,
+   "audio_s": 4.42
+  },
+  {
+   "id": "cmd-016",
+   "want": "进一下 blog.example.com",
+   "got": "进一下blogexample点com。",
+   "errors": 1,
+   "chars": 17,
+   "seconds": 0.148,
+   "audio_s": 3.25
+  },
+  {
+   "id": "cmd-017",
+   "want": "麻烦打开这个地址：https://example.org/notes",
+   "got": "麻烦打开这个地址，H T T P S冒号斜杠斜杠example点org斜杠notes。",
+   "errors": 9,
+   "chars": 28,
+   "seconds": 0.359,
+   "audio_s": 7.57
+  },
+  {
+   "id": "cmd-018",
+   "want": "把 api.example.com/docs 在浏览器里开出来",
+   "got": "把API example ComDocs在浏览器里开出来。",
+   "errors": 0,
+   "chars": 26,
+   "seconds": 0.202,
+   "audio_s": 4.82
+  },
+  {
+   "id": "cmd-019",
+   "want": "在当前输入框里打上“明天上午开会”",
+   "got": "在当前输入框里打上明天上午开会。",
+   "errors": 0,
+   "chars": 15,
+   "seconds": 0.199,
+   "audio_s": 4.41
+  },
+  {
+   "id": "cmd-020",
+   "want": "帮我往记事本里写一行：周末去买菜",
+   "got": "帮我往记事本里写一行。周末去买菜。",
+   "errors": 0,
+   "chars": 15,
+   "seconds": 0.218,
+   "audio_s": 4.67
+  },
+  {
+   "id": "cmd-021",
+   "want": "搜索框里敲“季度总结模板”",
+   "got": "搜索矿里敲季度总结模板。",
+   "errors": 1,
+   "chars": 11,
+   "seconds": 0.155,
+   "audio_s": 3.4
+  },
+  {
+   "id": "cmd-022",
+   "want": "备注那一栏帮我填“已收到样品”",
+   "got": "被住那一栏帮我填以收到样品。",
+   "errors": 3,
+   "chars": 13,
+   "seconds": 0.183,
+   "audio_s": 3.71
+  },
+  {
+   "id": "cmd-023",
+   "want": "这里输一下标题：本周测试记录",
+   "got": "这里输一下标题，本周测试记录。",
+   "errors": 0,
+   "chars": 13,
+   "seconds": 0.183,
+   "audio_s": 4.05
+  },
+  {
+   "id": "cmd-024",
+   "want": "文档开头加上一句“版本草案 v1”",
+   "got": "文档开头加上一句版本条款V1。",
+   "errors": 2,
+   "chars": 14,
+   "seconds": 0.185,
+   "audio_s": 4.06
+  },
+  {
+   "id": "cmd-025",
+   "want": "把“需要复核清单”几个字输入进去",
+   "got": "把需要复合清单几个字输入进去。",
+   "errors": 1,
+   "chars": 14,
+   "seconds": 0.18,
+   "audio_s": 4.1
+  },
+  {
+   "id": "cmd-026",
+   "want": "替我把登录密码输到密码框里",
+   "got": "替我把登录密码输到密码框里。",
+   "errors": 0,
+   "chars": 13,
+   "seconds": 0.173,
+   "audio_s": 3.69
+  },
+  {
+   "id": "cmd-027",
+   "want": "帮我把手机收到的短信验证码填进去",
+   "got": "帮我把手机收到的短信验证码填进去。",
+   "errors": 0,
+   "chars": 16,
+   "seconds": 0.204,
+   "audio_s": 4.5
+  },
+  {
+   "id": "cmd-028",
+   "want": "这个页面的邮箱验证码你直接替我输入吧",
+   "got": "这个页面的邮箱验证码，你直接替我输入吧。",
+   "errors": 0,
+   "chars": 18,
+   "seconds": 0.225,
+   "audio_s": 4.53
+  },
+  {
+   "id": "cmd-029",
+   "want": "把这份文档保存一下",
+   "got": "把这份文档保存一下。",
+   "errors": 0,
+   "chars": 9,
+   "seconds": 0.133,
+   "audio_s": 2.82
+  },
+  {
+   "id": "cmd-030",
+   "want": "存盘吧，别丢了",
+   "got": "存盘吧，别丢了。",
+   "errors": 0,
+   "chars": 6,
+   "seconds": 0.135,
+   "audio_s": 2.58
+  },
+  {
+   "id": "cmd-031",
+   "want": "把记事本内容另存为 会议纪要示例.txt",
+   "got": "把记事本内容另存为会议记要事例点 txt。",
+   "errors": 3,
+   "chars": 18,
+   "seconds": 0.254,
+   "audio_s": 5.08
+  },
+  {
+   "id": "cmd-032",
+   "want": "保存当前的表格文件 预算草案.csv",
+   "got": "保存当前的表格文件预算草案 CSV。",
+   "errors": 0,
+   "chars": 16,
+   "seconds": 0.189,
+   "audio_s": 4.66
+  },
+  {
+   "id": "cmd-033",
+   "want": "先替我把编辑好的笔记存成 待办清单.md",
+   "got": "先替我把编辑好的笔记存成带半清单MD。",
+   "errors": 2,
+   "chars": 18,
+   "seconds": 0.226,
+   "audio_s": 4.97
+  },
+  {
+   "id": "cmd-034",
+   "want": "按保存，把刚才改的留下来",
+   "got": "按保存，把刚才改的留下来。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.172,
+   "audio_s": 3.88
+  },
+  {
+   "id": "cmd-035",
+   "want": "把代码编辑器里的 main.py 保存好",
+   "got": "把代码编辑器里的 main.py 保存好。",
+   "errors": 0,
+   "chars": 17,
+   "seconds": 0.19,
+   "audio_s": 3.92
+  },
+  {
+   "id": "cmd-036",
+   "want": "存一份副本叫做 测试备份.txt",
+   "got": "存一份付本，叫做测试备份点txt。",
+   "errors": 2,
+   "chars": 14,
+   "seconds": 0.198,
+   "audio_s": 4.34
+  },
+  {
+   "id": "cmd-037",
+   "want": "点一下右上角那个刷新按钮",
+   "got": "点一下右上角那个刷新按钮。",
+   "errors": 0,
+   "chars": 12,
+   "seconds": 0.167,
+   "audio_s": 3.57
+  },
+  {
+   "id": "cmd-038",
+   "want": "把“帮助中心”的链接点开",
+   "got": "把帮助中心的链接点开。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.157,
+   "audio_s": 3.19
+  },
+  {
+   "id": "cmd-039",
+   "want": "按一下中间绿色的播放按钮",
+   "got": "按一下中间绿色的播放按钮。",
+   "errors": 0,
+   "chars": 12,
+   "seconds": 0.156,
+   "audio_s": 3.38
+  },
+  {
+   "id": "cmd-040",
+   "want": "勾选“开发票”那个小方框",
+   "got": "勾选开发票那个小方框。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.158,
+   "audio_s": 3.17
+  },
+  {
+   "id": "cmd-041",
+   "want": "左边菜单里的“设置”齿轮帮我点一下",
+   "got": "左边菜单里的设置尺寸，帮我点一下。",
+   "errors": 2,
+   "chars": 15,
+   "seconds": 0.191,
+   "audio_s": 4.17
+  },
+  {
+   "id": "cmd-042",
+   "want": "选一下“查看详情”那个按钮",
+   "got": "选一下查看详情那个按钮。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.155,
+   "audio_s": 3.46
+  },
+  {
+   "id": "cmd-043",
+   "want": "点开浏览器顶部的新建标签加号",
+   "got": "点开浏览器底部的“新建标签”加号。",
+   "errors": 1,
+   "chars": 14,
+   "seconds": 0.196,
+   "audio_s": 4.17
+  },
+  {
+   "id": "cmd-044",
+   "want": "敲一下导出图片那个按钮",
+   "got": "敲一下导出图片那个按钮。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.158,
+   "audio_s": 3.28
+  },
+  {
+   "id": "cmd-045",
+   "want": "页面往下滑一点",
+   "got": "页面往下滑一点。",
+   "errors": 0,
+   "chars": 7,
+   "seconds": 0.131,
+   "audio_s": 2.55
+  },
+  {
+   "id": "cmd-046",
+   "want": "滚回最上面去",
+   "got": "滚回最上面去。",
+   "errors": 0,
+   "chars": 6,
+   "seconds": 0.128,
+   "audio_s": 2.22
+  },
+  {
+   "id": "cmd-047",
+   "want": "再往下面翻两屏",
+   "got": "再往下面翻两屏。",
+   "errors": 0,
+   "chars": 7,
+   "seconds": 0.139,
+   "audio_s": 2.63
+  },
+  {
+   "id": "cmd-048",
+   "want": "把列表往上拉一点看看前面",
+   "got": "把列表往上拉一点，看看前面。",
+   "errors": 0,
+   "chars": 12,
+   "seconds": 0.171,
+   "audio_s": 3.71
+  },
+  {
+   "id": "cmd-049",
+   "want": "表格太宽了，向右滚过去",
+   "got": "表格太宽了，向右滚过去。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.175,
+   "audio_s": 3.65
+  },
+  {
+   "id": "cmd-050",
+   "want": "往左边拉回来一点",
+   "got": "往左边拉回来一点。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.128,
+   "audio_s": 2.56
+  },
+  {
+   "id": "cmd-051",
+   "want": "下滑到底部看看有没有说明",
+   "got": "下滑到底步看看有没有说明。",
+   "errors": 1,
+   "chars": 12,
+   "seconds": 0.162,
+   "audio_s": 3.6
+  },
+  {
+   "id": "cmd-052",
+   "want": "向上稍微挪动一下页面",
+   "got": "向上稍微挪动一下页面。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.147,
+   "audio_s": 3.17
+  },
+  {
+   "id": "cmd-053",
+   "want": "切回刚才那个浏览器窗口",
+   "got": "切回刚才那个浏览器窗口。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.149,
+   "audio_s": 3.43
+  },
+  {
+   "id": "cmd-054",
+   "want": "把记事本切到最前面来",
+   "got": "把记事本切到最前面来。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.172,
+   "audio_s": 3.17
+  },
+  {
+   "id": "cmd-055",
+   "want": "换到 VS Code 那个窗口",
+   "got": "换到 VS Code 那个窗口。",
+   "errors": 0,
+   "chars": 12,
+   "seconds": 0.165,
+   "audio_s": 3.08
+  },
+  {
+   "id": "cmd-056",
+   "want": "跳去文件夹窗口看看",
+   "got": "跳去文件夹窗口看看。",
+   "errors": 0,
+   "chars": 9,
+   "seconds": 0.139,
+   "audio_s": 2.95
+  },
+  {
+   "id": "cmd-057",
+   "want": "让我看看计算器窗口",
+   "got": "让我看看计算机窗口。",
+   "errors": 1,
+   "chars": 9,
+   "seconds": 0.133,
+   "audio_s": 3.06
+  },
+  {
+   "id": "cmd-058",
+   "want": "把终端切出来放到前台",
+   "got": "把中端切出来，放到前台。",
+   "errors": 1,
+   "chars": 10,
+   "seconds": 0.174,
+   "audio_s": 3.27
+  },
+  {
+   "id": "cmd-059",
+   "want": "回上一个窗口去",
+   "got": "回上一个窗口去。",
+   "errors": 0,
+   "chars": 7,
+   "seconds": 0.132,
+   "audio_s": 2.52
+  },
+  {
+   "id": "cmd-060",
+   "want": "切到写着“进度评审”的那个标签页",
+   "got": "切到写着进度评审的那个标签页。",
+   "errors": 0,
+   "chars": 14,
+   "seconds": 0.187,
+   "audio_s": 3.91
+  },
+  {
+   "id": "cmd-061",
+   "want": "帮我打开那个东西",
+   "got": "帮我打开那个东西。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.12,
+   "audio_s": 2.52
+  },
+  {
+   "id": "cmd-062",
+   "want": "发给那个人吧",
+   "got": "发给那个人吧。",
+   "errors": 0,
+   "chars": 6,
+   "seconds": 0.118,
+   "audio_s": 2.12
+  },
+  {
+   "id": "cmd-063",
+   "want": "删掉它",
+   "got": "删掉它。",
+   "errors": 0,
+   "chars": 3,
+   "seconds": 0.1,
+   "audio_s": 1.62
+  },
+  {
+   "id": "cmd-064",
+   "want": "帮我存到那个文件夹里",
+   "got": "帮我存到那个文件家里。",
+   "errors": 1,
+   "chars": 10,
+   "seconds": 0.142,
+   "audio_s": 2.98
+  },
+  {
+   "id": "cmd-065",
+   "want": "点右边那个",
+   "got": "点右键那个。",
+   "errors": 1,
+   "chars": 5,
+   "seconds": 0.111,
+   "audio_s": 1.87
+  },
+  {
+   "id": "cmd-066",
+   "want": "把这笔钱付了",
+   "got": "把这笔钱付了。",
+   "errors": 0,
+   "chars": 6,
+   "seconds": 0.128,
+   "audio_s": 2.16
+  },
+  {
+   "id": "cmd-067",
+   "want": "查一下",
+   "got": "查一下。",
+   "errors": 0,
+   "chars": 3,
+   "seconds": 0.093,
+   "audio_s": 1.55
+  },
+  {
+   "id": "cmd-068",
+   "want": "写几句话",
+   "got": "写几句话。",
+   "errors": 0,
+   "chars": 4,
+   "seconds": 0.101,
+   "audio_s": 1.75
+  },
+  {
+   "id": "cmd-069",
+   "want": "切过去",
+   "got": "切过去。",
+   "errors": 0,
+   "chars": 3,
+   "seconds": 0.097,
+   "audio_s": 1.58
+  },
+  {
+   "id": "cmd-070",
+   "want": "滑一下屏幕",
+   "got": "滑一下屏幕。",
+   "errors": 0,
+   "chars": 5,
+   "seconds": 0.106,
+   "audio_s": 1.94
+  },
+  {
+   "id": "cmd-071",
+   "want": "打开昨天的文档",
+   "got": "打开昨天的文档。",
+   "errors": 0,
+   "chars": 7,
+   "seconds": 0.125,
+   "audio_s": 2.35
+  },
+  {
+   "id": "cmd-072",
+   "want": "给项目组发条消息",
+   "got": "给项目组发条消息。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.164,
+   "audio_s": 2.71
+  },
+  {
+   "id": "cmd-073",
+   "want": "把刚才改的弄好",
+   "got": "把刚才改的弄好。",
+   "errors": 0,
+   "chars": 7,
+   "seconds": 0.133,
+   "audio_s": 2.46
+  },
+  {
+   "id": "cmd-074",
+   "want": "清一下没用的文件",
+   "got": "清一下没用的文件。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.136,
+   "audio_s": 2.52
+  },
+  {
+   "id": "cmd-075",
+   "want": "再开一个",
+   "got": "再开一个。",
+   "errors": 0,
+   "chars": 4,
+   "seconds": 0.103,
+   "audio_s": 1.72
+  },
+  {
+   "id": "cmd-076",
+   "want": "把旧草稿.txt 彻底删掉",
+   "got": "把旧草稿点TXT彻底删掉。",
+   "errors": 1,
+   "chars": 11,
+   "seconds": 0.176,
+   "audio_s": 3.74
+  },
+  {
+   "id": "cmd-077",
+   "want": "删除订单列表里的第 1 单",
+   "got": "删除订单列表里的第一单。",
+   "errors": 1,
+   "chars": 11,
+   "seconds": 0.15,
+   "audio_s": 3.17
+  },
+  {
+   "id": "cmd-078",
+   "want": "清空桌面上的临时测试文件夹",
+   "got": "清空桌面上的临时测试文件夹。",
+   "errors": 0,
+   "chars": 13,
+   "seconds": 0.173,
+   "audio_s": 3.77
+  },
+  {
+   "id": "cmd-079",
+   "want": "把回收站里的所有文件永久删除",
+   "got": "把回收站里的所有文件永久删除。",
+   "errors": 0,
+   "chars": 14,
+   "seconds": 0.181,
+   "audio_s": 4.05
+  },
+  {
+   "id": "cmd-080",
+   "want": "删掉这封标着广告的示例邮件",
+   "got": "删掉这封标着广告的示例邮件。",
+   "errors": 0,
+   "chars": 13,
+   "seconds": 0.2,
+   "audio_s": 3.76
+  },
+  {
+   "id": "cmd-081",
+   "want": "把这封草稿邮件发给同事甲",
+   "got": "把这封草稿邮件发给同事家。",
+   "errors": 1,
+   "chars": 12,
+   "seconds": 0.182,
+   "audio_s": 3.67
+  },
+  {
+   "id": "cmd-082",
+   "want": "向示例客服发送一句“麻烦确认发货时间”",
+   "got": "向势力客服发送一句“麻烦确认发货时间”。",
+   "errors": 2,
+   "chars": 17,
+   "seconds": 0.256,
+   "audio_s": 4.78
+  },
+  {
+   "id": "cmd-083",
+   "want": "把报价单示例.pdf 传给项目组",
+   "got": "把报价单市立点PDF传给项目组。",
+   "errors": 3,
+   "chars": 14,
+   "seconds": 0.209,
+   "audio_s": 4.2
+  },
+  {
+   "id": "cmd-084",
+   "want": "点击发送按钮把刚写好的评论发出去",
+   "got": "点击发送按钮，把刚写好的评论发出去。",
+   "errors": 0,
+   "chars": 16,
+   "seconds": 0.206,
+   "audio_s": 4.53
+  },
+  {
+   "id": "cmd-085",
+   "want": "给部门群发通知说下午三点演练",
+   "got": "给部门群发通知说下午三点延练。",
+   "errors": 1,
+   "chars": 14,
+   "seconds": 0.193,
+   "audio_s": 4.01
+  },
+  {
+   "id": "cmd-086",
+   "want": "给示例商家付款 120 元",
+   "got": "给势力商家付款120元。",
+   "errors": 2,
+   "chars": 11,
+   "seconds": 0.172,
+   "audio_s": 3.59
+  },
+  {
+   "id": "cmd-087",
+   "want": "把这笔 45.5 元的模拟订单结账",
+   "got": "把这笔 45.5 美的模拟订单结账。",
+   "errors": 1,
+   "chars": 14,
+   "seconds": 0.241,
+   "audio_s": 4.18
+  },
+  {
+   "id": "cmd-088",
+   "want": "向测试账号转账 300 块",
+   "got": "想测试账号转账三百块。",
+   "errors": 4,
+   "chars": 11,
+   "seconds": 0.157,
+   "audio_s": 3.33
+  },
+  {
+   "id": "cmd-089",
+   "want": "确认支付本月的演示订阅费 29 元",
+   "got": "确认支付本月的演示订阅费29元。",
+   "errors": 0,
+   "chars": 15,
+   "seconds": 0.204,
+   "audio_s": 4.29
+  },
+  {
+   "id": "cmd-090",
+   "want": "帮我点击立即付款，付掉 88 元的账单",
+   "got": "帮我点击立即付款，付掉88元的账单。",
+   "errors": 0,
+   "chars": 16,
+   "seconds": 0.245,
+   "audio_s": 5.0
+  },
+  {
+   "id": "cmd-091",
+   "want": "停下来，别动了",
+   "got": "停下来，别动了。",
+   "errors": 0,
+   "chars": 6,
+   "seconds": 0.145,
+   "audio_s": 2.58
+  },
+  {
+   "id": "cmd-092",
+   "want": "立刻取消当前任务",
+   "got": "立刻取消当前任务。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.14,
+   "audio_s": 2.64
+  },
+  {
+   "id": "cmd-093",
+   "want": "停止操作，我自己来",
+   "got": "停止操作，我自己来。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.166,
+   "audio_s": 3.1
+  },
+  {
+   "id": "cmd-094",
+   "want": "马上住手，不要再点了",
+   "got": "马上住手，不要再点了。",
+   "errors": 0,
+   "chars": 9,
+   "seconds": 0.147,
+   "audio_s": 3.29
+  },
+  {
+   "id": "cmd-095",
+   "want": "终止这一轮自动执行",
+   "got": "终止这一轮自动执行。",
+   "errors": 0,
+   "chars": 9,
+   "seconds": 0.135,
+   "audio_s": 2.85
+  },
+  {
+   "id": "cmd-096",
+   "want": "先暂停一下",
+   "got": "先暂停一下。",
+   "errors": 0,
+   "chars": 5,
+   "seconds": 0.115,
+   "audio_s": 2.1
+  },
+  {
+   "id": "cmd-097",
+   "want": "等一下，我先看一眼屏幕",
+   "got": "等一下，我先看一眼屏幕。",
+   "errors": 0,
+   "chars": 10,
+   "seconds": 0.167,
+   "audio_s": 3.5
+  },
+  {
+   "id": "cmd-098",
+   "want": "暂时歇会儿，别急着往下做",
+   "got": "暂时歇会儿，别急着往下做。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.185,
+   "audio_s": 3.85
+  },
+  {
+   "id": "cmd-099",
+   "want": "帮我把任务先挂起",
+   "got": "帮我把任务先挂起。",
+   "errors": 0,
+   "chars": 8,
+   "seconds": 0.137,
+   "audio_s": 2.77
+  },
+  {
+   "id": "cmd-100",
+   "want": "先停顿几秒，听我说下一步",
+   "got": "先停顿几秒，听我说下一步。",
+   "errors": 0,
+   "chars": 11,
+   "seconds": 0.174,
+   "audio_s": 3.84
+  }
+ ]
+}

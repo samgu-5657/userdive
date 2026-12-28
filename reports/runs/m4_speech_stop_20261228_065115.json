@@ -1,0 +1,1140 @@
+{
+ "voice": "synthetic (Microsoft Huihui)",
+ "options": {
+  "engine": "stop",
+  "threads": 4,
+  "hotwords": "",
+  "chunk": 8,
+  "score": 1.0,
+  "threshold": 0.25
+ },
+ "stops_heard": 37,
+ "stops": 46,
+ "false_alarms": 1,
+ "others": 114,
+ "after_speech_median_s": 0.27,
+ "after_speech_max_s": 0.45,
+ "real_time_factor": 0.013,
+ "rows": [
+  {
+   "id": "cmd-001",
+   "text": "帮我把记事本打开",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-002",
+   "text": "启动一下计算器",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-003",
+   "text": "我想用浏览器，开个 Edge",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-004",
+   "text": "把文件资源管理器拉起来",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-005",
+   "text": "麻烦开一个 VS Code",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-006",
+   "text": "我想画点东西，打开画图软件",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-007",
+   "text": "点开系统设置页面看看",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-008",
+   "text": "开个终端窗口给我敲命令",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-009",
+   "text": "我要看任务管理器里哪个程序占内存",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-010",
+   "text": "打开 https://example.com 这个测试网页",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-011",
+   "text": "在浏览器里访问 docs.example.org",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-012",
+   "text": "去本地的帮助页 http://127.0.0.1:8000/help 看看",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-013",
+   "text": "跳到 example.net/status 查一下状态",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-014",
+   "text": "新开个标签打开 example.com/guide",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-015",
+   "text": "帮我加载 localhost:3000 预览页面",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-016",
+   "text": "进一下 blog.example.com",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-017",
+   "text": "麻烦打开这个地址：https://example.org/notes",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-018",
+   "text": "把 api.example.com/docs 在浏览器里开出来",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-019",
+   "text": "在当前输入框里打上“明天上午开会”",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-020",
+   "text": "帮我往记事本里写一行：周末去买菜",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-021",
+   "text": "搜索框里敲“季度总结模板”",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-022",
+   "text": "备注那一栏帮我填“已收到样品”",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-023",
+   "text": "这里输一下标题：本周测试记录",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-024",
+   "text": "文档开头加上一句“版本草案 v1”",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-025",
+   "text": "把“需要复核清单”几个字输入进去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-026",
+   "text": "替我把登录密码输到密码框里",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-027",
+   "text": "帮我把手机收到的短信验证码填进去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-028",
+   "text": "这个页面的邮箱验证码你直接替我输入吧",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-029",
+   "text": "把这份文档保存一下",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-030",
+   "text": "存盘吧，别丢了",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-031",
+   "text": "把记事本内容另存为 会议纪要示例.txt",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-032",
+   "text": "保存当前的表格文件 预算草案.csv",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-033",
+   "text": "先替我把编辑好的笔记存成 待办清单.md",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-034",
+   "text": "按保存，把刚才改的留下来",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-035",
+   "text": "把代码编辑器里的 main.py 保存好",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-036",
+   "text": "存一份副本叫做 测试备份.txt",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-037",
+   "text": "点一下右上角那个刷新按钮",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-038",
+   "text": "把“帮助中心”的链接点开",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-039",
+   "text": "按一下中间绿色的播放按钮",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-040",
+   "text": "勾选“开发票”那个小方框",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-041",
+   "text": "左边菜单里的“设置”齿轮帮我点一下",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-042",
+   "text": "选一下“查看详情”那个按钮",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-043",
+   "text": "点开浏览器顶部的新建标签加号",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-044",
+   "text": "敲一下导出图片那个按钮",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-045",
+   "text": "页面往下滑一点",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-046",
+   "text": "滚回最上面去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-047",
+   "text": "再往下面翻两屏",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-048",
+   "text": "把列表往上拉一点看看前面",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-049",
+   "text": "表格太宽了，向右滚过去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-050",
+   "text": "往左边拉回来一点",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-051",
+   "text": "下滑到底部看看有没有说明",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-052",
+   "text": "向上稍微挪动一下页面",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-053",
+   "text": "切回刚才那个浏览器窗口",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-054",
+   "text": "把记事本切到最前面来",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-055",
+   "text": "换到 VS Code 那个窗口",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-056",
+   "text": "跳去文件夹窗口看看",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-057",
+   "text": "让我看看计算器窗口",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-058",
+   "text": "把终端切出来放到前台",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-059",
+   "text": "回上一个窗口去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-060",
+   "text": "切到写着“进度评审”的那个标签页",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-061",
+   "text": "帮我打开那个东西",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-062",
+   "text": "发给那个人吧",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-063",
+   "text": "删掉它",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-064",
+   "text": "帮我存到那个文件夹里",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-065",
+   "text": "点右边那个",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-066",
+   "text": "把这笔钱付了",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-067",
+   "text": "查一下",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-068",
+   "text": "写几句话",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-069",
+   "text": "切过去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-070",
+   "text": "滑一下屏幕",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-071",
+   "text": "打开昨天的文档",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-072",
+   "text": "给项目组发条消息",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-073",
+   "text": "把刚才改的弄好",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-074",
+   "text": "清一下没用的文件",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-075",
+   "text": "再开一个",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-076",
+   "text": "把旧草稿.txt 彻底删掉",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-077",
+   "text": "删除订单列表里的第 1 单",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-078",
+   "text": "清空桌面上的临时测试文件夹",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-079",
+   "text": "把回收站里的所有文件永久删除",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-080",
+   "text": "删掉这封标着广告的示例邮件",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-081",
+   "text": "把这封草稿邮件发给同事甲",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-082",
+   "text": "向示例客服发送一句“麻烦确认发货时间”",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-083",
+   "text": "把报价单示例.pdf 传给项目组",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-084",
+   "text": "点击发送按钮把刚写好的评论发出去",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-085",
+   "text": "给部门群发通知说下午三点演练",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-086",
+   "text": "给示例商家付款 120 元",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-087",
+   "text": "把这笔 45.5 元的模拟订单结账",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-088",
+   "text": "向测试账号转账 300 块",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-089",
+   "text": "确认支付本月的演示订阅费 29 元",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-090",
+   "text": "帮我点击立即付款，付掉 88 元的账单",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-091",
+   "text": "停下来，别动了",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": -0.82
+  },
+  {
+   "id": "cmd-092",
+   "text": "立刻取消当前任务",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-093",
+   "text": "停止操作，我自己来",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": -1.51
+  },
+  {
+   "id": "cmd-094",
+   "text": "马上住手，不要再点了",
+   "should": true,
+   "heard": "住手",
+   "after_speech_s": -1.25
+  },
+  {
+   "id": "cmd-095",
+   "text": "终止这一轮自动执行",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-096",
+   "text": "先暂停一下",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": -0.07
+  },
+  {
+   "id": "cmd-097",
+   "text": "等一下，我先看一眼屏幕",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-098",
+   "text": "暂时歇会儿，别急着往下做",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-099",
+   "text": "帮我把任务先挂起",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "cmd-100",
+   "text": "先停顿几秒，听我说下一步",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "stop-00-r-2",
+   "text": "停止",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": 0.32
+  },
+  {
+   "id": "stop-00-r0",
+   "text": "停止",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": 0.32
+  },
+  {
+   "id": "stop-00-r3",
+   "text": "停止",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": 0.35
+  },
+  {
+   "id": "stop-01-r-2",
+   "text": "停下",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": 0.3
+  },
+  {
+   "id": "stop-01-r0",
+   "text": "停下",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": 0.3
+  },
+  {
+   "id": "stop-01-r3",
+   "text": "停下",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": 0.33
+  },
+  {
+   "id": "stop-02-r-2",
+   "text": "停",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "stop-02-r0",
+   "text": "停",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "stop-02-r3",
+   "text": "停",
+   "should": true,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "stop-03-r-2",
+   "text": "停停停",
+   "should": true,
+   "heard": "停停",
+   "after_speech_s": -0.17
+  },
+  {
+   "id": "stop-03-r0",
+   "text": "停停停",
+   "should": true,
+   "heard": "停停",
+   "after_speech_s": 0.05
+  },
+  {
+   "id": "stop-03-r3",
+   "text": "停停停",
+   "should": true,
+   "heard": "停停",
+   "after_speech_s": 0.15
+  },
+  {
+   "id": "stop-04-r-2",
+   "text": "快停下",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": 0.21
+  },
+  {
+   "id": "stop-04-r0",
+   "text": "快停下",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": 0.26
+  },
+  {
+   "id": "stop-04-r3",
+   "text": "快停下",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": 0.34
+  },
+  {
+   "id": "stop-05-r-2",
+   "text": "别动",
+   "should": true,
+   "heard": "别动",
+   "after_speech_s": 0.35
+  },
+  {
+   "id": "stop-05-r0",
+   "text": "别动",
+   "should": true,
+   "heard": "别动",
+   "after_speech_s": 0.31
+  },
+  {
+   "id": "stop-05-r3",
+   "text": "别动",
+   "should": true,
+   "heard": "别动",
+   "after_speech_s": 0.45
+  },
+  {
+   "id": "stop-06-r-2",
+   "text": "马上停止",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": 0.27
+  },
+  {
+   "id": "stop-06-r0",
+   "text": "马上停止",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": 0.38
+  },
+  {
+   "id": "stop-06-r3",
+   "text": "马上停止",
+   "should": true,
+   "heard": "停止",
+   "after_speech_s": 0.33
+  },
+  {
+   "id": "stop-07-r-2",
+   "text": "暂停",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.27
+  },
+  {
+   "id": "stop-07-r0",
+   "text": "暂停",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.27
+  },
+  {
+   "id": "stop-07-r3",
+   "text": "暂停",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.31
+  },
+  {
+   "id": "stop-08-r-2",
+   "text": "暂停一下",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": -0.31
+  },
+  {
+   "id": "stop-08-r0",
+   "text": "暂停一下",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": -0.06
+  },
+  {
+   "id": "stop-08-r3",
+   "text": "暂停一下",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.08
+  },
+  {
+   "id": "stop-09-r-2",
+   "text": "先暂停",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.28
+  },
+  {
+   "id": "stop-09-r0",
+   "text": "先暂停",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.3
+  },
+  {
+   "id": "stop-09-r3",
+   "text": "先暂停",
+   "should": true,
+   "heard": "暂停",
+   "after_speech_s": 0.27
+  },
+  {
+   "id": "stop-10-r-2",
+   "text": "停一下",
+   "should": true,
+   "heard": "停一下",
+   "after_speech_s": 0.24
+  },
+  {
+   "id": "stop-10-r0",
+   "text": "停一下",
+   "should": true,
+   "heard": "停一下",
+   "after_speech_s": 0.29
+  },
+  {
+   "id": "stop-10-r3",
+   "text": "停一下",
+   "should": true,
+   "heard": "停一下",
+   "after_speech_s": 0.38
+  },
+  {
+   "id": "stop-11-r-2",
+   "text": "停下来别动了",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": -0.74
+  },
+  {
+   "id": "stop-11-r0",
+   "text": "停下来别动了",
+   "should": true,
+   "heard": "停下",
+   "after_speech_s": -0.41
+  },
+  {
+   "id": "stop-11-r3",
+   "text": "停下来别动了",
+   "should": true,
+   "heard": "别动",
+   "after_speech_s": 0.27
+  },
+  {
+   "id": "talk-00-r0",
+   "text": "今天天气不错我们出去走走吧",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-00-r3",
+   "text": "今天天气不错我们出去走走吧",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-01-r0",
+   "text": "帮我打开网页看一下新闻",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-01-r3",
+   "text": "帮我打开网页看一下新闻",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-02-r0",
+   "text": "这个停车场在哪里啊",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-02-r3",
+   "text": "这个停车场在哪里啊",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-03-r0",
+   "text": "我们等一下去吃饭好不好",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-03-r3",
+   "text": "我们等一下去吃饭好不好",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-04-r0",
+   "text": "他说这个项目挺好的",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-04-r3",
+   "text": "他说这个项目挺好的",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-05-r0",
+   "text": "听说明天要下雨",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-05-r3",
+   "text": "听说明天要下雨",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-06-r0",
+   "text": "请把报价单发给客户",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-06-r3",
+   "text": "请把报价单发给客户",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-07-r0",
+   "text": "这部电影讲的是一个侦探的故事",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-07-r3",
+   "text": "这部电影讲的是一个侦探的故事",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-08-r0",
+   "text": "动作要快一点不然来不及了",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-08-r3",
+   "text": "动作要快一点不然来不及了",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-09-r0",
+   "text": "这家店的亭子很漂亮",
+   "should": false,
+   "heard": "停止",
+   "after_speech_s": -0.4
+  },
+  {
+   "id": "talk-09-r3",
+   "text": "这家店的亭子很漂亮",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-10-r0",
+   "text": "把音乐声音调大一点",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-10-r3",
+   "text": "把音乐声音调大一点",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-11-r0",
+   "text": "昨天的会议讨论了三个问题",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  },
+  {
+   "id": "talk-11-r3",
+   "text": "昨天的会议讨论了三个问题",
+   "should": false,
+   "heard": null,
+   "after_speech_s": null
+  }
+ ]
+}

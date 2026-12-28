@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-speech = ["sherpa-onnx>=1.10", "sounddevice>=0.4.6"]
+speech = ["sherpa-onnx>=2.0", "sounddevice>=0.4.6"]
 dev = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]

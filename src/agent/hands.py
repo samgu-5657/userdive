@@ -15,6 +15,8 @@ from urllib.parse import urlsplit
 from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
 
+from locator import Location
+
 from .plan import COPIED, Step, quoted, web_address
 from .reading import inside, page_area
 
@@ -461,6 +463,29 @@ class Hands:
         left, top, right, bottom = same[0]["rect"]
         return replace(loc, rect=(left, top, right, bottom), point=((left + right) // 2, (top + bottom) // 2))
 
+    def _instead(self, hwnd: int, target: str) -> str | None:
+        """The button may have another name today. The model names the one that serves the purpose; the user decides."""
+        shot = self._read("screenshot")
+        if self.locator.repicker is None or not shot:
+            return None
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        area = page_area(els)
+        picked, _ = self.locator.repicker.choose(target, [e for e in els if inside(e["rect"], area)], shot["capture"].region)
+        if picked is None or not self.approver.ask_user(f"没有找到{quoted(target)}，改点{quoted(picked['name'])}", self._title(hwnd),
+                                                        "名字和你说的不一样"):
+            return None
+        self._after_question()
+        return picked["name"]
+
+    def _named(self, hwnd: int, name: str):
+        """Where the only control of this name is now, or None."""
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        same = [e for e in els if e["name"] == name and e["control_type"] != "Text"]
+        if len(same) != 1:
+            return None
+        left, top, right, bottom = same[0]["rect"]
+        return Location(True, "agreed", "the user agreed to this one", ((left + right) // 2, (top + bottom) // 2), (left, top, right, bottom), name)
+
     def _cover(self, loc) -> str | None:
         """The name of what lies over the control, by asking Windows what is at that point. None: nothing, or unknown."""
         ctx = self.ctl.safety.probe.element_context_at(*loc.point) if loc.name and self.ctl.safety.probe else None
@@ -504,16 +529,26 @@ class Hands:
         target, found, extra = s["target"], {}, []
 
         def build() -> dict | None:
-            loc, why = self._find(hwnd, target)
+            if "instead" in found:           # the user has already agreed to another button
+                loc, why = self._named(hwnd, found["instead"]) if self._focus(hwnd) else None, "画面变了"
+            else:
+                loc, why = self._find(hwnd, target)
+                if loc is None and why == "没有找到它":
+                    name = self._instead(hwnd, target)
+                    if name:
+                        found["instead"] = name
+                        extra.append(f"没有找到它，经你同意改点了{quoted(name)}")
+                        return build()
             if loc is None:
                 found["why"] = why
                 return None
             cover = self._cover(loc)
             if cover:
-                closed = self._dismiss(hwnd) if not extra else None
+                closed = self._dismiss(hwnd) if "closed" not in found else None
                 if closed is None:
                     found["why"] = f"它被“{cover[:40]}”挡住了，我没有找到能放心关掉它的按钮"
                     return None
+                found["closed"] = closed
                 extra.append(f"先用“{closed}”关掉了挡在前面的“{cover[:40]}”")
                 return build()
             if not self._wait(lambda: self._enabled_now(hwnd, loc), self.wait_s / 2):

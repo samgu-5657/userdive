@@ -221,3 +221,20 @@ def test_placeholders_need_a_copy_before_them():
 
 def test_lines_are_read_from_top_to_bottom_once():
     assert text_lines([PAGE, el("二", 200, "Text"), el("一", 100, "Hyperlink"), el("一", 102, "Text"), el("按钮", 300)]) == ["一", "二"]
+
+
+@pytest.mark.parametrize("says", [True, False])
+def test_another_button_is_only_pressed_if_the_user_agrees(desk, says):
+    choose = NS(choose=lambda phrase, els, region: (next(e for e in els if e["name"] == "继续"), 0.0))
+    d = desk([el("继续", 100), el("返回", 200), el("继续", 5, x=300)], CLICK, on_click=done, locator=Locator(repicker=choose))
+    d.elements.pop()                                 # only one of that name is left when it counts
+    d.hands.approver.ask_user = lambda *a: d.asked.append(a) or says
+    out = d.agent.run("点下一步")
+    assert len(d.asked) == 1 and "没有找到“下一步按钮”，改点“继续”" == d.asked[0][0]
+    assert d.clicked == (["继续"] if says else []) and out.status == ("done" if says else "failed")
+    assert ("经你同意" in out.message) is says
+
+
+def test_no_question_if_nothing_serves_the_purpose(desk):
+    d = desk([el("继续", 100)], CLICK, locator=Locator(repicker=NS(choose=lambda *a: (None, 0.0))))
+    assert d.agent.run("点下一步").status == "failed" and d.asked == [] and d.clicked == []

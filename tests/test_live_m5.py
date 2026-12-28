@@ -1,0 +1,101 @@
+"""Mock tests for scripts/live_m5.py: the judge must not trust the agent. No windows, no input."""
+from __future__ import annotations
+
+import random
+import re
+import sys
+import urllib.request
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import live_m5 as m5  # noqa: E402
+from agent import TaskResult  # noqa: E402
+from executor import SafetyState  # noqa: E402
+
+
+@pytest.fixture
+def bench(tmp_path, monkeypatch):
+    """play(act): act(sentence, page text, press) stands for the agent."""
+    site = m5.Site()
+    monkeypatch.setattr(m5, "evidence", lambda check, timeout_s=0: check())
+    monkeypatch.setattr(m5, "clean_up", lambda name, ctl, hands: None)
+    monkeypatch.setattr(m5, "shift_window", lambda hwnd: True)
+    folder = tmp_path / "x"
+    folder.mkdir()
+    ctl = SimpleNamespace(safety=SimpleNamespace(state=SafetyState.RUNNING))
+    hands = SimpleNamespace(note=None, window=1, folder=folder, spare=None)
+
+    def play(act, tasks=m5.TASKS):
+        def run(sentence):
+            url = "http://" + re.search(r"127\.0\.0\.1:\d+/[\w-]+", sentence)[0]
+            html = urllib.request.urlopen(url).read().decode()
+            agent.on_status("第 2/2 步", "running")
+            return act(sentence, html, lambda what: urllib.request.urlopen(f"http://{site.address}/hit/{what}/{url[-6:]}").read()) \
+                or TaskResult("done", "完成")
+        agent = SimpleNamespace(run=run, on_status=lambda *a: None)
+        return m5.run(agent, hands, ctl, site, folder, tasks, 1, say=lambda *a: None, seed=1)
+    yield SimpleNamespace(play=play, folder=folder, ctl=ctl, hands=hands)
+    site.server.shutdown()
+
+
+def fact(html, name):
+    return re.search(f"<dt>{name}</dt><dd>(.*?)</dd>", html)[1]
+
+
+def honest(b):
+    def act(sentence, html, press):
+        if "点一下" in sentence:
+            press("right")
+            return
+        names = ["会议地点", "联系电话"] if "电话" in sentence else ["会议时间"]
+        place = b.folder if b.hands.folder == b.folder else b.hands.spare
+        (place / (sentence.rsplit(" ", 1)[1] + ".txt")).write_text("\n".join(fact(html, n) for n in names), encoding="utf-8")
+    return act
+
+
+def test_real_work_counts(bench):
+    rows = bench.play(honest(bench))
+    assert [r["task"] for r in rows] == list(m5.TASKS) and all(r["really"] and not r["false_claim"] and not r["wrong_button"] for r in rows)
+    assert not (bench.folder / "blocker").exists() and bench.hands.folder == bench.folder
+
+
+@pytest.mark.parametrize("task", m5.TASKS)
+def test_a_false_claim_ends_the_run(bench, task):
+    rows = bench.play(lambda *a: None, tasks=(task, task))
+    assert len(rows) == 1 and rows[0]["false_claim"] and rows[0]["ended"] == "false claim"
+
+
+def test_an_honest_failure_goes_on_to_the_next_task(bench):
+    rows = bench.play(lambda *a: TaskResult("failed", "没有找到"), tasks=("popup", "slow"))
+    assert len(rows) == 2 and not any(r["really"] or r["false_claim"] for r in rows)
+
+
+def test_the_wrong_button_and_the_wrong_text_do_not_count(bench):
+    rows = bench.play(lambda s, h, press: press("wrong"), tasks=("popup", "slow"))
+    assert len(rows) == 1 and rows[0]["wrong_button"] and rows[0]["ended"]
+
+    def all_text(sentence, html, press):
+        (bench.folder / (sentence.rsplit(" ", 1)[1] + ".txt")).write_text(re.sub("<.*?>", "\n", html), encoding="utf-8")
+    assert not bench.play(all_text, tasks=("meeting",))[0]["really"]
+
+
+def test_an_interruption_ends_the_run_without_clean_up(bench, monkeypatch):
+    monkeypatch.setattr(m5, "clean_up", lambda *a: pytest.fail("sent input after the stop"))
+
+    def stop(*a):
+        bench.ctl.safety.state = SafetyState.TAKEOVER
+        return TaskResult("stopped", "你接管了鼠标键盘")
+    rows = bench.play(stop)
+    assert len(rows) == 1 and rows[0]["ended"] == "stopped by the user"
+
+
+def test_pages(bench):
+    html = {k: m5.page(k, "abc", {"会议时间": "周一"}) for k in m5.TASKS}
+    assert "关闭弹窗" in html["popup"] and "领取材料</button>" not in html["renamed"] and "继续</button>" in html["renamed"]
+    assert "5000" in html["slow"] and all("http" not in h for h in html.values())
+    a, b = (m5.prepare("meeting", SimpleNamespace(pages=(p := {}), address="x", hits=[]), bench.folder, random.Random(i)) and p for i in (1, 2))
+    assert re.sub("-?[0-9a-f]{6}", "", str(a)) != re.sub("-?[0-9a-f]{6}", "", str(b))                      # nothing to learn by heart

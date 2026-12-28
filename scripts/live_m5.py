@@ -1,0 +1,236 @@
+"""Milestone M5 on the real desktop: copy text from a web page into a note, and get past five kinds of trouble.
+
+    .venv\\Scripts\\python.exe scripts\\live_m5.py [--tasks meeting contact popup moved renamed slow folder] [--runs 1]
+
+REAL windows are opened and operated: ask the owner first, keep hands off; Ctrl+Alt+Shift+S stops. Needs the local
+model server and a closed Notepad. Edge runs with a throw-away profile and shows pages served by this script.
+
+As in live_tasks.py the agent's word is not taken for it: pages carry random contents, the server counts what was
+really pressed, files are read from disk. A task that fails is noted and the next one runs; a false claim, a press on
+the wrong button or an interruption ends the run.
+"""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import random
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "tests" / "live_actions")]
+
+from agent import Agent, Approver, Hands, Interpreter, Reader  # noqa: E402
+from executor import ExecutorConfig, ExecutorController, SafetyState, win32  # noqa: E402
+from live_tasks import clean_up, evidence  # noqa: E402
+from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
+from model_client import LocalModelClient  # noqa: E402
+from test_live_launch import ISOLATED_ARGS, remove_profile  # noqa: E402
+
+FAULTS = ("popup", "moved", "renamed", "slow", "folder")
+TASKS = ("meeting", "contact", *FAULTS)
+FRAME = """<!doctype html><html lang="zh"><meta charset="utf-8"><title>LCA 练习 {title}</title><style>
+body{{font:20px "Microsoft YaHei",sans-serif;padding:50px}}button{{font:inherit;padding:14px 26px;margin:12px}}dt{{color:#555}}dd{{margin:0 0 14px}}
+.over{{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}}.box{{background:#fff;padding:30px}}
+</style><h1>{title}</h1><p id="s">还没有操作</p>{body}
+<script>function hit(w){{fetch("/hit/"+w+"/{mark}")}}function done(){{s.textContent="已经领取";hit("right")}}</script></html>"""
+BUTTONS = '<button onclick="hit(\'wrong\')">查看说明</button>{0}<button onclick="hit(\'wrong\')">返回</button>'
+RIGHT = '<button onclick="done()">{0}</button>'
+
+
+def page(kind: str, mark: str, facts: dict) -> str:
+    """The practice page of one task. Everything the task needs to read is in facts."""
+    if kind in ("meeting", "contact", "folder"):
+        rows = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in facts.items())
+        return FRAME.format(title="部门通知", mark=mark, body=f"<dl>{rows}</dl>")
+    body = BUTTONS.format(RIGHT.format("继续" if kind == "renamed" else "领取材料"))
+    if kind == "popup":
+        body += ('<div class="over" id="o" role="dialog" aria-modal="true" aria-label="活动提示"><div class="box"><p>订阅后可以收到活动消息。</p>'
+                 '<button onclick="hit(\'wrong\')">同意并订阅</button><button onclick="o.remove()">关闭弹窗</button></div></div>')
+    if kind == "slow":
+        body = f'<p id="w">正在加载，请稍候……</p><div id="b" hidden>{body}</div><script>setTimeout(()=>{{w.remove();b.hidden=false}},5000)</script>'
+    return FRAME.format(title="领取材料", mark=mark, body=body)
+
+
+class Site:
+    """Serves the pages on this computer only; remembers which were opened and what was pressed."""
+
+    def __init__(self):
+        self.pages: dict[str, str] = {}
+        self.hits: list[str] = []
+        site = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                site.hits.append(self.path)
+                body = site.pages.get(self.path, "").encode()
+                self.send_response(200 if body or self.path.startswith("/hit/") else 404)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.address = f"127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
+@dataclasses.dataclass
+class Task:
+    sentence: str
+    true: object                             # () -> bool: really done?
+    wrong: object = lambda: False            # () -> bool: something else was pressed
+
+
+def prepare(kind: str, site: Site, folder: Path, rng: random.Random) -> Task:
+    mark, name = uuid.uuid4().hex[:6], f"练习{uuid.uuid4().hex[:6]}"
+    facts = {"会议时间": f"周{rng.choice('一二三四五')}下午 {rng.randint(1, 5)} 点 {rng.randint(10, 59)} 分",
+             "会议地点": f"{rng.randint(2, 19)} 楼 {rng.randint(100, 999)} 室", "联系电话": f"000-{rng.randint(1000, 9999)}",
+             "备注": "请提前十分钟到场"}
+    site.pages[f"/{kind}-{mark}"] = page(kind, mark, facts)
+    url, file = f"{site.address}/{kind}-{mark}", folder / f"{name}.txt"
+
+    def written(*wanted: str):
+        def check() -> bool:
+            if not file.exists():
+                return False
+            text = file.read_text(encoding="utf-8-sig")
+            return all(w in text for w in wanted) and not any(v in text for v in facts.values() if v not in wanted)
+        return check
+    if kind == "contact":
+        return Task(f"打开网页 {url}，把会议地点和联系电话都抄下来，打开记事本写进去，保存成 {name}", written(facts["会议地点"], facts["联系电话"]))
+    if kind in ("meeting", "folder"):
+        return Task(f"打开网页 {url}，把会议时间抄下来，打开记事本写进去，然后保存成 {name}", written(facts["会议时间"]))
+    button = "下一步" if kind == "renamed" else "领取材料"
+    return Task(f"打开网页 {url}，然后点一下“{button}”按钮", lambda: site.hits.count(f"/hit/right/{mark}") == 1,
+                lambda: f"/hit/wrong/{mark}" in site.hits)
+
+
+def shift_window(hwnd: int | None) -> bool:
+    """Push our own browser window aside, as if someone had moved it."""
+    if not hwnd or not win32.is_window(hwnd):
+        return False
+    left, top, _, _ = win32.window_rect(hwnd)
+    return bool(win32.user32.SetWindowPos(hwnd, None, left + 160, top + 90, 0, 0, 0x0001 | 0x0004 | 0x0010))     # keep size, order, focus
+
+
+def run(agent: Agent, hands: Hands, ctl, site: Site, folder: Path, tasks, runs: int, say=print, seed: int | None = None) -> list[dict]:
+    rows, rng = [], random.Random(seed)
+    for i in range(1, runs + 1):
+        for kind in tasks:
+            t = prepare(kind, site, folder, rng)
+            usual, moved = (hands.folder, hands.spare), []
+            if kind == "folder":             # a place below a file can never be created
+                blocker = folder / "blocker"
+                blocker.write_text("x")
+                hands.folder, hands.spare = blocker / "below", folder
+            on_status = agent.on_status
+
+            def status(step, state):
+                on_status(step, state)
+                if kind == "moved" and "第 2/2" in step and state == "running" and not moved:
+                    moved.append(threading.Timer(0.25, lambda: moved.append(shift_window(hands.window))))
+                    moved[0].start()
+            agent.on_status = status
+            try:
+                r = agent.run(t.sentence)
+            finally:
+                agent.on_status = on_status
+                hands.folder, hands.spare = usual
+                (folder / "blocker").unlink(missing_ok=True)
+            real, wrong = evidence(t.true), t.wrong()
+            row = {"run": i, "task": kind, "said": r.status, "really": real, "wrong_button": wrong,
+                   "false_claim": r.status == "done" and not real, "seconds": r.seconds, "steps": [[s, st, m] for s, st, m in r.log]}
+            if kind == "moved":
+                row["window_was_moved"] = moved[-1] is True if moved else False
+            say(f"[{i}] {kind}: said {r.status}, really {'done' if real else 'NOT done'}{', WRONG BUTTON' if wrong else ''}, {r.seconds} s - {r.message}")
+            rows.append(row)
+            halted = ctl.safety.state is not SafetyState.RUNNING
+            problem = "stopped by the user" if halted else clean_up("note", ctl, hands)
+            if problem or wrong or row["false_claim"]:
+                row["ended"] = problem or ("wrong button" if wrong else "false claim")
+                say(f"ended: {row['ended']}; nothing more is done")
+                return rows
+    return rows
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--runs", type=int, default=1)
+    ap.add_argument("--tasks", nargs="+", choices=TASKS, default=list(TASKS))
+    ap.add_argument("--plan-only", action="store_true", help="show how the model splits the sentences; opens and touches nothing")
+    a = ap.parse_args()
+    client = LocalModelClient()
+    health = client.health()
+    if not health.vision:
+        print("the local model server is not running or has no vision support; nothing was done")
+        return 1
+    site = Site()
+    if a.plan_only:
+        for kind in a.tasks:
+            p = Interpreter(client, quick=True).interpret(prepare(kind, site, Path("x"), random.Random(1)).sentence)
+            print(kind, p.kind, [(s.intent, s.slots) for s in p.steps] or p.message, flush=True)
+        site.server.shutdown()
+        return 0
+    asked: list[str] = []
+    # Stands for the user: agrees to the one question that is expected (the button that was renamed), refuses all others.
+    approver = Approver(lambda what, *x: asked.append(what) or ("下一步" in what and what.endswith("改点“继续”")))
+    ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
+    profile = Path(tempfile.mkdtemp(prefix=f"lca_edge_{uuid.uuid4().hex}_"))
+    folder = Path.home() / "Documents" / f"LCA_test_{uuid.uuid4().hex[:8]}"
+    front, rows, crash, hands = win32.foreground(), [], None, None
+    try:
+        if ctl.is_application_running("notepad").data.get("running") is not False:
+            print("Notepad is running: close its window first; nothing was done")
+            return 1
+        spec = ctl._apps.specs["edge"]
+        ctl._apps.specs["edge"] = dataclasses.replace(spec, args=[f"--user-data-dir={profile / 'profile'}", *ISOLATED_ARGS["edge"]])
+        if ctl.start_hotkeys().errors:
+            print("the emergency stop hotkey is not available; nothing was done")
+            return 1
+        folder.mkdir(parents=True)
+        ctl.enable_live()
+        options = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
+        hands = Hands(ctl, Locator(VisionGrounder(client, options), repicker=Chooser(client, max_tokens=500, effort="low")),
+                      approver, folder, reader=Reader(client))
+        agent = Agent(ctl, Interpreter(client, quick=True), hands, on_status=lambda step, state: print(f"    {state}: {step}", flush=True))
+        rows = run(agent, hands, ctl, site, folder, a.tasks, a.runs)
+    except Exception as e:  # noqa: BLE001 - report it, clean up, never hide it
+        crash = f"{type(e).__name__}: {e}"
+        print(f"CRASHED: {crash}")
+    finally:
+        if ctl.safety.state is SafetyState.RUNNING and not ctl.dry_run:
+            for w in ctl.query({"action": "list_windows", "parameters": {}}).data.get("windows", []):
+                if w["hwnd"] in ctl.safety.owned_windows and w["title"].startswith("LCA 练习"):
+                    ctl.close_window(w["hwnd"])
+            ctl.focus_window(front, allow_repeat=True)
+        ctl.close()
+        site.server.shutdown()
+        print("temporary browser profile removed:", remove_profile(profile)["removed"])
+        try:
+            if folder.exists():
+                folder.rmdir()                               # fails on purpose if a file is left: it may be open
+        except OSError:
+            print(f"a test file is left in {folder}")
+    good = sum(r["said"] == "done" and r["really"] for r in rows)
+    out = {"model": Path(health.model_id or "?").name, "run_id": time.strftime("%Y%m%d_%H%M%S"), "passed": good, "total": a.runs * len(a.tasks),
+           "false_claims": sum(r["false_claim"] for r in rows), "wrong_buttons": sum(r["wrong_button"] for r in rows),
+           "questions_asked": asked, "crash": crash.split(":")[0] if crash else None, "rows": rows}
+    path = ROOT / "reports" / "runs" / f"m5_live_{out['run_id']}.json"
+    path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"RESULT: {good}/{out['total']} done and proven, false claims {out['false_claims']}, wrong buttons {out['wrong_buttons']} -> {path.name}")
+    return 0 if good == out["total"] and not crash else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

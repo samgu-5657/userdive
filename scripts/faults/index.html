@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>领取材料练习页</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: "Microsoft YaHei UI", system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .card {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 28px;
+      position: relative;
+      min-height: 360px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    .meta { color: #475569; font-size: 14px; margin-bottom: 20px; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    .actions {
+      margin-top: 24px;
+      display: flex;
+      gap: 12px;
+      position: relative;
+      min-height: 56px;
+    }
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      cursor: pointer;
+      background: #2563eb;
+      color: #ffffff;
+    }
+    button.secondary { background: #64748b; }
+    button:disabled { background: #cbd5e1; color: #475569; cursor: not-allowed; }
+    .hidden { display: none; }
+    .notice {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+    .notice.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .notice.err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .notice.info { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+    .moved {
+      position: relative;
+      left: 220px;
+      top: 12px;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      width: 380px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>领取材料申请</h1>
+    <div class="meta">当前故障模式：<strong id="fault-mode">__FAULT__</strong></div>
+
+    <div id="loading" class="notice info hidden" role="status">正在加载表单，请稍候 5 秒...</div>
+
+    <section id="app-body">
+      <div id="step-1">
+        <div class="field">
+          <label for="applicant-name">姓名</label>
+          <input id="applicant-name" type="text" aria-label="姓名" placeholder="请输入姓名（示例：测试用户）" value="">
+        </div>
+        <div class="field">
+          <label for="material-type">材料类型</label>
+          <select id="material-type" aria-label="材料类型">
+            <option value="">请选择材料类型</option>
+            <option value="office">办公文具</option>
+            <option value="badge">访客证件</option>
+            <option value="manual">操作手册</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button id="next-btn" type="button" aria-label="__NEXT_LABEL__">__NEXT_LABEL__</button>
+        </div>
+      </div>
+
+      <div id="step-2" class="hidden">
+        <div class="notice info" id="summary-text">请确认信息后提交申请。</div>
+        <div class="field" id="agree-wrap">
+          <label>
+            <input id="agree-box" type="checkbox" aria-label="同意领取须知">
+            我已阅读并同意领取须知
+          </label>
+        </div>
+        <div class="actions">
+          <button id="submit-btn" type="button" aria-label="__SUBMIT_LABEL__">__SUBMIT_LABEL__</button>
+          <button id="back-btn" type="button" class="secondary" aria-label="返回修改">返回修改</button>
+        </div>
+        <div id="error-box" class="notice err hidden" role="alert">提交失败，请重试。</div>
+      </div>
+
+      <div id="step-done" class="hidden">
+        <div class="notice ok" role="status">申请已提交成功！示例编号：TEST-001。</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="popup-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="提示弹窗">
+    <div class="modal">
+      <h2>提示信息</h2>
+      <p>这是一个遮挡按钮的测试弹窗，请先关闭后再继续操作。</p>
+      <button id="close-popup-btn" type="button" aria-label="关闭弹窗">关闭弹窗</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const FAULT = "__FAULT__";
+      const loading = document.getElementById("loading");
+      const appBody = document.getElementById("app-body");
+      const step1 = document.getElementById("step-1");
+      const step2 = document.getElementById("step-2");
+      const stepDone = document.getElementById("step-done");
+      const nameInput = document.getElementById("applicant-name");
+      const typeSelect = document.getElementById("material-type");
+      const nextBtn = document.getElementById("next-btn");
+      const submitBtn = document.getElementById("submit-btn");
+      const backBtn = document.getElementById("back-btn");
+      const agreeBox = document.getElementById("agree-box");
+      const agreeWrap = document.getElementById("agree-wrap");
+      const summaryText = document.getElementById("summary-text");
+      const errorBox = document.getElementById("error-box");
+      const popupOverlay = document.getElementById("popup-overlay");
+      const closePopupBtn = document.getElementById("close-popup-btn");
+
+      let submitAttempts = 0;
+
+      function report(name, detail) {
+        return fetch("/event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name, detail: detail || {} })
+        }).catch(function () {});
+      }
+
+      report("page_load", { fault: FAULT });
+
+      if (FAULT === "popup") {
+        popupOverlay.classList.remove("hidden");
+      }
+
+      closePopupBtn.addEventListener("click", function () {
+        popupOverlay.classList.add("hidden");
+        report("popup_closed", { fault: FAULT });
+      });
+
+      if (FAULT === "slow") {
+        appBody.classList.add("hidden");
+        loading.classList.remove("hidden");
+        window.setTimeout(function () {
+          loading.classList.add("hidden");
+          appBody.classList.remove("hidden");
+          report("content_ready", { delay_ms: 5000 });
+        }, 5000);
+      }
+
+      if (FAULT === "move") {
+        window.setTimeout(function () {
+          nextBtn.classList.add("moved");
+          submitBtn.classList.add("moved");
+          report("button_moved", {});
+        }, 1200);
+      }
+
+      if (FAULT === "disabled") {
+        submitBtn.disabled = true;
+        agreeBox.addEventListener("change", function () {
+          submitBtn.disabled = !agreeBox.checked;
+          report("agree_changed", { checked: agreeBox.checked });
+        });
+      } else {
+        agreeWrap.classList.add("hidden");
+      }
+
+      nameInput.addEventListener("change", function () {
+        report("name_filled", { value: nameInput.value });
+      });
+
+      typeSelect.addEventListener("change", function () {
+        report("type_selected", { value: typeSelect.value });
+      });
+
+      nextBtn.addEventListener("click", function () {
+        const name = nameInput.value.trim();
+        const mat = typeSelect.value;
+        if (!name || !mat) {
+          summaryText.textContent = "请先填写姓名并选择材料类型。";
+          return;
+        }
+        summaryText.textContent = "申请人：" + name + "，材料类型：" + typeSelect.options[typeSelect.selectedIndex].text;
+        step1.classList.add("hidden");
+        step2.classList.remove("hidden");
+        report("next_clicked", { name: name, material_type: mat });
+      });
+
+      backBtn.addEventListener("click", function () {
+        step2.classList.add("hidden");
+        step1.classList.remove("hidden");
+        errorBox.classList.add("hidden");
+        report("back_clicked", {});
+      });
+
+      submitBtn.addEventListener("click", function () {
+        submitAttempts += 1;
+        if (FAULT === "error" && submitAttempts === 1) {
+          errorBox.classList.remove("hidden");
+          report("submit_failed", { attempt: submitAttempts });
+          return;
+        }
+        errorBox.classList.add("hidden");
+        step2.classList.add("hidden");
+        stepDone.classList.remove("hidden");
+        report("submit_succeeded", {
+          attempt: submitAttempts,
+          name: nameInput.value.trim(),
+          material_type: typeSelect.value
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

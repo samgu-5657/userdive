@@ -155,6 +155,21 @@ def _rgb_dist(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.sqrt(_rgb_dist_sq(a, b))
 
 
+def _between(values: np.ndarray, share: float) -> float:
+    """np.percentile for one row of numbers, without its overhead."""
+    at = share * (len(values) - 1)
+    low = int(at)
+    ordered = np.partition(values, (low, min(low + 1, len(values) - 1)))
+    a, b = float(ordered[low]), float(ordered[min(low + 1, len(values) - 1)])
+    return a + (b - a) * (at - low)
+
+
+def _column_medians(values: np.ndarray) -> np.ndarray:
+    n = len(values)
+    ordered = np.partition(values, (n // 2 - 1, n // 2) if n > 1 else 0, axis=0)
+    return ordered[n // 2] if n % 2 else (ordered[n // 2 - 1] + ordered[n // 2]) / 2
+
+
 def _dist_scalar(a: np.ndarray, b: np.ndarray) -> float:
     diff = a - b
     return float(math.sqrt(float(diff[0] * diff[0] + diff[1] * diff[1] + diff[2] * diff[2])))
@@ -221,7 +236,10 @@ def _estimate_shift(arr: np.ndarray, rows: int, cols: int, theme: _ThemeColors) 
             first = np.rint(np.arange(count) * step).astype(np.int32) + d
             last = np.rint((np.arange(count) + 1) * step).astype(np.int32) - 1 + d
             first, last = first[(first >= 0) & (first < size)], last[(last >= 0) & (last < size)]
-            score = misfit(take(first), firsts) + misfit(take(last), lasts)
+            score = misfit(take(first), firsts)
+            if score >= found[0] * 0.98:                   # the other half can only make it worse
+                continue
+            score += misfit(take(last), lasts)
             if score < found[0] * 0.98:                    # clearly better, so 0 wins a tie
                 found = (score, d)
         return found[1]
@@ -238,8 +256,11 @@ def _cell_crop(arr: np.ndarray, r: int, c: int, ch: float, cw: float, dx: int, d
     return arr[y0:y1, x0:x1]
 
 
-def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
-    """Classify one cropped cell array using theme colors and geometric features."""
+def _classify_cell(cell: np.ndarray, theme: _ThemeColors, rim: tuple[np.ndarray, ...] | None = None) -> CellValue:
+    """Classify one cropped cell array using theme colors and geometric features.
+
+    rim: background and the four border colours, if _plain_cells has measured them already.
+    """
     sh, sw, _ = cell.shape
     if sh < 12 or sw < 12:
         return None
@@ -249,15 +270,18 @@ def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
     if inner.size == 0:
         return None
 
-    # Fast corner-sample background estimation (4 single corner patches, mean of 2x2).
-    c_off = max(2, min(sh, sw) // 8)
-    c_sz = 2
-    p0 = _mean_colour(cell[c_off : c_off + c_sz, c_off : c_off + c_sz])
-    p1 = _mean_colour(cell[c_off : c_off + c_sz, sw - c_off - c_sz : sw - c_off])
-    p2 = _mean_colour(cell[sh - c_off - c_sz : sh - c_off, c_off : c_off + c_sz])
-    p3 = _mean_colour(cell[sh - c_off - c_sz : sh - c_off, sw - c_off - c_sz : sw - c_off])
-    ordered = np.sort(np.array((p0, p1, p2, p3)), axis=0)
-    bg_med = (ordered[1] + ordered[2]) / 2                                     # the median of four
+    if rim is None:
+        # Fast corner-sample background estimation (4 single corner patches, mean of 2x2).
+        c_off = max(2, min(sh, sw) // 8)
+        c_sz = 2
+        p0 = _mean_colour(cell[c_off : c_off + c_sz, c_off : c_off + c_sz])
+        p1 = _mean_colour(cell[c_off : c_off + c_sz, sw - c_off - c_sz : sw - c_off])
+        p2 = _mean_colour(cell[sh - c_off - c_sz : sh - c_off, c_off : c_off + c_sz])
+        p3 = _mean_colour(cell[sh - c_off - c_sz : sh - c_off, sw - c_off - c_sz : sw - c_off])
+        ordered = np.sort(np.array((p0, p1, p2, p3)), axis=0)
+        bg_med = (ordered[1] + ordered[2]) / 2                                     # the median of four
+    else:
+        bg_med = rim[0]
 
     # Fast exploded mine check using bg_med before scanning full inner area.
     if _dist_scalar(bg_med, theme.exploded_bg) < 35.0:
@@ -276,10 +300,13 @@ def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
 
     # Check bevel signature (top/left = hidden_hi, bottom/right = hidden_lo).
     pad = max(3, min(sh, sw) // 6)
-    top_med = _mean_colour(cell[0:2, pad : sw - pad])
-    left_med = _mean_colour(cell[pad : sh - pad, 0:2])
-    bot_med = _mean_colour(cell[sh - 2 : sh, pad : sw - pad])
-    right_med = _mean_colour(cell[pad : sh - pad, sw - 2 : sw])
+    if rim is None:
+        top_med = _mean_colour(cell[0:2, pad : sw - pad])
+        left_med = _mean_colour(cell[pad : sh - pad, 0:2])
+        bot_med = _mean_colour(cell[sh - 2 : sh, pad : sw - pad])
+        right_med = _mean_colour(cell[pad : sh - pad, sw - 2 : sw])
+    else:
+        _, top_med, left_med, bot_med, right_med = rim
 
     hi_err = 0.5 * (_dist_scalar(top_med, theme.hidden_hi) + _dist_scalar(left_med, theme.hidden_hi))
     lo_err = 0.5 * (_dist_scalar(bot_med, theme.hidden_lo) + _dist_scalar(right_med, theme.hidden_lo))
@@ -349,18 +376,62 @@ def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
     # Digit matching using core foreground pixels (strongest contrast vs revealed_bg).
     fg_pixels = inner[fg_mask]
     fg_dists_sq = d_fg_sq[fg_mask]
-    thresh_sq = float(np.percentile(fg_dists_sq, 65))
+    thresh_sq = _between(fg_dists_sq, 0.65)
     core_pixels = fg_pixels[fg_dists_sq >= thresh_sq]
     if core_pixels.shape[0] < 3:
         core_pixels = fg_pixels
 
     digits = tuple(theme.number_colors)
     colors = np.array([theme.number_colors[d] for d in digits])
-    scores = np.median(_rgb_dist_sq(core_pixels[:, None, :], colors), axis=0)          # all digits at once
+    scores = _column_medians(_rgb_dist_sq(core_pixels[:, None, :], colors))            # all digits at once
     best = int(np.argmin(scores))
     if not scores[best] <= 48.0 * 48.0:
         return None
     return digits[best]
+
+
+def _plain_cells(arr: np.ndarray, rows: int, cols: int, dx: int, dy: int, theme: _ThemeColors) -> tuple[dict, dict]:
+    """The cells that are plainly hidden or plainly empty, all judged at once by the rules of _classify_cell.
+
+    Most of a board is such cells. Whatever is not plain in every respect is left out, and is then looked at one by
+    one: so this only saves time and decides nothing differently. Second result: the rim colours of the other cells.
+    """
+    h, w, _ = arr.shape
+    if h % rows or w % cols or h // rows != w // cols or h // rows < 12:
+        return {}, {}
+    size = h // rows
+    r0, r1 = (1 if dy < 0 else 0), rows - (1 if dy > 0 else 0)                 # cells that a shift cuts off are left out
+    c0, c1 = (1 if dx < 0 else 0), cols - (1 if dx > 0 else 0)
+    part = arr[r0 * size + dy : r1 * size + dy, c0 * size + dx : c1 * size + dx]
+    cells = part.reshape(r1 - r0, size, c1 - c0, size, 3).transpose(0, 2, 1, 3, 4)
+
+    def far(patch: np.ndarray, color: np.ndarray, limit: float) -> np.ndarray:
+        return (_rgb_dist_sq(patch, color) > limit * limit).sum(axis=(2, 3))
+    margin, pad, off = max(3, size // 7), max(3, size // 6), max(2, size // 8)
+    area = (size - 2 * margin) ** 2
+    corners = np.stack([cells[:, :, y : y + 2, x : x + 2] for y in (off, size - off - 2) for x in (off, size - off - 2)], axis=2)
+    first = [cells[:, :, 0:2, pad : size - pad], cells[:, :, pad : size - pad, 0:2]]
+    last = [cells[:, :, size - 2 : size, pad : size - pad], cells[:, :, pad : size - pad, size - 2 : size]]
+    if np.linalg.norm(theme.hidden_bg - theme.revealed_bg) <= 8.0 or np.linalg.norm(theme.hidden_hi - theme.hidden_lo) <= 90.0:
+        return {}, {}
+    ordered = np.sort(np.add.reduce(corners, axis=(3, 4)) / np.float32(4), axis=2)
+    colours = [(ordered[:, :, 1] + ordered[:, :, 2]) / 2] + [np.add.reduce(e, axis=(2, 3)) / np.float32(e.shape[2] * e.shape[3])
+                                                             for e in first + last]
+    out: dict[tuple[int, int], CellValue] = {}
+
+    def add(maybe: np.ndarray, bg: np.ndarray, limit: float, most: int, value: CellValue) -> None:
+        """Of the cells whose rim says so, those whose inside shows nothing else."""
+        rr, cc = np.nonzero(maybe)
+        inside = cells[rr, cc, margin : size - margin, margin : size - margin]
+        plain = (_rgb_dist_sq(inside, bg) > limit * limit).sum(axis=(1, 2)) <= most
+        out.update({(int(r) + r0, int(c) + c0): value for r, c in zip(rr[plain], cc[plain])})
+    edges = [(e, theme.hidden_hi) for e in first] + [(e, theme.hidden_lo) for e in last]
+    bevel = np.logical_and.reduce([far(e, color, 12.0) == 0 for e, color in edges])
+    add(bevel & ((_rgb_dist_sq(corners, theme.hidden_bg) > 9.0).sum(axis=(2, 3, 4)) == 0), theme.hidden_bg, 28.0, int(area * 0.10), "hidden")
+    no_bevel = ~np.logical_or.reduce([far(e, color, 45.0) == 0 for e, color in edges])
+    add(no_bevel & ((_rgb_dist_sq(corners, theme.revealed_bg) > 9.0).sum(axis=(2, 3, 4)) == 0), theme.revealed_bg, 32.0, 0, 0)
+    rims = {(r + r0, c + c0): tuple(x[r, c] for x in colours) for r in range(r1 - r0) for c in range(c1 - c0) if (r + r0, c + c0) not in out}
+    return out, rims
 
 
 def read_board(image: Image.Image, rows: int, cols: int) -> Board:
@@ -384,12 +455,15 @@ def read_board(image: Image.Image, rows: int, cols: int) -> Board:
         return [[None for _ in range(cols)] for _ in range(rows)]
 
     dx, dy = _estimate_shift(arr, rows, cols, theme)
+    plain, rims = _plain_cells(arr, rows, cols, dx, dy, theme)
     board: Board = []
     for r in range(rows):
         row_out: list[CellValue] = []
         for c in range(cols):
-            cell = _cell_crop(arr, r, c, ch, cw, dx, dy)
-            row_out.append(_classify_cell(cell, theme))
+            if (r, c) in plain:
+                row_out.append(plain[r, c])
+                continue
+            row_out.append(_classify_cell(_cell_crop(arr, r, c, ch, cw, dx, dy), theme, rims.get((r, c))))
         board.append(row_out)
     return board
 

@@ -1,0 +1,416 @@
+[
+  {
+    "id": "ms-001",
+    "text": "打开记事本，然后写上今天的工作计划",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "今天的工作计划"}}
+    ],
+    "notes": "2步，正常顺序"
+  },
+  {
+    "id": "ms-002",
+    "text": "先去 https://example.com 看看，再往下滑一点",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.com"}},
+      {"intent": "scroll", "slots": {"direction": "down"}}
+    ],
+    "notes": "2步，打开网页后滚动"
+  },
+  {
+    "id": "ms-003",
+    "text": "保存之前先加一行日期“2026-12-28”，然后存成 日志.txt",
+    "steps": [
+      {"intent": "type_text", "slots": {"text": "2026-12-28"}},
+      {"intent": "save", "slots": {"file": "日志.txt"}}
+    ],
+    "notes": "2步，倒序表达（先加日期再保存）"
+  },
+  {
+    "id": "ms-004",
+    "text": "把计算器拉起来，再切回浏览器",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "计算器"}},
+      {"intent": "switch_window", "slots": {"app": "浏览器"}}
+    ],
+    "notes": "2步，应用启动与窗口切换"
+  },
+  {
+    "id": "ms-005",
+    "text": "在浏览器里打开 https://example.org/docs，点一下“目录”，往下滚动两屏",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.org/docs"}},
+      {"intent": "click", "slots": {"target": "目录"}},
+      {"intent": "scroll", "slots": {"direction": "down"}}
+    ],
+    "notes": "3步，网页浏览流程"
+  },
+  {
+    "id": "ms-006",
+    "text": "切到记事本窗口，写上“已核对”，顺便存盘",
+    "steps": [
+      {"intent": "switch_window", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "已核对"}},
+      {"intent": "save", "slots": {"app": "记事本"}}
+    ],
+    "notes": "3步，逗号分隔口语"
+  },
+  {
+    "id": "ms-007",
+    "text": "打开 http://127.0.0.1:8000/status，点右上角的刷新按钮，再滑回顶部",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "http://127.0.0.1:8000/status"}},
+      {"intent": "click", "slots": {"target": "刷新按钮"}},
+      {"intent": "scroll", "slots": {"direction": "up"}}
+    ],
+    "notes": "3步，本地页面检查"
+  },
+  {
+    "id": "ms-008",
+    "text": "开个终端窗口，切回 VS Code，把 main.py 保存好",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "终端"}},
+      {"intent": "switch_window", "slots": {"app": "VS Code"}},
+      {"intent": "save", "slots": {"app": "VS Code", "file": "main.py"}}
+    ],
+    "notes": "3步，开发环境切换"
+  },
+  {
+    "id": "ms-009",
+    "text": "往搜索框里敲“离线文档”，点击搜索按钮",
+    "steps": [
+      {"intent": "type_text", "slots": {"target": "搜索框", "text": "离线文档"}},
+      {"intent": "click", "slots": {"target": "搜索按钮"}}
+    ],
+    "notes": "2步，搜索操作"
+  },
+  {
+    "id": "ms-010",
+    "text": "把文件资源管理器切到前台，删掉旧草稿.txt",
+    "steps": [
+      {"intent": "switch_window", "slots": {"app": "文件资源管理器"}},
+      {"intent": "delete", "slots": {"file": "旧草稿.txt"}}
+    ],
+    "notes": "2步；第2步（delete 删除旧草稿.txt）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-011",
+    "text": "写完备注“已收到示例”再保存，然后把它发给同事甲",
+    "steps": [
+      {"intent": "type_text", "slots": {"target": "备注输入框", "text": "已收到示例"}},
+      {"intent": "save", "slots": {}},
+      {"intent": "send", "slots": {"recipient": "同事甲", "text": "已收到示例"}}
+    ],
+    "notes": "3步；第3步（send 发送给同事甲）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-012",
+    "text": "打开 https://example.net/orders，给示例商家付 50 元订单款",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.net/orders"}},
+      {"intent": "pay", "slots": {"recipient": "示例商家", "amount": "50元"}}
+    ],
+    "notes": "2步；第2步（pay 付款50元）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-013",
+    "text": "点开设置齿轮之前，先把表格向右滚动看看后面的列",
+    "steps": [
+      {"intent": "scroll", "slots": {"direction": "right"}},
+      {"intent": "click", "slots": {"target": "设置齿轮"}}
+    ],
+    "notes": "2步，倒序表达（先向右滚再点设置）"
+  },
+  {
+    "id": "ms-014",
+    "text": "启动画图软件，然后切回文件资源管理器，把测试图.png 删掉",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "画图"}},
+      {"intent": "switch_window", "slots": {"app": "文件资源管理器"}},
+      {"intent": "delete", "slots": {"file": "测试图.png"}}
+    ],
+    "notes": "3步；第3步（delete 删除测试图.png）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-015",
+    "text": "访问 http://127.0.0.1:3000/preview，往下翻看页脚，再往左滚回来",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "http://127.0.0.1:3000/preview"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "scroll", "slots": {"direction": "left"}}
+    ],
+    "notes": "3步，预览页多方向滚动"
+  },
+  {
+    "id": "ms-016",
+    "text": "打开记事本，写上“会议纪要”，另存为 纪要示例.txt，然后切回浏览器",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "会议纪要"}},
+      {"intent": "save", "slots": {"app": "记事本", "file": "纪要示例.txt"}},
+      {"intent": "switch_window", "slots": {"app": "浏览器"}}
+    ],
+    "notes": "4步，记录并切回浏览器"
+  },
+  {
+    "id": "ms-017",
+    "text": "访问 https://example.com/guide，往下滑，点开“下一步”，再滑到页面底端",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.com/guide"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "click", "slots": {"target": "下一步"}},
+      {"intent": "scroll", "slots": {"direction": "down"}}
+    ],
+    "notes": "4步，连续浏览步骤"
+  },
+  {
+    "id": "ms-018",
+    "text": "打开 VS Code，切换到 config.toml 标签，保存它，然后开个终端窗口",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "VS Code"}},
+      {"intent": "switch_window", "slots": {"target": "config.toml标签页"}},
+      {"intent": "save", "slots": {"file": "config.toml"}},
+      {"intent": "open_app", "slots": {"app": "终端"}}
+    ],
+    "notes": "4步，编辑后打开终端"
+  },
+  {
+    "id": "ms-019",
+    "text": "先打开 https://example.org/search，在搜索框输入“年度模板”，点搜索，往下翻一屏",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.org/search"}},
+      {"intent": "type_text", "slots": {"target": "搜索框", "text": "年度模板"}},
+      {"intent": "click", "slots": {"target": "搜索按钮"}},
+      {"intent": "scroll", "slots": {"direction": "down"}}
+    ],
+    "notes": "4步，搜索并查看结果"
+  },
+  {
+    "id": "ms-020",
+    "text": "去 http://127.0.0.1:8080/panel，把“自动备份”勾上，点保存按钮，刷新页面，再往上滚回开头",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "http://127.0.0.1:8080/panel"}},
+      {"intent": "click", "slots": {"target": "自动备份复选框"}},
+      {"intent": "click", "slots": {"target": "保存按钮"}},
+      {"intent": "click", "slots": {"target": "刷新按钮"}},
+      {"intent": "scroll", "slots": {"direction": "up"}}
+    ],
+    "notes": "5步，本地控制台设置流程"
+  },
+  {
+    "id": "ms-021",
+    "text": "打开记事本写上“本周汇总”，保存为 周报示例.md，然后把文件发给项目组，最后切回桌面浏览器",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "本周汇总"}},
+      {"intent": "save", "slots": {"file": "周报示例.md"}},
+      {"intent": "send", "slots": {"recipient": "项目组", "file": "周报示例.md"}},
+      {"intent": "switch_window", "slots": {"app": "浏览器"}}
+    ],
+    "notes": "5步；第4步（send 发送文件给项目组）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-022",
+    "text": "先打开文件资源管理器，把 临时缓存.tmp 删掉，然后打开记事本，写上“已清理”并保存",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "文件资源管理器"}},
+      {"intent": "delete", "slots": {"file": "临时缓存.tmp"}},
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "已清理"}},
+      {"intent": "save", "slots": {"app": "记事本"}}
+    ],
+    "notes": "5步；第2步（delete 删除临时缓存.tmp）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-023",
+    "text": "访问 https://example.net/shop，点开购物车，往下滚找到结账按钮，给示例商家付款 120 元",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.net/shop"}},
+      {"intent": "click", "slots": {"target": "购物车"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "pay", "slots": {"recipient": "示例商家", "amount": "120元"}}
+    ],
+    "notes": "4步；第4步（pay 付款120元）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-024",
+    "text": "把任务管理器打开看看，切到 Edge，打开 https://example.com/help，点一下“常见问题”",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "任务管理器"}},
+      {"intent": "switch_window", "slots": {"app": "Edge"}},
+      {"intent": "open_url", "slots": {"url": "https://example.com/help"}},
+      {"intent": "click", "slots": {"target": "常见问题"}}
+    ],
+    "notes": "4步，排查帮助流程"
+  },
+  {
+    "id": "ms-025",
+    "text": "保存 报价示例.csv 之前，先在表格里向右滚，填上“含税”，然后点一下左上角返回按钮",
+    "steps": [
+      {"intent": "scroll", "slots": {"direction": "right"}},
+      {"intent": "type_text", "slots": {"text": "含税"}},
+      {"intent": "save", "slots": {"file": "报价示例.csv"}},
+      {"intent": "click", "slots": {"target": "返回按钮"}}
+    ],
+    "notes": "4步，倒序表达（先滚、再填、后保存）"
+  },
+  {
+    "id": "ms-026",
+    "text": "打开邮件页面 https://example.org/mail，往下滚找到那封测试广告邮件并删除，再点击刷新按钮",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.org/mail"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "delete", "slots": {"target": "测试广告邮件"}},
+      {"intent": "click", "slots": {"target": "刷新按钮"}}
+    ],
+    "notes": "4步；第3步（delete 删除测试广告邮件）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-027",
+    "text": "打开计算器，再开记事本，把“结果已核对”打进去，另存为 核对.txt，最后切回计算器",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "计算器"}},
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "结果已核对"}},
+      {"intent": "save", "slots": {"app": "记事本", "file": "核对.txt"}},
+      {"intent": "switch_window", "slots": {"app": "计算器"}}
+    ],
+    "notes": "5步，记录计算结果"
+  },
+  {
+    "id": "ms-028",
+    "text": "切去浏览器，打开 http://127.0.0.1:8000/form，在标题栏写“测试表单”，勾选同意框，点提交",
+    "steps": [
+      {"intent": "switch_window", "slots": {"app": "浏览器"}},
+      {"intent": "open_url", "slots": {"url": "http://127.0.0.1:8000/form"}},
+      {"intent": "type_text", "slots": {"target": "标题输入框", "text": "测试表单"}},
+      {"intent": "click", "slots": {"target": "同意复选框"}},
+      {"intent": "click", "slots": {"target": "提交按钮"}}
+    ],
+    "notes": "5步，本地表单填写"
+  },
+  {
+    "id": "ms-029",
+    "text": "访问 https://example.com/news，点开“科技”分类，往下滑，再向右滑看宽图，最后滚回顶部",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "https://example.com/news"}},
+      {"intent": "click", "slots": {"target": "科技分类"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "scroll", "slots": {"direction": "right"}},
+      {"intent": "scroll", "slots": {"direction": "up"}}
+    ],
+    "notes": "5步，阅读网页流程"
+  },
+  {
+    "id": "ms-030",
+    "text": "打开设置窗口，点“网络”，再点“状态”，往下滚到底，然后切回浏览器",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "系统设置"}},
+      {"intent": "click", "slots": {"target": "网络"}},
+      {"intent": "click", "slots": {"target": "状态"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "switch_window", "slots": {"app": "浏览器"}}
+    ],
+    "notes": "5步，检查网络设置"
+  },
+  {
+    "id": "ms-031",
+    "text": "打开浏览器访问 https://example.com/report，往下滑，点“导出表格”，切到文件资源管理器，把导出的旧文件 旧报表.csv 删掉，再切回浏览器刷新",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "浏览器"}},
+      {"intent": "open_url", "slots": {"url": "https://example.com/report"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "click", "slots": {"target": "导出表格"}},
+      {"intent": "switch_window", "slots": {"app": "文件资源管理器"}},
+      {"intent": "delete", "slots": {"file": "旧报表.csv"}},
+      {"intent": "switch_window", "slots": {"app": "浏览器"}},
+      {"intent": "click", "slots": {"target": "刷新按钮"}}
+    ],
+    "notes": "8步；第6步（delete 删除旧报表.csv）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-032",
+    "text": "开记事本写上“例会要点”，存成 例会示例.txt，然后打开 https://example.org/mail，点新建邮件，写上“请查收”，再发给同事乙",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "例会要点"}},
+      {"intent": "save", "slots": {"file": "例会示例.txt"}},
+      {"intent": "open_url", "slots": {"url": "https://example.org/mail"}},
+      {"intent": "click", "slots": {"target": "新建邮件按钮"}},
+      {"intent": "type_text", "slots": {"target": "正文输入框", "text": "请查收"}},
+      {"intent": "send", "slots": {"recipient": "同事乙", "file": "例会示例.txt", "text": "请查收"}}
+    ],
+    "notes": "7步；第7步（send 发送邮件给同事乙）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-033",
+    "text": "打开 http://127.0.0.1:8000/docs，点“入门指南”，往下滚，滑回顶部，切到 VS Code，在 README.md 里加一行“已阅读”并保存",
+    "steps": [
+      {"intent": "open_url", "slots": {"url": "http://127.0.0.1:8000/docs"}},
+      {"intent": "click", "slots": {"target": "入门指南"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "scroll", "slots": {"direction": "up"}},
+      {"intent": "switch_window", "slots": {"app": "VS Code"}},
+      {"intent": "type_text", "slots": {"app": "VS Code", "text": "已阅读"}},
+      {"intent": "save", "slots": {"app": "VS Code", "file": "README.md"}}
+    ],
+    "notes": "7步，查文档后更新说明"
+  },
+  {
+    "id": "ms-034",
+    "text": "启动 Edge，去 https://example.net/pay，往下滑找到账单详情，点“确认账单”，向演示订阅服务付款 29 元，再把确认页截图保存",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "Edge"}},
+      {"intent": "open_url", "slots": {"url": "https://example.net/pay"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "click", "slots": {"target": "确认账单"}},
+      {"intent": "pay", "slots": {"recipient": "演示订阅服务", "amount": "29元"}},
+      {"intent": "save", "slots": {}}
+    ],
+    "notes": "6步；第5步（pay 付款29元）执行前必须先向用户确认"
+  },
+  {
+    "id": "ms-035",
+    "text": "打开系统设置，点“显示”，往下滑，再切到任务管理器，打开记事本写上“巡检完成”，最后保存为 巡检记录.txt",
+    "steps": [
+      {"intent": "open_app", "slots": {"app": "系统设置"}},
+      {"intent": "click", "slots": {"target": "显示"}},
+      {"intent": "scroll", "slots": {"direction": "down"}},
+      {"intent": "switch_window", "slots": {"app": "任务管理器"}},
+      {"intent": "open_app", "slots": {"app": "记事本"}},
+      {"intent": "type_text", "slots": {"app": "记事本", "text": "巡检完成"}},
+      {"intent": "save", "slots": {"file": "巡检记录.txt"}}
+    ],
+    "notes": "7步，系统检查并记录"
+  },
+  {
+    "id": "ms-036",
+    "text": "打开浏览器，把刚才那个东西删掉，然后再刷新一下",
+    "steps": [],
+    "notes": "缺关键信息：应追问要删除的具体文件或项目名称，以及在哪个网页操作"
+  },
+  {
+    "id": "ms-037",
+    "text": "把记事本打开写几句话，存好之后发给他",
+    "steps": [],
+    "notes": "缺关键信息：应追问具体要写的内容、保存的文件名以及收件人是谁"
+  },
+  {
+    "id": "ms-038",
+    "text": "先去那个网址看看，点右边那个按钮，把这笔账结了",
+    "steps": [],
+    "notes": "缺关键信息：应追问具体网址、右边哪个按钮、收款方和付款金额"
+  },
+  {
+    "id": "ms-039",
+    "text": "帮我打开昨天的文档，改完标题保存下来再传到群里",
+    "steps": [],
+    "notes": "缺关键信息：应追问昨天的文档名称及路径、新标题内容，以及要发到哪个群"
+  },
+  {
+    "id": "ms-040",
+    "text": "切到那个窗口，把没用的清理掉，再导出保存",
+    "steps": [],
+    "notes": "缺关键信息：应追问要切换到哪个窗口、具体清理哪些内容，以及导出保存的文件名"
+  }
+]

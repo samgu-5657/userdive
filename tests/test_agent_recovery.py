@@ -64,6 +64,7 @@ def desk(env, tmp_path, monkeypatch):  # noqa: F811
         monkeypatch.setattr(env.probe, "element_context_at", lambda x, y: (lambda e: ElementContext(e["name"], e["control_type"], []) if e else None)(top(x, y)))
         monkeypatch.setattr(env.windows, "get_window_bounds", lambda hwnd: {"hwnd": hwnd, "rect": [0, 0, 400, 400]})
         d.hands = Hands(ctl, locator or Locator(), approver, tmp_path / "LCA", settle_s=0.0, wait_s=0.3, **kw)
+        d.hands.ask_again_s = 0.02
         d.hands.window = 1
         d.agent = Agent(ctl, Interpreter(FakeModel(*answers)), d.hands)
         return d
@@ -238,3 +239,61 @@ def test_another_button_is_only_pressed_if_the_user_agrees(desk, says):
 def test_no_question_if_nothing_serves_the_purpose(desk):
     d = desk([el("继续", 100)], CLICK, locator=Locator(repicker=NS(choose=lambda *a: (None, 0.0))))
     assert d.agent.run("点下一步").status == "failed" and d.asked == [] and d.clicked == []
+
+
+# ------------------------------------------------------------------ what went wrong on the real desktop (2026-12-28)
+def seen(name, rect, method="vision"):
+    from locator import Location
+    return Location(True, method, "seen in the picture", ((rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2), tuple(rect), name)
+
+
+def test_an_answer_about_an_old_picture_is_not_used(desk):
+    """The page finished loading while the model looked; it pointed at the browser's tab, which carries the title."""
+    tab = el("LCA 练习 领取材料", 5, "TabItem", x=0, w=200)
+
+    class Slow(Locator):
+        def locate(self, phrase, elements, cap=None):
+            loc = super().locate(phrase, elements, cap)
+            if not loc.found:                        # looks for long; meanwhile the button appears
+                d.elements.append(el("领取材料", 100))
+                return seen(tab["name"], tab["rect"])
+            return loc
+    d = desk([tab, el("正在加载", 60, "Text")], steps(("click", {"target": "“领取材料”按钮"})), locator=Slow(),
+             on_click=lambda d, name: d.elements.append(el("已经领取", 350, "Text")))
+    out = d.agent.run("点一下领取材料按钮")
+    assert out.status == "done" and d.clicked == ["领取材料"]
+
+
+def test_a_tab_is_never_taken_for_a_button(desk):
+    tab = el("领取材料", 5, "TabItem", x=0, w=200)
+    d = desk([tab], steps(("click", {"target": "“领取材料”按钮"})), locator=NS(locate=lambda *a: seen(tab["name"], tab["rect"]), repicker=None))
+    assert d.agent.run("点一下领取材料按钮").status == "failed" and d.clicked == []
+
+
+def test_a_change_outside_the_page_does_not_prove_a_click(desk):
+    tab = el("标题一", 5, "TabItem", x=0, w=200)
+    d = desk([tab, el("下一步", 100)], CLICK, on_click=lambda d, name: d.elements[1].update(name="标题二"))
+    assert d.agent.run("点下一步").status == "unsure" and d.clicked == ["下一步"]
+
+
+def test_the_first_answer_about_a_point_may_be_wrong(desk, env, monkeypatch):  # noqa: F811
+    def click(d, name):
+        if name == "关闭弹窗":
+            d.elements = [e for e in d.elements if e["name"] not in ("提示弹窗", "关闭弹窗")]
+        done(d, name)
+    d = desk([el("下一步", 100), *popup("关闭弹窗")], CLICK, on_click=click)
+    right, asked = env.probe.element_context_at, {}
+
+    def from_memory(x, y):
+        asked[x, y] = asked.get((x, y), 0) + 1
+        return right(x, y) if asked[x, y] > 2 else ElementContext("提示弹窗", "Window", [])
+    monkeypatch.setattr(env.probe, "element_context_at", from_memory)
+    assert d.agent.run("点下一步").status == "done" and d.clicked == ["关闭弹窗", "下一步"]
+
+
+def test_a_button_with_another_name_is_reported(desk):
+    d = desk([el("继续", 100)], CLICK, on_click=done, locator=NS(locate=lambda *a: seen("继续", [10, 100, 110, 130]), repicker=None))
+    out = d.agent.run("点下一步")
+    assert out.status == "done" and "上面写的是“继续”" in out.message
+    d = desk([el("下一步 (N)", 100)], CLICK, on_click=lambda d, n: d.elements.append(el("好", 300, "Text")))
+    assert "上面写的是" not in d.agent.run("点下一步").message

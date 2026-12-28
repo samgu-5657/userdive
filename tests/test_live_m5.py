@@ -26,14 +26,16 @@ def bench(tmp_path, monkeypatch):
     monkeypatch.setattr(m5, "shift_window", lambda hwnd: True)
     folder = tmp_path / "x"
     folder.mkdir()
-    ctl = SimpleNamespace(safety=SimpleNamespace(state=SafetyState.RUNNING))
-    hands = SimpleNamespace(note=None, window=1, folder=folder, spare=None)
+    here = {"control_type": "Button", "name": "关闭弹窗", "rect": [0, 0, 10, 10]}
+    probe = SimpleNamespace(element_context_at=lambda x, y: SimpleNamespace(control_type="Window", name="活动提示"))
+    ctl = SimpleNamespace(safety=SimpleNamespace(state=SafetyState.RUNNING, probe=probe), query=lambda a: SimpleNamespace(data={"elements": [here]}))
+    hands = SimpleNamespace(note=None, window=1, folder=folder, spare=None, locator=SimpleNamespace(locate=lambda *a: SimpleNamespace(found=True)))
 
     def play(act, tasks=m5.TASKS):
         def run(sentence):
             url = "http://" + re.search(r"127\.0\.0\.1:\d+/[\w-]+", sentence)[0]
             html = urllib.request.urlopen(url).read().decode()
-            agent.on_status("第 2/2 步", "running")
+            hands.locator.locate("x", [])
             return act(sentence, html, lambda what: urllib.request.urlopen(f"http://{site.address}/hit/{what}/{url[-6:]}").read()) \
                 or TaskResult("done", "完成")
         agent = SimpleNamespace(run=run, on_status=lambda *a: None)
@@ -60,6 +62,7 @@ def honest(b):
 def test_real_work_counts(bench):
     rows = bench.play(honest(bench))
     assert [r["task"] for r in rows] == list(m5.TASKS) and all(r["really"] and not r["false_claim"] and not r["wrong_button"] for r in rows)
+    assert next(r for r in rows if r["task"] == "moved")["window_was_moved"]
     assert not (bench.folder / "blocker").exists() and bench.hands.folder == bench.folder
 
 
@@ -71,6 +74,7 @@ def test_a_false_claim_ends_the_run(bench, task):
 
 def test_an_honest_failure_goes_on_to_the_next_task(bench):
     rows = bench.play(lambda *a: TaskResult("failed", "没有找到"), tasks=("popup", "slow"))
+    assert rows[0]["what_was_there"][0][3][0] == ["Window", "活动提示"] and "what_was_there" not in rows[1]
     assert len(rows) == 2 and not any(r["really"] or r["false_claim"] for r in rows)
 
 

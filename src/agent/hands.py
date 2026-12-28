@@ -16,6 +16,7 @@ from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
 
 from locator import Location
+from locator.match import clean
 
 from .plan import COPIED, Step, quoted, web_address
 from .reading import inside, page_area
@@ -67,6 +68,8 @@ class Approver:
 
 
 class Hands:
+    ask_again_s = 0.8                        # how long to doubt what Windows says is at a point
+
     def __init__(self, ctl, locator, approver: Approver, folder: Path, *, reader=None, spare: Path | None = None,
                  settle_s: float = 1.0, wait_s: float = 10.0):
         self.ctl, self.locator, self.approver = ctl, locator, approver
@@ -445,7 +448,15 @@ class Hands:
             shot = self._read("screenshot")
             loc = self.locator.locate(target, els, shot["capture"] if shot else None)
             if loc.found:
-                return self._where_now(hwnd, loc), ""
+                # The model looks for seconds. If the window has changed meanwhile, its answer is about an old picture.
+                changed = loc.method != "uia" and self._state(hwnd) != state
+                if not changed or time.monotonic() >= end + self.wait_s:
+                    kind = next((e["control_type"] for e in els if e["name"] == loc.name and tuple(e["rect"]) == tuple(loc.rect or ())), "")
+                    if kind == "TabItem" and "按钮" in target:       # the tab carries the page's title: not a button
+                        return None, "没有找到它"
+                    return self._where_now(hwnd, loc), ""
+                time.sleep(self.settle_s / 2)
+                continue
             if self.ctl.safety.state is not SafetyState.RUNNING:
                 return None, "已被你中断"
             if not self._wait(lambda: self._state(hwnd) != state, max(0.0, end - time.monotonic()), 0.3):
@@ -488,11 +499,21 @@ class Hands:
 
     def _cover(self, loc) -> str | None:
         """The name of what lies over the control, by asking Windows what is at that point. None: nothing, or unknown."""
-        ctx = self.ctl.safety.probe.element_context_at(*loc.point) if loc.name and self.ctl.safety.probe else None
+        ctx = self._at(loc.point, loc.name) if loc.name and self.ctl.safety.probe else None
         if ctx is None or ctx.control_type == "Document" or loc.name in (ctx.name, *ctx.ancestors):     # Document: too coarse
             return None
         # A nameless picture or box inside the control is not a cover; a named thing or a dialog around it is.
         return ctx.name or next(iter(ctx.ancestors), None)
+
+    def _at(self, point, name: str):
+        """What Windows says is at a point. Browsers answer the first question about a spot from memory and may be wrong;
+        so ask again for a moment before believing that it is not the control called name."""
+        ctx, end = None, time.monotonic() + self.ask_again_s
+        while True:
+            ctx = self.ctl.safety.probe.element_context_at(*point) or ctx
+            if (ctx is not None and name in (ctx.name, *ctx.ancestors)) or time.monotonic() >= end:
+                return ctx
+            time.sleep(0.05)
 
     def _dismiss(self, hwnd: int) -> str | None:
         """Close a popup with a button that does nothing else. Returns the button's name, or None."""
@@ -504,7 +525,7 @@ class Hands:
             x, y = (e["rect"][0] + e["rect"][2]) // 2, (e["rect"][1] + e["rect"][3]) // 2
             if e["control_type"] != "Button" or not DISMISS.fullmatch(e["name"].strip()) or not inside(e["rect"], area):
                 continue
-            top = self.ctl.safety.probe.element_context_at(x, y)
+            top = self._at((x, y), e["name"])
             if top is None or e["name"] not in (top.name, *top.ancestors):
                 continue                     # covered itself: not the popup's button
             before = self._state(hwnd)
@@ -512,6 +533,17 @@ class Hands:
             if r.success and self._wait(lambda: self._state(hwnd) != before, 3.0):
                 return e["name"]
         return None
+
+    @staticmethod
+    def _changed(before, after, point) -> bool:
+        """Has the window changed because of a click at point? If that was inside the page, only the page counts: the
+        browser's tabs and title change by themselves."""
+        if before == after:
+            return False
+        area = page_area([{"control_type": t, "rect": r} for t, _, r, _ in before[1]])
+        if area is None or not (area[0] <= point[0] < area[2] and area[1] <= point[1] < area[3]):
+            return True
+        return {e for e in before[1] if inside(e[2], area)} != {e for e in after[1] if inside(e[2], area)}
 
     def _enabled_now(self, hwnd: int, loc) -> bool:
         els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
@@ -563,7 +595,7 @@ class Hands:
                 found["why"] = "画面变了，那里已经是别的控件"
                 return None
             found["name"] = loc.name
-            found["before"] = self._state(hwnd)
+            found["before"], found["point"] = self._state(hwnd), loc.point
             return {"action": "click", "parameters": {"x": loc.point[0], "y": loc.point[1]}}
 
         r, why = self._risky(build, hwnd, f"点击{quoted(target)}")
@@ -571,8 +603,11 @@ class Hands:
             return failed(f"没有点击{quoted(target)}：{found.get('why', why)}")
         if not r.success:
             return failed(f"没有点击{quoted(target)}：{why}")
+        name, wanted = clean(found["name"] or ""), clean(target)
+        if name and "instead" not in found and name not in wanted and wanted.removesuffix("按钮").strip() not in name:
+            extra.append(f"上面写的是{quoted(found['name'].strip())}")          # found by its looks: say what it really was
         note = "".join(f"（{x}）" for x in extra)
-        if not self._wait(lambda: self._state(hwnd) != found["before"], 3.0):
+        if not self._wait(lambda: self._changed(found["before"], self._state(hwnd), found["point"]), 3.0):
             return Outcome("unsure", f"已点击{quoted(target)}，但没有看到界面变化{note}")
         new = {name for _, name, _, _ in self._state(hwnd)[1]} - {name for _, name, _, _ in found["before"][1]}
         problem = next((n for n in sorted(new, key=len) if PROBLEM.search(n) and len(n) <= 120), None)

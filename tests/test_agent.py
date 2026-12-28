@@ -132,6 +132,7 @@ def rig(env, tmp_path, monkeypatch):  # noqa: F811
         monkeypatch.setattr(env.windows, "get_window_bounds", lambda hwnd: {"hwnd": hwnd, "rect": [0, 0, 200, 400]})
         hands = Hands(ctl, Locator(), approver, tmp_path / "LCA", settle_s=0.0, wait_s=0.3)
         hands.window = 1
+        hands.ask_again_s = 0.02
         model = FakeModel(*answers)
         return SimpleNamespace(env=env, ctl=ctl, page=page, asked=asked, hands=hands, model=model,
                                agent=Agent(ctl, Interpreter(model), hands, limits=limits))

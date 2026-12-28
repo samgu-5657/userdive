@@ -85,7 +85,7 @@ class Replay:
     def __init__(self, reports: list[str], live: VisionGrounder | None = None):
         self.options, self.answers, self.scene, self.model = VisionOptions(check_name=live is not None), {}, None, None
         if live is not None:
-            self.fits_name = live.fits_name                    # only this question needs the model again
+            self.fits_name, self.confirm = live.fits_name, live.confirm      # these questions need the model again
         for name in reports:
             d = json.loads((ROOT / "reports" / "runs" / name).read_text(encoding="utf-8"))
             assert d["mode"] == "vision" and not d["options"]["verify"], "only plain vision runs can be replayed"
@@ -127,11 +127,13 @@ def main() -> int:
     ap.add_argument("--no-refuse", action="store_true")
     ap.add_argument("--max-tokens", type=int, default=2116)
     ap.add_argument("--language", choices=("Chinese", "English"), default="Chinese")
-    ap.add_argument("--style", choices=("uitars", "point"), default="uitars")
+    ap.add_argument("--style", choices=("uitars", "point", "reflex"), default="uitars")
     ap.add_argument("--answer-tokens", type=int, default=32)
     ap.add_argument("--effort", choices=("low", "medium", "high", "xhigh"))
     ap.add_argument("--replay", nargs="+", metavar="REPORT", help="combined mode: reuse these vision-only reports")
     ap.add_argument("--check-name", action="store_true", help="ask whether the found control's real name fits")
+    ap.add_argument("--repick", action="store_true", help="after a wrong name: pick again from the list of controls")
+    ap.add_argument("--redo", metavar="REPORT", help="keep this combined report's answers, except where the name did not fit")
     ap.add_argument("--quiet", action="store_true", help="print the summary line only")
     ap.add_argument("--part", default="1/1", help="k/n: only every n-th target, starting at the k-th")
     a = ap.parse_args()
@@ -160,10 +162,18 @@ def main() -> int:
             print("the local model server is not running or has no vision support")
             return 1
         grounder = VisionGrounder(client, options)
-    locator, bad = Locator(grounder, Chooser(client) if a.choose and a.mode == "combined" else None), forbidden(ExecutorConfig.load())
+    repicker = Chooser(live.client, max_tokens=a.answer_tokens, effort=a.effort) if a.repick and a.replay and live else None
+    locator = Locator(grounder, Chooser(client) if a.choose and a.mode == "combined" else None, repicker)
+    bad, kept = forbidden(ExecutorConfig.load()), {}
+    if a.redo:
+        old = json.loads((ROOT / "reports" / "runs" / a.redo).read_text(encoding="utf-8"))
+        kept = {(r["scene"], r["phrase"]): r for r in old["rows"] if "another name" not in r["reason"]}
     rows = []
     for t in targets:
         s = scenes[t["scene"]]
+        if (t["scene"], t["phrase"]) in kept:
+            rows.append(kept[(t["scene"], t["phrase"])])
+            continue
         if a.replay:
             grounder.scene = t["scene"]
         rects = truth_rects(s, t)
@@ -177,7 +187,7 @@ def main() -> int:
         if not a.quiet:
             print("ok  " if rows[-1]["correct"] else "MISS", t["scene"], t["phrase"], loc.method, loc.reason, flush=True)
     out = {"model": model_id if a.mode != "uia" else None, "run_id": time.strftime("%Y%m%d_%H%M%S"), "mode": a.mode, "part": a.part,
-           "replay_of": a.replay, "options": {**vars(options), "choose": a.choose} if a.mode != "uia" else None, "summary": summarise(rows), "rows": rows}
+           "replay_of": a.replay, "options": {**vars(options), "choose": a.choose, "repick": a.repick, "redo_of": a.redo} if a.mode != "uia" else None, "summary": summarise(rows), "rows": rows}
     path = ROOT / "reports" / "runs" / f"m2_locate_{a.mode}_{out['run_id']}.json"
     with path.open("x", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

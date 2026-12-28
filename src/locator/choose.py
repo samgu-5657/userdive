@@ -37,8 +37,9 @@ def listing(elements: list[dict], region: Region) -> tuple[str, list[dict]]:
 
 
 class Chooser:
-    def __init__(self, client):
-        self.client = client
+    def __init__(self, client, *, max_tokens: int = 8, effort: str | None = None):
+        self.client, self.max_tokens = client, max_tokens          # a model that thinks first needs more tokens
+        self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
 
     def choose(self, phrase: str, elements: list[dict], region: Region) -> tuple[dict | None, float]:
         text, listed = listing(elements, region)
@@ -46,7 +47,8 @@ class Chooser:
             return None, 0.0
         t0 = time.perf_counter()
         r = self.client.chat([user_message(ASK.format(w=region.width, h=region.height, listing=text)),
-                              user_message(f"The user says: {phrase}")], max_tokens=8)
+                              user_message(f"The user says: {phrase}")],
+                             max_tokens=self.max_tokens, extra=self.extra)
         m = re.match(r"\D{0,12}(\d+)", r.content.strip())
         i = int(m.group(1)) if m else 0
         return (listed[i - 1] if 1 <= i <= len(listed) else None), round(time.perf_counter() - t0, 3)

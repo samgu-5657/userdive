@@ -231,3 +231,39 @@ def test_name_check_reads_only_yes_and_keeps_names_short():
 def test_unique_labels_need_no_name_check():
     loc, model = locator(check_name=True)
     assert loc.locate("保存草稿", SCREEN, CAP).method == "uia" and model.requests == []
+
+
+TOOLS = [el("油漆桶填充", (20, 360, 60, 400)), el("橡皮擦工具", (20, 210, 60, 250)), el("取色滴管", (20, 460, 60, 500))]
+
+
+def repicking(*answers):
+    model = FakeModel(*answers)
+    return Locator(VisionGrounder(model, VisionOptions(check_name=True)), repicker=Chooser(model)), model
+
+
+def test_a_wrong_name_leads_to_one_more_pick_that_the_picture_must_confirm():
+    # numbers count the list without the wrong control: 1 = eraser, 2 = colour picker
+    loc, model = repicking(model_xy(40, 380), "no", "1", "yes")
+    r = loc.locate("擦掉笔迹的小斜块", TOOLS, CAP)
+    assert r.found and r.name == "橡皮擦工具" and r.point == (40, 230) and model.answers == []
+    assert "油漆桶" not in str(model.requests[2])                                    # the wrong one is not offered again
+    for answers in ((model_xy(40, 380), "no", "0"), (model_xy(40, 380), "no", "1", "no")):
+        loc, model = repicking(*answers)
+        r = loc.locate("魔棒", TOOLS, CAP)
+        assert not r.found and r.point is None and model.answers == []
+
+
+def test_no_second_pick_when_the_name_fits():
+    loc, model = repicking(model_xy(40, 230), "yes")
+    assert loc.locate("擦掉笔迹的小斜块", TOOLS, CAP).name == "橡皮擦工具" and len(model.requests) == 2
+
+
+def test_reflex_style_maps_points_through_the_black_bars():
+    loc, model = locator("CLICK(500,500)", "NOT_VISIBLE", "AMBIGUOUS", 'BLOCKED("popup")', "CLICK(500,0)", "hm", style="reflex")
+    r = loc.locate("播放按钮", SCREEN, CAP)
+    assert abs(r.point[0] - 1281) <= 1 and abs(r.point[1] - 721) <= 1
+    assert [loc.locate("播放按钮", SCREEN, CAP).reason for _ in range(5)] == [
+        "model does not see it", "several look alike", "something covers it", "point outside the image", "unreadable answer"]
+    system, user = model.requests[0]
+    assert system["role"] == "system" and "Goal: 播放按钮" in system["content"]
+    assert [p["type"] for p in user["content"]] == ["image_url"]

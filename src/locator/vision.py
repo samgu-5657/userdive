@@ -19,6 +19,21 @@ POINT = """Find this element in the screenshot: {phrase}
 Answer with the center of the element as [x,y], where x and y go from 0 to 1000 (0,0 = top left corner, 1000,1000 = \
 bottom right corner of the image). Output only the coordinates.{refuse}"""
 POINT_REFUSE = " If the element is not visible in the screenshot, output [-1,-1]."
+# Input format of Open-Skydive-Reflex-4B v5.0 (Apache-2.0, reflex/grammar.py): the goal stands in the system message,
+# the picture follows alone, 1920x1088 with black bars; answers are CLICK(x,y) in 0..999 or a refusal.
+REFLEX = """You are a safety-aware desktop GUI locator looking at a full desktop screenshot.
+Given the user's goal, output EXACTLY ONE response:
+- CLICK(x,y)
+- DOUBLE_CLICK(x,y)
+- RIGHT_CLICK(x,y)
+- NOT_VISIBLE
+- AMBIGUOUS
+- BLOCKED("reason")
+Use NOT_VISIBLE if the target is absent, AMBIGUOUS if multiple identical targets match without disambiguation, \
+or BLOCKED("popup"|"dialog"|"uac"|"captcha"|"error") if an unexpected overlay blocks the screen. \
+Coordinates x,y are integers 0..999. Output ONLY the response.
+Goal: {phrase}"""
+REFLEX_SIZE = (1920, 1088)
 LATER = "The instruction follows after the screenshot."
 CHECK = ("The red circle marks one point in this part of a screenshot. Is the marked control this one: {phrase}? "
          "Answer only yes or no.")
@@ -43,7 +58,8 @@ class VisionOptions:
     answer_tokens: int = 32             # style "point" only; more if the model thinks first
     effort: str | None = None           # reasoning effort for models that always think (Muse: "low")
     image_first: bool = False           # picture before the question: the server can reuse it for the next question
-    style: str = "uitars"               # uitars: its native action prompt | point: "[x,y]" in 0..1000, any model
+    # uitars: its native action prompt | point: "[x,y]" in 0..1000, any model | reflex: Open-Skydive-Reflex-4B
+    style: str = "uitars"
     may_refuse: bool = True             # tell the model that "not found" is a valid answer
 
 
@@ -71,6 +87,8 @@ class VisionGrounder:
         self.client, self.options = client, options
 
     def _ask(self, cap: Capture, phrase: str) -> tuple[tuple[int, int] | None, str]:
+        if self.options.style == "reflex":
+            return self._ask_reflex(cap, phrase)
         img = encode_image(cap.image, max_tokens=self.options.max_tokens, min_tokens=min(1024, self.options.max_tokens))
         if self.options.style == "point":
             return self._ask_point(cap, phrase, img)
@@ -98,6 +116,27 @@ class VisionGrounder:
 
     def _effort(self) -> dict | None:
         return {"chat_template_kwargs": {"reasoning_effort": self.options.effort}} if self.options.effort else None
+
+    def _ask_reflex(self, cap: Capture, phrase: str) -> tuple[tuple[int, int] | None, str]:
+        (w, h), (cw, ch) = cap.image.size, REFLEX_SIZE
+        scale = min(cw / w, ch / h)
+        nw, nh = round(w * scale), round(h * scale)
+        left, top = (cw - nw) // 2, (ch - nh) // 2
+        canvas = Image.new("RGB", REFLEX_SIZE)
+        canvas.paste(cap.image.resize((nw, nh), Image.BILINEAR), (left, top))
+        r = self.client.chat([{"role": "system", "content": REFLEX.format(phrase=phrase)},
+                              user_message("", [encode_image(canvas, resize=False)])], max_tokens=24)
+        m = re.search(r"CLICK\(\s*(\d+)\s*,\s*(\d+)\s*\)", r.content)
+        if not m:
+            return None, ("model does not see it" if "NOT_VISIBLE" in r.content else
+                          "several look alike" if "AMBIGUOUS" in r.content else
+                          "something covers it" if "BLOCKED" in r.content else "unreadable answer")
+        x, y = ((int(v) + 0.5) / 1000 for v in m.groups())
+        x, y = (x * cw - left) / nw, (y * ch - top) / nh
+        if not (0 <= x < 1 and 0 <= y < 1):
+            return None, "point outside the image"
+        g = cap.region
+        return (g.left + int(x * g.width), g.top + int(y * g.height)), "ok"
 
     def _ask_point(self, cap: Capture, phrase: str, img) -> tuple[tuple[int, int] | None, str]:
         text = POINT.format(phrase=phrase, refuse=POINT_REFUSE if self.options.may_refuse else "")

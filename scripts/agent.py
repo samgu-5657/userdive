@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent import Agent, Approver, Hands, Interpreter, TaskResult  # noqa: E402
 from executor import ExecutorConfig, ExecutorController  # noqa: E402
-from locator import Locator, VisionGrounder, VisionOptions  # noqa: E402
+from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
 from model_client import LocalModelClient  # noqa: E402
 
 FOLDER = Path.home() / "Documents" / "LCA"
@@ -42,7 +42,8 @@ def main() -> int:
     approver = Approver(ask_user)
     ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
     try:
-        hands = Hands(ctl, Locator(VisionGrounder(client, MUSE)), approver, FOLDER)
+        hands = Hands(ctl, Locator(VisionGrounder(client, MUSE), repicker=Chooser(client, max_tokens=500, effort="low")),
+                      approver, FOLDER)
         agent = Agent(ctl, interpreter, hands, on_status=lambda step, state: print(f"[{state}] {step}", flush=True))
         if not a.live:
             plan = agent.understand(a.command)

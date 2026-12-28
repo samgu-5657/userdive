@@ -74,14 +74,26 @@ def _same_place(a: dict, b: dict) -> bool:
 
 
 class Locator:
-    def __init__(self, grounder=None, chooser=None):
+    def __init__(self, grounder=None, chooser=None, repicker=None):
         self.grounder = grounder             # None = UI Automation only
         self.chooser = chooser               # picks a control by meaning; its answer never counts alone
+        self.repicker = repicker             # the same, asked only after the picture led to the wrong control
 
     @staticmethod
     def _from(match: Match, method: str, reason: str, seconds: float = 0.0) -> Location:
         e = match.element
         return Location(True, method, reason, _center(e["rect"]), tuple(e["rect"]), e["name"], match.score, seconds)
+
+    def _pick_again(self, phrase, elements, wrong: dict, cap) -> tuple[dict | None, float]:
+        """The control whose name fits best, if the picture at its place agrees too."""
+        if self.repicker is None:
+            return None, 0.0
+        t0 = time.perf_counter()
+        rest = [e for e in elements if not (e["name"] == wrong["name"] and e["rect"] == wrong["rect"])]
+        picked, _ = self.repicker.choose(phrase, rest, cap.region)
+        if picked is not None and not self.grounder.confirm(cap, phrase, _center(picked["rect"])):
+            picked = None
+        return picked, time.perf_counter() - t0
 
     def locate(self, phrase: str, elements: list[dict], cap: Capture | None = None) -> Location:
         if cap is not None:                  # only what the screenshot shows
@@ -118,6 +130,11 @@ class Locator:
             fits = self.grounder.fits_name(phrase, e)
             seconds = round(seconds + time.perf_counter() - t0, 3)
             if not fits:
+                again, spent = self._pick_again(phrase, elements, e, cap)
+                seconds = round(seconds + spent, 3)
+                if again is not None:
+                    return Location(True, "meaning+vision", "picked by name after a wrong first look", _center(again["rect"]),
+                                    tuple(again["rect"]), again["name"], None, seconds)
                 return Location(False, "none", "the control there has another name", seconds=seconds)
         for m in matches:
             if m.score >= PLAUSIBLE and m.element["control_type"] != "Document" and (

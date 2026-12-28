@@ -59,7 +59,7 @@ class LaunchResult:
     title: str | None
     duration_ms: float
     args: list[str]
-    reused_window: bool = False               # file opened as a tab in an already open window
+    reused_window: bool = False               # file or page opened as a tab in an already open window
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -157,7 +157,12 @@ class ApplicationManager:
         if not info.found:
             raise LaunchFailed(f"{app_id}: executable not found (paths {s.paths}, app paths key {s.app_paths_key})")
         extra = self.validate_args(s, args)
-        before = {w.hwnd for w in self.app_windows(app_id)}
+        existing = self.app_windows(app_id)
+        before = {w.hwnd for w in existing}
+        titles = {w.hwnd: w.title for w in existing}
+        fg_before = next((w.hwnd for w in existing if w.foreground), None)
+        opens_url = any(a.startswith("http") for a in extra)
+        changed_since: float | None = None
         t0 = time.perf_counter()
         guard.require()
         try:
@@ -189,12 +194,26 @@ class ApplicationManager:
                     new = match
                 elif time.perf_counter() - t0 < 3.0:
                     new = []
+            if opens_url and existing and not new:
+                # A running browser opens the page as a tab of an existing window. Evidence: that window's
+                # title changes (the new tab is active) or it comes to the front.
+                hit = [w for w in wins if w.hwnd in before
+                       and (w.title != titles[w.hwnd] or (w.foreground and w.hwnd != fg_before))]
+                front = [w for w in hit if w.foreground]
+                changed_since = (changed_since or time.perf_counter()) if hit else None
+                # a title can also change by itself: prefer the front window, else only a single, lasting change
+                if front or (len(hit) == 1 and time.perf_counter() - changed_since >= 1.5):
+                    w = (front or hit)[0]
+                    return LaunchResult(app_id, info.path, pid, w.hwnd, w.title,
+                                        round((time.perf_counter() - t0) * 1000, 1), extra, reused_window=True)
             if new:
                 w = new[0]
                 return LaunchResult(app_id, info.path, pid, w.hwnd, w.title,
                                     round((time.perf_counter() - t0) * 1000, 1), extra)
             time.sleep(0.05)
-        raise LaunchFailed(f"{app_id}: started (pid {pid}) but no new window appeared within {limit} s",
+        hint = "; the page may still have opened in an existing window, check before retrying" \
+            if opens_url and existing else ""
+        raise LaunchFailed(f"{app_id}: started (pid {pid}) but no new window appeared within {limit} s{hint}",
                            data={"pid": pid})
 
     def activate_application(self, app_id: str) -> tuple[WindowInfo, dict]:

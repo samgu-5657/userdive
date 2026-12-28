@@ -1,0 +1,591 @@
+{
+  "steps": {
+    "get_active_window": {
+      "title": "项目进度 — Claude",
+      "process": "claude.exe",
+      "success": true,
+      "duration_ms": 0.178,
+      "error": null,
+      "error_code": null
+    },
+    "list_windows": {
+      "count": 7,
+      "success": true,
+      "duration_ms": 0.806,
+      "error": null,
+      "error_code": null
+    },
+    "get_window_bounds": {
+      "bounds": {
+        "hwnd": 5374192,
+        "rect": [
+          300,
+          200,
+          1020,
+          760
+        ],
+        "frame": [
+          307,
+          200,
+          1013,
+          753
+        ],
+        "client": [
+          308,
+          231,
+          1012,
+          752
+        ],
+        "minimized": false,
+        "maximized": false
+      },
+      "success": true,
+      "duration_ms": 0.035,
+      "error": null,
+      "error_code": null
+    },
+    "dry_run": {
+      "cursor_unchanged": true,
+      "foreground_unchanged": true,
+      "counters_unchanged": true,
+      "actions": [
+        "click",
+        "type_text",
+        "hotkey",
+        "focus_window",
+        "scroll"
+      ]
+    },
+    "focus_window": {
+      "method": "attach_thread_input",
+      "success": true,
+      "duration_ms": 308.537,
+      "error": null,
+      "error_code": null
+    },
+    "move_to": {
+      "points": 6,
+      "exact": 6,
+      "ms": [
+        1.145,
+        0.982,
+        0.611,
+        0.631,
+        0.444,
+        0.548
+      ]
+    },
+    "click": {
+      "counter": {
+        "clicks": 1,
+        "guarded": 0,
+        "dbl": 0,
+        "rclick": 0
+      },
+      "success": true,
+      "duration_ms": 7.284,
+      "error": null,
+      "error_code": null
+    },
+    "double_click": {
+      "success": true,
+      "duration_ms": 73.406,
+      "error": null,
+      "error_code": null
+    },
+    "right_click": {
+      "success": true,
+      "duration_ms": 3.905,
+      "error": null,
+      "error_code": null
+    },
+    "scroll": {
+      "top_index_after_down": 3,
+      "top_index_after_up": 0,
+      "success": true,
+      "duration_ms": 52.178,
+      "error": null,
+      "error_code": null
+    },
+    "type_text": {
+      "chars": 55,
+      "chars_per_s": 3026.5,
+      "text_ok": true,
+      "success": true,
+      "duration_ms": 18.173,
+      "error": null,
+      "error_code": null
+    },
+    "hotkey": {
+      "selection": [
+        0,
+        55
+      ],
+      "modifiers_released": true,
+      "success": true,
+      "duration_ms": 21.234,
+      "error": null,
+      "error_code": null
+    },
+    "press": {
+      "success": true,
+      "duration_ms": 0.349,
+      "error": null,
+      "error_code": null
+    },
+    "drag": {
+      "selection": [
+        1,
+        31
+      ],
+      "success": true,
+      "duration_ms": 688.89,
+      "error": null,
+      "error_code": null
+    },
+    "uia_find": {
+      "success": true,
+      "duration_ms": 14.073,
+      "error": null,
+      "error_code": null
+    },
+    "uia_get_state": {
+      "success": true,
+      "duration_ms": 11.322,
+      "error": null,
+      "error_code": null,
+      "element": {
+        "name": "",
+        "control_type": "Edit",
+        "control_type_id": 50004,
+        "automation_id": "101",
+        "class_name": "Edit",
+        "rect": [
+          328,
+          251,
+          988,
+          283
+        ],
+        "enabled": true,
+        "offscreen": false,
+        "has_focus": true,
+        "focusable": true,
+        "is_password": false,
+        "pid": 23132,
+        "hwnd": 25953606,
+        "patterns": [
+          "Value",
+          "Text",
+          "LegacyIAccessible"
+        ],
+        "value": "drag to select this text please",
+        "read_only": false
+      }
+    },
+    "uia_set_value": {
+      "success": true,
+      "duration_ms": 12.879,
+      "error": null,
+      "error_code": null
+    },
+    "uia_invoke": {
+      "success": true,
+      "duration_ms": 15.701,
+      "error": null,
+      "error_code": null
+    },
+    "uia_select": {
+      "success": true,
+      "duration_ms": 18.957,
+      "error": null,
+      "error_code": null
+    },
+    "uia_tree": {
+      "success": true,
+      "duration_ms": 87.259,
+      "error": null,
+      "error_code": null,
+      "nodes": 111
+    },
+    "protected_click_blocked": {
+      "uia_error": "control 'Allow' looks like a permission/consent control; it is never actuated automatically",
+      "dry_run_error": "control 'Allow' looks like a permission/consent control; it is never actuated automatically",
+      "success": false,
+      "duration_ms": 2.451,
+      "error": "control 'Allow' looks like a permission/consent control; it is never actuated automatically",
+      "error_code": "blocked"
+    },
+    "takeover": {
+      "then": "user_takeover",
+      "after_resume": true,
+      "success": false,
+      "duration_ms": 3.516,
+      "error": "mouse moved by the user from (528, 490) to (608, 530); executor paused",
+      "error_code": "user_takeover"
+    },
+    "emergency_stop": {
+      "typed_before_stop": 27,
+      "of": 400,
+      "stop_latency_s": 0.008,
+      "next_action": "emergency_stop",
+      "modifiers_released": true,
+      "success": false,
+      "duration_ms": 408.428,
+      "error": "executor stopped: emergency stop hotkey",
+      "error_code": "emergency_stop"
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "original_foreground": {
+    "hwnd": 67284,
+    "title": "项目进度 — Claude"
+  },
+  "applications": {
+    "notepad": {
+      "path": "C:\\WINDOWS\\System32\\notepad.exe",
+      "source": "config",
+      "running": true,
+      "find_ms": 0.06,
+      "running_ms": 4.302
+    },
+    "edge": {
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "source": "config",
+      "running": true,
+      "find_ms": 0.074,
+      "running_ms": 3.939
+    },
+    "chrome": {
+      "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "source": "config",
+      "running": true,
+      "find_ms": 0.074,
+      "running_ms": 3.327
+    },
+    "vscode": {
+      "path": "C:\\Users\\samgu\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+      "source": "config",
+      "running": false,
+      "find_ms": 0.224,
+      "running_ms": 3.248
+    }
+  },
+  "unexpected_halt_at_end": false,
+  "restored_foreground": true,
+  "foreground_at_end": "项目进度 — Claude",
+  "metrics": {
+    "actions": {
+      "click": {
+        "count": 5,
+        "succeeded": 3,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 8.509,
+        "p50_ms": 8.856,
+        "p95_ms": 9.388,
+        "max_ms": 9.388,
+        "errors": [
+          "blocked",
+          "user_takeover"
+        ]
+      },
+      "double_click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 73.406,
+        "p50_ms": 73.406,
+        "p95_ms": 73.406,
+        "max_ms": 73.406,
+        "errors": []
+      },
+      "drag": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 688.89,
+        "p50_ms": 688.89,
+        "p95_ms": 688.89,
+        "max_ms": 688.89,
+        "errors": []
+      },
+      "find_application": {
+        "count": 4,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.108,
+        "p50_ms": 0.074,
+        "p95_ms": 0.224,
+        "max_ms": 0.224,
+        "errors": []
+      },
+      "focus_window": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 164.425,
+        "p50_ms": 164.425,
+        "p95_ms": 308.537,
+        "max_ms": 308.537,
+        "errors": []
+      },
+      "get_active_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.178,
+        "p50_ms": 0.178,
+        "p95_ms": 0.178,
+        "max_ms": 0.178,
+        "errors": []
+      },
+      "get_window_bounds": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.035,
+        "p50_ms": 0.035,
+        "p95_ms": 0.035,
+        "max_ms": 0.035,
+        "errors": []
+      },
+      "hotkey": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 21.234,
+        "p50_ms": 21.234,
+        "p95_ms": 21.234,
+        "max_ms": 21.234,
+        "errors": []
+      },
+      "is_application_running": {
+        "count": 4,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 3.704,
+        "p50_ms": 3.633,
+        "p95_ms": 4.302,
+        "max_ms": 4.302,
+        "errors": []
+      },
+      "list_windows": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.806,
+        "p50_ms": 0.806,
+        "p95_ms": 0.806,
+        "max_ms": 0.806,
+        "errors": []
+      },
+      "move": {
+        "count": 9,
+        "succeeded": 8,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 0.609,
+        "p50_ms": 0.58,
+        "p95_ms": 1.145,
+        "max_ms": 1.145,
+        "errors": [
+          "emergency_stop"
+        ]
+      },
+      "press": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.446,
+        "p50_ms": 0.446,
+        "p95_ms": 0.542,
+        "max_ms": 0.542,
+        "errors": []
+      },
+      "right_click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 3.905,
+        "p50_ms": 3.905,
+        "p95_ms": 3.905,
+        "max_ms": 3.905,
+        "errors": []
+      },
+      "scroll": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 47.109,
+        "p50_ms": 47.109,
+        "p95_ms": 52.178,
+        "max_ms": 52.178,
+        "errors": []
+      },
+      "type_text": {
+        "count": 3,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 18.173,
+        "p50_ms": 18.173,
+        "p95_ms": 18.173,
+        "max_ms": 18.173,
+        "errors": [
+          "emergency_stop",
+          "user_takeover"
+        ]
+      },
+      "uia_find": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 14.073,
+        "p50_ms": 14.073,
+        "p95_ms": 14.073,
+        "max_ms": 14.073,
+        "errors": []
+      },
+      "uia_get_state": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 11.322,
+        "p50_ms": 11.322,
+        "p95_ms": 11.322,
+        "max_ms": 11.322,
+        "errors": []
+      },
+      "uia_invoke": {
+        "count": 2,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 1,
+        "failed": 0,
+        "mean_ms": 15.701,
+        "p50_ms": 15.701,
+        "p95_ms": 15.701,
+        "max_ms": 15.701,
+        "errors": [
+          "blocked"
+        ]
+      },
+      "uia_select": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 18.957,
+        "p50_ms": 18.957,
+        "p95_ms": 18.957,
+        "max_ms": 18.957,
+        "errors": []
+      },
+      "uia_set_value": {
+        "count": 3,
+        "succeeded": 3,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 14.522,
+        "p50_ms": 13.562,
+        "p95_ms": 17.126,
+        "max_ms": 17.126,
+        "errors": []
+      },
+      "uia_tree": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 87.259,
+        "p50_ms": 87.259,
+        "p95_ms": 87.259,
+        "max_ms": 87.259,
+        "errors": []
+      }
+    },
+    "executed": 41,
+    "failed": 0,
+    "failure_rate": 0.0
+  },
+  "input_backend": {
+    "moves": 42,
+    "setcursor_corrections": 0
+  },
+  "input_monitor": {
+    "agent_events": 234,
+    "foreign_injected_events": 10,
+    "physical_events": 0,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": false
+  },
+  "safety_events": [
+    {
+      "t": 1798430284.8598738,
+      "event": "input_monitor",
+      "detail": "started"
+    },
+    {
+      "t": 1798430287.8045757,
+      "event": "takeover",
+      "detail": "mouse moved by the user from (528, 490) to (608, 530)"
+    },
+    {
+      "t": 1798430287.8045757,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430288.2330544,
+      "event": "emergency_stop",
+      "detail": "emergency stop hotkey"
+    },
+    {
+      "t": 1798430288.2411187,
+      "event": "reset",
+      "detail": null
+    }
+  ],
+  "run_id": "20261227_225804"
+}

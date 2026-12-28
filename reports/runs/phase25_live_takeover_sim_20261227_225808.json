@@ -1,0 +1,613 @@
+{
+  "run_id": "20261227_225808",
+  "input_source": "SIMULATED (injected events)",
+  "tests": {
+    "test_00_hooks_installed": {
+      "stats": {
+        "agent_events": 0,
+        "foreign_injected_events": 0,
+        "physical_events": 0,
+        "errors": 0,
+        "injected_is_user": false,
+        "healthy": true
+      }
+    },
+    "test_01_own_input_is_not_a_takeover": {
+      "results": [
+        [
+          "move",
+          true,
+          null
+        ],
+        [
+          "click",
+          true,
+          null
+        ],
+        [
+          "type_text",
+          true,
+          null
+        ],
+        [
+          "hotkey",
+          true,
+          null
+        ],
+        [
+          "press",
+          true,
+          null
+        ],
+        [
+          "drag",
+          true,
+          null
+        ],
+        [
+          "scroll",
+          true,
+          null
+        ],
+        [
+          "key_down",
+          true,
+          null
+        ],
+        [
+          "key_up",
+          true,
+          null
+        ]
+      ],
+      "before": {
+        "agent_events": 0,
+        "foreign_injected_events": 0,
+        "physical_events": 0,
+        "errors": 0,
+        "injected_is_user": false,
+        "healthy": true
+      },
+      "after": {
+        "agent_events": 78,
+        "foreign_injected_events": 0,
+        "physical_events": 0,
+        "errors": 0,
+        "injected_is_user": false,
+        "healthy": true
+      },
+      "state": "running"
+    },
+    "test_02_record_how_setcursorpos_is_seen": {
+      "physical_delta": 0,
+      "foreign_delta": 0
+    },
+    "test_03_foreign_injected_input_is_ignored_by_default": {
+      "foreign_delta": 3
+    },
+    "test_04_simulated_user_input_interrupts_long_action[drag-mouse]": {
+      "result": "user_takeover",
+      "interrupt_latency_s": 0.0008,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "read_ok": true
+    },
+    "test_04_simulated_user_input_interrupts_long_action[drag-key]": {
+      "result": "user_takeover",
+      "interrupt_latency_s": 0.0011,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "read_ok": true
+    },
+    "test_04_simulated_user_input_interrupts_long_action[scroll-mouse]": {
+      "result": "user_takeover",
+      "interrupt_latency_s": 0.0101,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "read_ok": true
+    },
+    "test_04_simulated_user_input_interrupts_long_action[scroll-key]": {
+      "result": "user_takeover",
+      "interrupt_latency_s": 0.0081,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "read_ok": true
+    },
+    "test_04_simulated_user_input_interrupts_long_action[type_text-mouse]": {
+      "result": "user_takeover",
+      "interrupt_latency_s": 0.0036,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "read_ok": true
+    },
+    "test_04_simulated_user_input_interrupts_long_action[type_text-key]": {
+      "result": "user_takeover",
+      "interrupt_latency_s": 0.0046,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "next_write": "user_takeover",
+      "read_ok": true
+    },
+    "test_04b_slow_even_movement_during_drag_is_detected": {
+      "result": "user_takeover",
+      "px_sent": 6,
+      "latency_s": 0.1471,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      }
+    },
+    "test_05_idle_simulated_input_releases_held_key_and_button": {
+      "held_before": {
+        "lbutton": true,
+        "shift": true,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      },
+      "released": true,
+      "latency_s": 0.0053,
+      "state": "takeover"
+    },
+    "test_06_execute_many_is_cancelled_even_after_resume": {
+      "codes": [
+        null,
+        "cancelled",
+        null
+      ],
+      "edit_text": "xxxxxxxxxxxxx"
+    },
+    "test_07_pause_hotkey_with_keys_counted_as_user_input": {
+      "after_first": "takeover",
+      "after_second": "running"
+    },
+    "test_08_emergency_stop_hotkey_releases": {
+      "stopped": true,
+      "held_after": {
+        "lbutton": false,
+        "shift": false,
+        "ctrl": false,
+        "alt": false,
+        "f13": false
+      }
+    },
+    "test_09_alt_allowed_foreground": {
+      "success": true,
+      "code": null,
+      "method": "alt_key",
+      "events_sent": 2,
+      "foreground_is_target": true
+    },
+    "test_10_alt_refused[protected_app]": {
+      "success": false,
+      "code": "focus_failed",
+      "method": null,
+      "events_sent": 0,
+      "foreground_is_target": false
+    },
+    "test_10_alt_refused[security_window]": {
+      "success": false,
+      "code": "focus_failed",
+      "method": null,
+      "events_sent": 0,
+      "foreground_is_target": false
+    },
+    "test_10_alt_refused[not_allowed]": {
+      "success": false,
+      "code": "focus_failed",
+      "method": null,
+      "events_sent": 0,
+      "foreground_is_target": false
+    },
+    "test_10_alt_refused[paused]": {
+      "success": false,
+      "code": "paused",
+      "method": null,
+      "events_sent": 0,
+      "foreground_is_target": false
+    },
+    "test_10_alt_refused[takeover]": {
+      "success": false,
+      "code": "user_takeover",
+      "method": null,
+      "events_sent": 0,
+      "foreground_is_target": false
+    },
+    "test_10_alt_refused[no_guard]": {
+      "success": false,
+      "code": "focus_failed",
+      "method": null,
+      "events_sent": 0,
+      "foreground_is_target": false
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "monitor": {
+    "agent_events": 229,
+    "foreign_injected_events": 11,
+    "physical_events": 17,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": true
+  },
+  "held_at_end": {
+    "lbutton": false,
+    "shift": false,
+    "ctrl": false,
+    "alt": false,
+    "f13": false
+  },
+  "foreground_restored": true,
+  "safety_events": [
+    {
+      "t": 1798430288.897811,
+      "event": "input_monitor",
+      "detail": "started"
+    },
+    {
+      "t": 1798430290.4750826,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430291.0788484,
+      "event": "takeover",
+      "detail": "physical mouse move"
+    },
+    {
+      "t": 1798430291.0808635,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430291.4827185,
+      "event": "takeover",
+      "detail": "physical keyboard input"
+    },
+    {
+      "t": 1798430291.4847343,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430291.8865623,
+      "event": "takeover",
+      "detail": "physical mouse move"
+    },
+    {
+      "t": 1798430291.8966165,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430292.2990685,
+      "event": "takeover",
+      "detail": "physical keyboard input"
+    },
+    {
+      "t": 1798430292.307636,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430293.0494957,
+      "event": "takeover",
+      "detail": "physical mouse move"
+    },
+    {
+      "t": 1798430293.0535214,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430293.460511,
+      "event": "takeover",
+      "detail": "physical keyboard input"
+    },
+    {
+      "t": 1798430293.4650338,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430294.0133762,
+      "event": "takeover",
+      "detail": "physical mouse move"
+    },
+    {
+      "t": 1798430294.0139294,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430294.019956,
+      "event": "takeover",
+      "detail": "physical keyboard input"
+    },
+    {
+      "t": 1798430294.0259812,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430294.3296683,
+      "event": "takeover",
+      "detail": "physical keyboard input"
+    },
+    {
+      "t": 1798430294.3296683,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430294.8412066,
+      "event": "takeover",
+      "detail": "physical keyboard input"
+    },
+    {
+      "t": 1798430294.8412066,
+      "event": "takeover",
+      "detail": "pause hotkey"
+    },
+    {
+      "t": 1798430296.8430548,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430297.244263,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430297.2538366,
+      "event": "emergency_stop",
+      "detail": "emergency stop hotkey"
+    },
+    {
+      "t": 1798430297.25986,
+      "event": "reset",
+      "detail": null
+    },
+    {
+      "t": 1798430304.952189,
+      "event": "pause",
+      "detail": "test"
+    },
+    {
+      "t": 1798430304.952189,
+      "event": "resume",
+      "detail": null
+    },
+    {
+      "t": 1798430305.0373209,
+      "event": "takeover",
+      "detail": "test"
+    },
+    {
+      "t": 1798430305.0373209,
+      "event": "resume",
+      "detail": null
+    }
+  ],
+  "metrics": {
+    "actions": {
+      "click": {
+        "count": 10,
+        "succeeded": 4,
+        "dry_run": 0,
+        "blocked": 6,
+        "failed": 0,
+        "mean_ms": 97.61,
+        "p50_ms": 23.784,
+        "p95_ms": 340.017,
+        "max_ms": 340.017,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "drag": {
+        "count": 4,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": 634.361,
+        "p50_ms": 634.361,
+        "p95_ms": 634.361,
+        "max_ms": 634.361,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "focus_window": {
+        "count": 41,
+        "succeeded": 35,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 4,
+        "mean_ms": 39.3,
+        "p50_ms": 0.039,
+        "p95_ms": 305.496,
+        "max_ms": 966.56,
+        "errors": [
+          "focus_failed",
+          "paused",
+          "user_takeover"
+        ]
+      },
+      "hotkey": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 21.672,
+        "p50_ms": 21.672,
+        "p95_ms": 21.672,
+        "max_ms": 21.672,
+        "errors": []
+      },
+      "key_down": {
+        "count": 9,
+        "succeeded": 9,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.297,
+        "p50_ms": 0.314,
+        "p95_ms": 0.388,
+        "max_ms": 0.388,
+        "errors": []
+      },
+      "key_up": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.139,
+        "p50_ms": 0.139,
+        "p95_ms": 0.139,
+        "max_ms": 0.139,
+        "errors": []
+      },
+      "list_windows": {
+        "count": 7,
+        "succeeded": 7,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.582,
+        "p50_ms": 0.486,
+        "p95_ms": 1.113,
+        "max_ms": 1.113,
+        "errors": []
+      },
+      "mouse_down": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 6.53,
+        "p50_ms": 6.53,
+        "p95_ms": 7.843,
+        "max_ms": 7.843,
+        "errors": []
+      },
+      "move": {
+        "count": 8,
+        "succeeded": 8,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.345,
+        "p50_ms": 0.267,
+        "p95_ms": 0.92,
+        "max_ms": 0.92,
+        "errors": []
+      },
+      "press": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.375,
+        "p50_ms": 0.375,
+        "p95_ms": 0.375,
+        "max_ms": 0.375,
+        "errors": []
+      },
+      "scroll": {
+        "count": 3,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 2,
+        "failed": 0,
+        "mean_ms": 157.747,
+        "p50_ms": 157.747,
+        "p95_ms": 157.747,
+        "max_ms": 157.747,
+        "errors": [
+          "user_takeover"
+        ]
+      },
+      "type_text": {
+        "count": 4,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 3,
+        "failed": 0,
+        "mean_ms": 10.017,
+        "p50_ms": 10.017,
+        "p95_ms": 10.017,
+        "max_ms": 10.017,
+        "errors": [
+          "cancelled",
+          "user_takeover"
+        ]
+      },
+      "wait": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 809.121,
+        "p50_ms": 809.121,
+        "p95_ms": 809.121,
+        "max_ms": 809.121,
+        "errors": []
+      }
+    },
+    "executed": 76,
+    "failed": 4,
+    "failure_rate": 0.0526
+  }
+}

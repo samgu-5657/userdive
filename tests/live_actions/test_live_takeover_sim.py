@@ -8,6 +8,7 @@ Do not touch mouse or keyboard while it runs. Each run writes its own report to 
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import json
 import os
@@ -21,6 +22,7 @@ from pathlib import Path
 import pytest
 
 import sim_input
+from protected_window import protected_window
 from executor import Action, ExecutorConfig, ExecutorController, SafetyState, win32
 
 pytestmark = [pytest.mark.live_actions,
@@ -220,6 +222,30 @@ def test_04_simulated_user_input_interrupts_long_action(env, request, name, sour
     assert write == "user_takeover" and read and latency < 0.5
 
 
+def test_04b_slow_even_movement_during_drag_is_detected(env, request):
+    """1 px per 20 ms while the agent moves the cursor every 16 ms (was never detected before M1)."""
+    ctl = env.ctl
+    focus_a(env)
+    out = {}
+    th = threading.Thread(target=lambda: out.setdefault("r", ctl.execute(_long_actions(env)["drag"])))
+    th.start()
+    time.sleep(0.4)
+    env.mon.injected_is_user = True
+    env.mon.clear_marks()
+    t0, sent = time.perf_counter(), 0
+    while th.is_alive() and sent < 100:
+        sim_input.nudge_mouse(1, 0)
+        sent += 1
+        th.join(0.02)
+    latency = time.perf_counter() - t0
+    env.mon.injected_is_user = False
+    th.join(8)
+    r, after = out["r"], held()
+    ctl.safety.resume()
+    ev(request.node.name, result=r.error_code, px_sent=sent, latency_s=round(latency, 4), held_after=after)
+    assert r.error_code == "user_takeover" and sent <= 15 and not any(after.values()), (r.error_code, sent, after)
+
+
 def test_05_idle_simulated_input_releases_held_key_and_button(env, request):
     ctl = env.ctl
     focus_a(env)
@@ -333,19 +359,19 @@ def test_09_alt_allowed_foreground(two_windows, request):
     assert res["method"] == "alt_key" and res["events_sent"] == 2 and res["foreground_is_target"], res
 
 
-@pytest.mark.parametrize("case", ["kiro", "security_window", "not_allowed", "paused", "takeover", "no_guard"])
+@pytest.mark.parametrize("case", ["protected_app", "security_window", "not_allowed", "paused", "takeover", "no_guard"])
 def test_10_alt_refused(two_windows, request, case):
     env, b, alt_only = two_windows
     ctl = env.ctl
     a = env.a["hwnd"]
     extra = None
     target = b["hwnd"]
+    stack = contextlib.ExitStack()
     try:
-        if case == "kiro":
-            kiro = [w.hwnd for w in ctl._windows.find_windows(process_name="Kiro.exe") if w.title]
-            assert kiro, "no Kiro window"
+        if case == "protected_app":
+            hwnd = stack.enter_context(protected_window(ctl))
             ctl.safety.allowed_windows = None
-            assert ctl.focus_window(kiro[0], allow_repeat=True).success
+            assert ctl.focus_window(hwnd, allow_repeat=True).success
         elif case == "security_window":
             extra = start_window("--title", "Windows Security")
             ctl.safety.allowed_windows = {a, b["hwnd"], extra[1]["hwnd"]}
@@ -373,5 +399,6 @@ def test_10_alt_refused(two_windows, request, case):
         ctl.safety.allowed_windows = {a, b["hwnd"]}
         if extra:
             stop_window(extra[0], extra[1]["hwnd"])
+        stack.close()
     ev(request.node.name, **res)
     assert res["events_sent"] == 0 and not res["success"], res

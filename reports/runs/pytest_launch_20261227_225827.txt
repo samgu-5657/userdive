@@ -1,0 +1,11 @@
+.......                                                                  [100%]
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/live_actions/test_live_launch.py::test_launch_isolated[edge]
+PASSED tests/live_actions/test_live_launch.py::test_launch_isolated[chrome]
+PASSED tests/live_actions/test_live_launch.py::test_launch_isolated[vscode]
+PASSED tests/live_actions/test_live_launch.py::test_url_in_a_running_browser_is_reported_as_success[edge]
+PASSED tests/live_actions/test_live_launch.py::test_url_in_a_running_browser_is_reported_as_success[chrome]
+PASSED tests/live_actions/test_live_launch.py::test_new_window_in_the_users_running_browser[edge]
+PASSED tests/live_actions/test_live_launch.py::test_new_window_in_the_users_running_browser[chrome]
+7 passed in 10.38s

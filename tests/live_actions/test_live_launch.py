@@ -115,7 +115,8 @@ def page():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             hits.append(self.path)
-            body = f"<!doctype html><meta charset=utf-8><title>{title}</title><p>{title}".encode()
+            name = f"{title} {self.path.strip('/')}".strip()     # /second -> "<title> second"
+            body = f"<!doctype html><meta charset=utf-8><title>{name}</title><p>{name}".encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -181,6 +182,36 @@ def test_launch_isolated(ctl, page, app):
         ctl._apps.specs[app] = spec
         entry["cleanup"] = remove_profile(folder)
     assert entry["cleanup"]["removed"], "temp profile could not be removed"
+
+
+@pytest.mark.parametrize("app", ["edge", "chrome"])
+def test_url_in_a_running_browser_is_reported_as_success(ctl, page, app):
+    """Second launch into the same throw-away profile: the page opens as a tab, no new window appears."""
+    entry = DATA["tests"].setdefault(f"url_running_{app}", {})
+    title, url, hits = page
+    folder = Path(tempfile.mkdtemp(prefix=f"lca_{app}_{uuid.uuid4().hex}_"))
+    spec, before = ctl._apps.specs[app], windows_of(ctl, app)
+    try:
+        ctl._apps.specs[app] = dataclasses.replace(
+            spec, args=[f"--user-data-dir={folder / 'profile'}", *ISOLATED_ARGS[app]])
+        first = ctl.launch_application(app, [url + "first"])
+        assert first.success, first.error_code
+        hwnd = first.data["hwnd"]
+        assert wait_for(lambda: f"{title} first" in win32.window_text(hwnd), 15)
+        r = ctl.launch_application(app, [url + "second"])
+        entry.update(launch_ok=r.success, error_code=r.error_code, launch_ms=r.data.get("duration_ms"),
+                     same_window=r.data.get("hwnd") == hwnd, reused=r.data.get("reused_window"))
+        assert r.success and entry["same_window"] and entry["reused"], entry
+        assert wait_for(lambda: f"{title} second" in win32.window_text(hwnd), 15)
+        assert windows_of(ctl, app).keys() - before.keys() == {hwnd}
+    finally:
+        ctl._apps.specs[app] = spec
+        hw = locals().get("hwnd")
+        if hw and hw in ctl.safety.owned_windows and win32.is_window(hw):
+            ctl.close_window(hw)                     # Edge may ask about closing several tabs: then cleanup ends it
+        entry["cleanup"] = remove_profile(folder)
+    entry["user_windows_unchanged"] = wait_for(lambda: windows_of(ctl, app) == before, 3)
+    assert entry["cleanup"]["removed"] and entry["user_windows_unchanged"]
 
 
 @pytest.mark.parametrize("app", ["edge", "chrome"])

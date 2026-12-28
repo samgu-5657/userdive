@@ -1,7 +1,7 @@
 """Structured results and error types of the executor."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
 from typing import Any
 
@@ -101,7 +101,11 @@ class ActionResult:
     data: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        """Plain data for logs and reports. A screenshot is reduced to its size and position."""
+        shots = {k: v.describe() for k, v in self.data.items() if hasattr(v, "describe")}
+        d = asdict(replace(self, data={k: v for k, v in self.data.items() if k not in shots}))
+        d["data"].update(shots)
+        return d
 
     @property
     def blocked(self) -> bool:

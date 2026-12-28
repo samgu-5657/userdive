@@ -1,6 +1,7 @@
 """MANUAL check with PHYSICAL input (Phase 2.5): follow the large prompts below the test window.
 
-    .venv\\Scripts\\python.exe scripts\\manual_takeover_check.py
+    .venv\\Scripts\\python.exe scripts\\manual_takeover_check.py              # basic scenarios
+    .venv\\Scripts\\python.exe scripts\\manual_takeover_check.py --boundary   # boundary scenarios (milestone M1)
 
 About three minutes. The executor only operates its own dedicated test window. Ctrl+Alt+Shift+S aborts
 the whole run at any time. A missed detection is recorded and the run continues; a stuck key, a write that
@@ -8,6 +9,7 @@ is not refused, an unexpected emergency stop or any error aborts. Each run write
 """
 from __future__ import annotations
 
+import argparse
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -77,8 +79,9 @@ class Recorder:
 
 
 def analyse(physical, injected, go_t, detect_t, ended_t, source) -> dict:
-    """source: "mouse" or "key". Times are perf_counter seconds."""
-    hook, want = (MOUSE_HOOK, "move") if source == "mouse" else (KEY_HOOK, "shift_down")
+    """source: "mouse", "button" or "key". Times are perf_counter seconds."""
+    hook, want = {"mouse": (MOUSE_HOOK, "move"), "button": (MOUSE_HOOK, "button_or_wheel"),
+                  "key": (KEY_HOOK, "shift_down")}[source]
     mine = [e for e in physical if e[0] >= go_t and e[1] == hook]
     onset = next((e[0] for e in mine if e[2] == want), None)
     moves = [e for e in mine if e[2] == "move"]
@@ -343,7 +346,9 @@ class Check:
             self.record(row)
             raise Abort(f"{row['scenario']}: a key or button stayed down")
 
-    def interrupt(self, name: str, preview: str, go: str, action, source: str, rerun: bool = False) -> None:
+    def interrupt(self, name: str, preview: str, go: str, action, source: str, rerun: bool = False,
+                  extra=None) -> None:
+        """extra(row) -> bool: one more condition for passing, checked right after the action was interrupted."""
         early = 0
         while True:
             self.prepare()
@@ -384,16 +389,27 @@ class Check:
                                         if e["event"] == "takeover"), None) if detect is not None else None,
                "early_attempts": early}
         row["detected"] = row["detected"] and r.error_code == "user_takeover"
+        if extra is not None:
+            row["extra_ok"] = bool(extra(row))
         if r.error_code == "user_takeover":
             self.after_takeover(row)
             if rerun:
                 self.resume_and_rerun(row)
+            row["passed"] = row["passed"] and row.get("extra_ok", True)
         else:
             row["missed"] = row["physical_input_seen"]
             self.release_and_check(row)
         self.record(row)
 
-    def run(self) -> None:
+    def pause_hotkey_seen(self, row: dict) -> bool:
+        """The chord was recognised as "pause" and did not resume the executor by itself."""
+        time.sleep(0.5)
+        row["pause_hotkey_events"] = sum(e["event"] == "takeover" and e["detail"] == "pause hotkey"
+                                         for e in self.ctl.safety.events[self.events_before:])
+        row["state_after_chord"] = self.ctl.safety.state.value
+        return row["pause_hotkey_events"] > 0 and self.ctl.safety.state is not SafetyState.RUNNING
+
+    def run(self, boundary: bool = False) -> None:
         if self.hotkeys.errors or len(self.hotkeys.registered) != 2:
             raise Abort(f"hotkeys not registered: {self.hotkeys.errors}")
         if not self.mon.healthy():
@@ -418,6 +434,23 @@ class Check:
             lambda: self.interrupt("scroll_slow_mouse", "Agent 滚动时慢慢移动鼠标",
                                    "现在：慢慢移动鼠标", scroll, "mouse"),
         ]
+        if boundary:
+            def pause_hotkey():
+                self.events_before = len(self.ctl.safety.events)
+                self.interrupt("pause_hotkey_while_running", "Agent 打字时按 Ctrl+Alt+Shift+P",
+                               "现在：按一次 Ctrl+Alt+Shift+P", typing, "key", extra=self.pause_hotkey_seen)
+            steps = [
+                self.negative_control,
+                lambda: self.interrupt("physical_click", "Agent 打字时点一下鼠标左键，尽量别移动鼠标",
+                                       "现在：点一下左键，尽量别移动", typing, "button",
+                                       extra=lambda row: row["takeover_reason"] == "physical mouse button"),
+                lambda: self.interrupt("drag_shift", "Agent 拖动时按一下 Shift", "现在：按一下 Shift", drag, "key"),
+                lambda: self.interrupt("scroll_shift", "Agent 滚动时按一下 Shift", "现在：按一下 Shift", scroll, "key"),
+                lambda: self.interrupt("drag_even_slow_mouse", "Agent 拖动时极慢、匀速地推鼠标",
+                                       "现在：极慢匀速推鼠标，直到提示变化", drag, "mouse"),
+                lambda: self.interrupt("type_text_mouse", "Agent 打字时移动鼠标", "现在：移动鼠标", typing, "mouse"),
+                pause_hotkey,
+            ]
         for i, fn in enumerate(steps, 1):
             self.step = f"[{i}/{len(steps)}]"
             self.alive()
@@ -445,9 +478,12 @@ class Check:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--boundary", action="store_true", help="run the boundary scenarios instead of the basic ones")
+    boundary = ap.parse_args().boundary
     check = Check()
     try:
-        check.run()
+        check.run(boundary)
     except Abort as e:
         check.aborted = str(e)
     except KeyboardInterrupt:

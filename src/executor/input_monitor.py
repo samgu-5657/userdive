@@ -76,7 +76,11 @@ class InputMonitor:
         self.errors = 0
         self.last_physical: tuple[str, float] | None = None         # (kind, perf_counter)
         self.first_physical_at: float | None = None                 # perf_counter; see clear_marks()
+        # User movement = _carry + (_last_pt - _anchor). Agent moves end a segment (new anchor) but keep what
+        # the user has already moved: otherwise a slow, even movement during a drag would never add up.
         self._anchor: tuple[int, int] | None = None
+        self._last_pt = (0, 0)
+        self._carry = (0, 0)
         self._last_move = 0.0
         self._expected: tuple[int, int, float] | None = None
         self._pressed: dict[int, float] = {}
@@ -106,11 +110,18 @@ class InputMonitor:
         if self.on_input is not None:
             self.on_input(kind)
 
+    def _end_segment(self) -> None:
+        """The cursor was moved by us: later user movement is measured from the new position."""
+        if self._anchor is not None:
+            self._carry = (self._carry[0] + self._last_pt[0] - self._anchor[0],
+                           self._carry[1] + self._last_pt[1] - self._anchor[1])
+            self._anchor = None
+
     def handle_mouse(self, message: int, x: int, y: int, injected: bool, extra: int) -> None:
         origin = self._origin(injected, extra)
         if origin == "agent":
             self.agent_events += 1
-            self._anchor = None
+            self._end_segment()
             return
         if origin == "foreign":
             self.foreign_injected_events += 1
@@ -119,13 +130,17 @@ class InputMonitor:
             now = self._clock()
             exp = self._expected
             if exp is not None and (x, y) == exp[:2] and now < exp[2]:      # our own SetCursorPos
-                self._expected, self._anchor = None, None
+                self._expected = None
+                self._end_segment()
                 return
-            if self._anchor is None or now - self._last_move > self.move_window_s:
-                self._anchor = self._cursor_pos()
-            self._last_move = now
-            if math.dist((x, y), self._anchor) >= self.move_threshold_px:
-                self._anchor = None
+            if now - self._last_move > self.move_window_s:       # the user paused: start over
+                self._anchor, self._carry = None, (0, 0)
+            if self._anchor is None:
+                self._anchor = self._cursor_pos()                # still the position before this movement
+            self._last_move, self._last_pt = now, (x, y)
+            if math.hypot(self._carry[0] + x - self._anchor[0],
+                          self._carry[1] + y - self._anchor[1]) >= self.move_threshold_px:
+                self._anchor, self._carry = None, (0, 0)
                 self._signal("mouse move")
         elif message in BUTTON_DOWN:
             self._signal("mouse button")

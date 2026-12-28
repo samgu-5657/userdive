@@ -27,7 +27,7 @@ class ParamSpec:
 @dataclass(frozen=True)
 class ActionSpec:
     name: str
-    category: str                     # mouse | keyboard | window | app | uia | file | control
+    category: str                     # mouse | keyboard | window | app | uia | screen | file | control
     params: dict[str, ParamSpec]
     side_effect: bool                 # False = read-only, also runs in dry-run mode
     risk: str = "low"                 # low | medium | high (high = needs confirmation unless owned)
@@ -100,6 +100,8 @@ ACTIONS: dict[str, ActionSpec] = {s.name: s for s in [
     _a("uia_set_value", "uia", {**LOCATOR, "value": P(str)}),
     _a("uia_focus", "uia", LOCATOR, risk="low"),
     _a("uia_click", "uia", {**LOCATOR, "button": BUTTON}),
+    # screen: hwnd = the screen area of that window (whatever is visible there), region = [left, top, width, height]
+    _a("screenshot", "screen", {"hwnd": P(int, False), "region": P(list, False)}, side_effect=False, risk="low"),
     # files (restricted to configured roots; no delete)
     _a("file_list", "file", {"path": P(str), "pattern": P(str, False, "*"), "limit": P(int, False, 500, min=1, max=10000)},
        side_effect=False, risk="low"),

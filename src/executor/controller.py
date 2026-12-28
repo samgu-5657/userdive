@@ -23,6 +23,9 @@ from collections import defaultdict
 from typing import Any, Callable
 
 import guard
+from mss.exception import ScreenShotError
+from screen.capture import Capture, capture
+from screen.coordinate_mapper import CoordinateError, Region
 from uia import ElementNotAvailableError, PatternNotAvailableError, UIAClient, UIAError
 
 from . import win32
@@ -48,7 +51,7 @@ class ExecutionMetrics:
 
     def record(self, r: ActionResult) -> None:
         with self._lock:
-            self._rows[r.action].append(r)
+            self._rows[r.action].append(dataclasses.replace(r, data={}))   # never keep results (screenshots) alive
 
     def summary(self) -> dict[str, Any]:
         with self._lock:
@@ -85,7 +88,8 @@ class ExecutorController:
     def __init__(self, config: ExecutorConfig | None = None, *, dry_run: bool | None = None,
                  input_backend=None, screen=None, windows=None, uia=None, apps=None, files=None, probe=None,
                  confirm: ConfirmFn | None = None, clipboard=None,
-                 keyboard_language: Callable[[int | None], int] | None = None, input_monitor=None):
+                 keyboard_language: Callable[[int | None], int] | None = None, input_monitor=None,
+                 screen_capture: Callable[[Region | None], Capture] | None = None):
         cfg = config or ExecutorConfig.load()
         if dry_run is not None:
             cfg = dataclasses.replace(cfg, dry_run=dry_run)
@@ -117,6 +121,7 @@ class ExecutorController:
         self.safety.require_monitor = cfg.takeover_detection and (real_input or input_monitor is not None)
         self._validator = ActionValidator(self.screen, apps=self._apps, max_text_length=cfg.max_text_length)
         self.metrics = ExecutionMetrics()
+        self._capture = screen_capture or capture
         self._clipboard = clipboard or Win32Clipboard()
         self._keyboard_language = keyboard_language or win32.keyboard_language
         self._exec_lock = threading.Lock()
@@ -292,6 +297,7 @@ class ExecutorController:
     def restore_window(self, hwnd, **kw): return self._do("restore_window", hwnd=hwnd, **kw)
     def close_window(self, hwnd, **kw): return self._do("close_window", hwnd=hwnd, **kw)
     def get_window_bounds(self, hwnd): return self._do("get_window_bounds", hwnd=hwnd)
+    def screenshot(self, **kw): return self._do("screenshot", **kw)
     def launch_application(self, app_id, args=None, **kw): return self._do("launch_application", app_id=app_id, args=args, **kw)
     def find_application(self, app_id): return self._do("find_application", app_id=app_id)
     def is_application_running(self, app_id): return self._do("is_application_running", app_id=app_id)
@@ -527,6 +533,21 @@ class ExecutorController:
         pos = self._mouse.click(x, y, p["button"], checkpoint=s.checkpoint)
         self._moved(pos)
         return {"element": el.describe(), "method": "mouse", "position": list(pos)}
+
+    # ------------------------------------------------------------ handlers: screen
+    def _h_screenshot(self, p, s, a):
+        region = None
+        if p["hwnd"] is not None:
+            w = self._windows.get_window(p["hwnd"])
+            if w.minimized:
+                raise InputFailed(f"window {p['hwnd']} is minimized; there is nothing to capture")
+            region = Region.from_ltrb(*w.frame)
+        elif p["region"] is not None:
+            region = Region(*p["region"])
+        try:
+            return {"capture": self._capture(region)}
+        except (CoordinateError, ValueError, ScreenShotError) as e:
+            raise InputFailed(f"screenshot failed: {e}") from e
 
     # ------------------------------------------------------------ handlers: files
     def _h_file_list(self, p, s, a):

@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 import sim_input
+from protected_window import protected_window
 from executor import AppSpec, ExecutorConfig, ExecutorController, SafetyState, win32
 from executor.applications import ApplicationManager
 
@@ -414,32 +415,34 @@ def test_09_security_prompt_window_blocks_input_and_alt(env, request):
 
 
 def test_10_no_alt_into_protected_window_and_focus_from_background(env, request):
+    dry = ExecutorController(ExecutorConfig.load())            # dry-run: cannot send anything
+    with protected_window(env.ctl, dry) as protected:
+        _check_protected_window(env, request, dry, protected)
+
+
+def _check_protected_window(env, request, dry, protected):
     ctl, hwnd = env.ctl, env.h["hwnd"]
-    kiros = [w.hwnd for w in ctl._windows.find_windows(process_name="Kiro.exe") if w.title]
-    assert kiros, "no Kiro window"
-    kiro = env.orig_fg if env.orig_fg in kiros else kiros[0]
-    to_kiro = ctl.focus_window(kiro)
-    assert to_kiro.success and win32.foreground() == kiro, to_kiro
+    to_protected = ctl.focus_window(protected)
+    assert to_protected.success and win32.foreground() == protected, to_protected
     spy = SpyBackend()
     try:
         ctl.safety.allowed_windows = None                      # so only the protected-process rule can block
-        guard_kiro = ctl._alt_fallback_allowed()
+        guard_protected = ctl._alt_fallback_allowed()
         real_backend, ctl._windows.backend = ctl._windows.backend, spy
         ctl._windows._alt(hwnd)
         ctl._windows.backend = real_backend
-        still_kiro = win32.foreground() == kiro
-        kx, ky = center(win32.client_rect_screen(kiro))
-        dry = ExecutorController(ExecutorConfig.load())        # dry-run: cannot send anything to Kiro
-        dry_click = dry.click(kx, ky)
+        still_protected = win32.foreground() == protected
+        px, py = center(win32.client_rect_screen(protected))
+        dry_click = dry.click(px, py)
     finally:
         ctl.safety.allowed_windows = {hwnd}
     # Real focus switch while a protected window is in front (the Alt fallback must stay unused).
     back = ctl.focus_window(hwnd, allow_repeat=True)
-    ev(request.node.name, to_kiro_method=to_kiro.data.get("method"), alt_allowed_with_kiro_front=guard_kiro,
-       alt_events_sent=len(spy.events), dry_click_on_kiro=dry_click.error_code,
+    ev(request.node.name, to_protected_method=to_protected.data.get("method"), alt_allowed_with_protected_front=guard_protected,
+       alt_events_sent=len(spy.events), dry_click_on_protected=dry_click.error_code,
        dry_click_error=dry_click.error, focus_back={"success": back.success, "method": back.data.get("method"),
                                                     "error": back.error, "ms": back.duration_ms})
-    assert guard_kiro is False and spy.events == [] and still_kiro
+    assert guard_protected is False and spy.events == [] and still_protected
     assert back.success and win32.foreground() == hwnd, back
     allowed_on_test_window = ctl._alt_fallback_allowed()
     ctl.safety.pause("live test")

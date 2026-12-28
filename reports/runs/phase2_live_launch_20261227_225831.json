@@ -1,0 +1,109 @@
+{
+  "run_id": "20261227_225831",
+  "tests": {
+    "isolated_edge": {
+      "user_windows": 1,
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 206.7,
+      "content_shown": true,
+      "content_wait_ms": 100.4,
+      "focus_ok": true,
+      "focus_method": "attach_thread_input",
+      "focus_ms": 333.422,
+      "close_ok": true,
+      "close_ms": 50.374,
+      "user_windows_unchanged": true,
+      "cleanup": {
+        "removed": true,
+        "ended_processes": 0
+      }
+    },
+    "isolated_chrome": {
+      "user_windows": 1,
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 155.9,
+      "content_shown": true,
+      "content_wait_ms": 50.2,
+      "focus_ok": true,
+      "focus_method": "attach_thread_input",
+      "focus_ms": 333.901,
+      "close_ok": true,
+      "close_ms": 50.63,
+      "user_windows_unchanged": true,
+      "cleanup": {
+        "removed": true,
+        "ended_processes": 0
+      }
+    },
+    "isolated_vscode": {
+      "user_windows": 0,
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 1376.5,
+      "content_shown": true,
+      "content_wait_ms": 0.0,
+      "focus_ok": true,
+      "focus_method": "attach_thread_input",
+      "focus_ms": 312.652,
+      "close_ok": true,
+      "close_ms": 253.86,
+      "user_windows_unchanged": true,
+      "cleanup": {
+        "removed": true,
+        "ended_processes": 0
+      }
+    },
+    "url_running_edge": {
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 1580.7,
+      "same_window": true,
+      "reused": true,
+      "cleanup": {
+        "removed": true,
+        "ended_processes": 0
+      },
+      "user_windows_unchanged": true
+    },
+    "url_running_chrome": {
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 1578.8,
+      "same_window": true,
+      "reused": true,
+      "cleanup": {
+        "removed": true,
+        "ended_processes": 0
+      },
+      "user_windows_unchanged": true
+    },
+    "existing_edge": {
+      "user_windows": 1,
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 55.0,
+      "focus_ok": true,
+      "focus_method": "already_foreground",
+      "focus_ms": 0.061,
+      "close_ok": true,
+      "close_ms": 50.544,
+      "user_windows_unchanged": true
+    },
+    "existing_chrome": {
+      "user_windows": 1,
+      "launch_ok": true,
+      "error_code": null,
+      "launch_ms": 105.5,
+      "focus_ok": true,
+      "focus_method": "attach_thread_input",
+      "focus_ms": 312.196,
+      "close_ok": true,
+      "close_ms": 50.424,
+      "user_windows_unchanged": true
+    }
+  },
+  "halted_at_end": false,
+  "focus_restored": true
+}

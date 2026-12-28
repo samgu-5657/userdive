@@ -90,6 +90,12 @@ class ActionValidator:
                 raise ValidationError("type_text.text must not be empty")
             if len(p["text"]) > self.max_text_length:
                 raise ValidationError(f"type_text.text longer than {self.max_text_length} characters")
+        if name == "screenshot" and p["region"] is not None:
+            r = p["region"]
+            if p["hwnd"] is not None:
+                raise ValidationError("screenshot takes hwnd or region, not both")
+            if not (len(r) == 4 and all(_type_ok(v, int) for v in r) and r[2] > 0 and r[3] > 0):
+                raise ValidationError("screenshot.region must be [left, top, width, height] with a positive size")
         if name in ("press", "key_down", "key_up"):
             self._key(p["key"])
         if name == "hotkey":

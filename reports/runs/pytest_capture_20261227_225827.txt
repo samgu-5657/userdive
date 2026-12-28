@@ -1,0 +1,5 @@
+.                                                                        [100%]
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/live_actions/test_live_capture.py::test_screenshot_and_mouse_use_the_same_pixels
+1 passed in 2.58s

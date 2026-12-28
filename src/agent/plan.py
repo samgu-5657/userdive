@@ -21,16 +21,6 @@ DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
 SECRET = re.compile(r"密码|口令|验证码|动态码|password|passcode|captcha|one.?time code|\botp\b", re.I)
 
-_LEAD = r"^(?:请|快点?|马上|立刻|立即|赶紧|先|暂时|帮我|给我|把?任务|[\s,，])*"
-_STOP = re.compile(_LEAD + r"(?:停下|停止|停(?=$|一下|了|[\s,，。.!！])|住手|终止|别动|不要动|取消(?=$|当前|任务|这|操作)|stop\b)", re.I)
-_PAUSE = re.compile(_LEAD + r"(?:暂停|等一下|等等|等一等|挂起|歇|停顿|pause\b)", re.I)
-
-
-def quick_command(text: str) -> str | None:
-    """"stop" / "pause" without asking the model: must work at once, and also when the model is down."""
-    t = text.strip()
-    return "stop" if _STOP.match(t) else "pause" if _PAUSE.match(t) else None
-
 
 def quoted(name: str) -> str:
     """In quotation marks, unless the user already put some."""
@@ -57,7 +47,7 @@ class Step:
 
 @dataclass(frozen=True)
 class Plan:
-    kind: str                                # steps | ask | refuse
+    kind: str                                # steps | ask | refuse | ignore (speech that was not meant for us)
     steps: tuple[Step, ...] = ()
     message: str = ""                        # the question, or why it is refused
 
@@ -85,6 +75,11 @@ If the user wants you to enter a password or a verification code for them, answe
 Saving, scrolling and switching without further details refer to the current window: do not ask then.
 
 Command: """
+SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
+If it is not meant for the computer (people talking to each other, a video, half a sentence without a request),
+answer {"ignore": true}.
+
+Command: """
 
 
 def parse_plan(raw: str) -> Plan:
@@ -95,11 +90,13 @@ def parse_plan(raw: str) -> Plan:
             data, _ = json.JSONDecoder().raw_decode(raw[m.start():])
         except ValueError:
             continue
-        if isinstance(data, dict) and data.keys() & {"steps", "ask", "refuse"}:
+        if isinstance(data, dict) and data.keys() & {"steps", "ask", "refuse", "ignore"}:
             break
         data = None
     if data is None:
         raise PlanError("no JSON plan in the answer")
+    if data.get("ignore") is True:
+        return Plan("ignore", message="听起来不是对我说的，没有执行。")
     if data.get("refuse") is True:
         return Plan("refuse", message="我不能替你输入密码或验证码，请你自己输入。")
     if isinstance(data.get("ask"), str) and data["ask"].strip():
@@ -145,8 +142,9 @@ def web_address(url: str) -> str:
 
 
 class Interpreter:
-    def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low"):
+    def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low", spoken: bool = False):
         self.client, self.max_tokens = client, max_tokens
+        self.prompt = PROMPT.removesuffix("Command: ") + SPOKEN if spoken else PROMPT
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
 
     def interpret(self, text: str) -> Plan:
@@ -154,7 +152,7 @@ class Interpreter:
         last = None
         for attempt in range(2):
             hint = "" if attempt == 0 else "\n(Your last answer was not usable. Answer with the JSON object only.)"
-            r = self.client.chat([user_message(PROMPT + json.dumps(text, ensure_ascii=False) + hint)],
+            r = self.client.chat([user_message(self.prompt + json.dumps(text, ensure_ascii=False) + hint)],
                                  max_tokens=self.max_tokens, extra=self.extra)
             try:
                 return review(text, parse_plan(r.content))

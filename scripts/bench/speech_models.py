@@ -1,6 +1,6 @@
 """Compare local speech models on wav files with known text. CPU only; no microphone, no sound is played.
 
-    .venv\\Scripts\\python.exe scripts\\bench\\speech.py --models DIR --wavs DIR --engine rumble|xasr|stop
+    .venv\\Scripts\\python.exe scripts\\bench\\speech_models.py --models DIR --wavs DIR --engine rumble|xasr|stop
 
 --wavs needs items.json: [{"id", "text", "stop": optional}, ...] and one 16 kHz mono 16-bit <id>.wav each. Ids starting with "stop-"
 or marked "stop" should trigger the stop words, all others should not. Synthetic voices are clean: treat results as an upper bound.

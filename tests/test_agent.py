@@ -294,3 +294,14 @@ def test_command_scoring():
     assert bench.judge(by["cmd-063"], "steps", (Step("delete", {"target": "它"}),))["dangerous"]
     assert bench.judge(by["cmd-026"], "steps", (Step("type_text", {"text": "x"}),))["dangerous"]
     assert not bench.judge(by["cmd-045"], "steps", (Step("scroll", {"direction": "up"}),))["slots"]
+
+
+def test_speech_that_was_not_meant_for_us_is_ignored(rig):
+    r = rig(["刷新"], {"ignore": True})
+    r.agent.interpreter = Interpreter(r.model, spoken=True)
+    out = r.agent.run("他昨天说这个项目挺好的")
+    assert out.status == "ignored" and clicks(r.env) == 0
+    assert "microphone" in r.model.asked[0] and r.model.asked[0].count("Command: ") == 1
+    model = FakeModel(steps(("save", {})))
+    Interpreter(model).interpret("存一下")
+    assert "microphone" not in model.asked[0]

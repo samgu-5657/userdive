@@ -1,4 +1,4 @@
-"""Evaluate existing agent.plan.quick_command against tests/data/stop_words_zh.json.
+"""Evaluate agent.quick_command (--running: as while a task runs) against tests/data/stop_words_zh.json.
 
 Read-only benchmark script: prints per-category accuracy and every mismatch without
 modifying src/agent.
@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agent.plan import quick_command  # noqa: E402
+from agent import quick_command  # noqa: E402
 
 DATA_PATH = ROOT / "tests" / "data" / "stop_words_zh.json"
 CATEGORY_LABELS: dict[str, str] = {
@@ -37,7 +37,7 @@ def main() -> int:
     total_ok = 0
 
     for item in items:
-        pred_raw = quick_command(item["text"])
+        pred_raw = quick_command(item["text"], running="--running" in sys.argv)
         pred = pred_raw if pred_raw is not None else "none"
         cat = _category(item["id"])
         bucket = stats.setdefault(cat, [0, 0])

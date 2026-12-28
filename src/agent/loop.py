@@ -9,7 +9,8 @@ from executor.safety import SafetyState
 from model_client.exceptions import ModelClientError
 
 from .hands import Hands, Outcome
-from .plan import MAX_STEPS, Plan, PlanError, Step, quick_command
+from .plan import MAX_STEPS, Plan, PlanError, Step
+from .stopping import quick_command
 
 
 @dataclass(frozen=True)
@@ -21,7 +22,7 @@ class Limits:
 
 @dataclass(frozen=True)
 class TaskResult:
-    status: str                              # done | unsure | failed | stopped | ask | refused
+    status: str                              # done | unsure | failed | stopped | ask | refused | ignored
     message: str
     log: list[tuple[str, str, str]] = field(default_factory=list)      # step, status, message
     seconds: float = 0.0
@@ -68,7 +69,7 @@ class Agent:
         if isinstance(plan, TaskResult):
             return plan
         if plan.kind != "steps":
-            return TaskResult("ask" if plan.kind == "ask" else "refused", plan.message)
+            return TaskResult({"ask": "ask", "ignore": "ignored"}.get(plan.kind, "refused"), plan.message)
         if len(plan.steps) > self.limits.steps:
             return TaskResult("failed", f"这个任务超过 {self.limits.steps} 步，没有执行")
         log: list[tuple[str, str, str]] = []

@@ -252,7 +252,7 @@ def _normalize_duplicates(text: str, changes: list[str]) -> str:
 
     def _dedup_multi(m: re.Match[str]) -> str:
         word = m.group(1)
-        if word in ALLOWED_PHRASE_REDUPLICATIONS:
+        if word in ALLOWED_PHRASE_REDUPLICATIONS or word in ("斜杠", "零点", "点零"):
             return m.group(0)
         # Skip single repeated character doubled as a 2-char phrase (e.g. 看看看看? fine to keep conservative).
         if len(word) == 2 and word[0] == word[1]:
@@ -320,6 +320,10 @@ def _normalize_unquoted(segment: str, changes: list[str]) -> str:
     if not segment:
         return segment
     out = segment
+    joined = re.sub(r"(?<![A-Za-z])[A-Za-z](?: [A-Za-z])+(?![A-Za-z])", lambda m: m.group(0).replace(" ", ""), out)
+    if joined != out:
+        changes.append("合并逐个念出的字母")
+        out = joined
     out = _normalize_fillers(out, changes)
     out = _normalize_urls(out, changes)
     out = _normalize_app_names(out, changes)

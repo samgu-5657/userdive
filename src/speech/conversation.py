@@ -1,0 +1,213 @@
+"""A running conversation: one press starts listening, every sentence is carried out, listening goes on until the
+next press.
+
+- Stop words work the whole time and never wait for the model or for the task.
+- One task at a time. A sentence said meanwhile waits its turn; a stop also drops everything that waits.
+- After the user took over with mouse or keyboard, or used a hotkey, nothing is carried out until they say "继续".
+"""
+from __future__ import annotations
+
+import queue
+import re
+import threading
+from typing import Callable
+
+import numpy as np
+
+from agent import quick_command
+from executor.safety import SafetyState
+
+from .normalize import normalize
+from .recorder import DEFAULT_SAMPLE_RATE_OUT, StreamingResampler
+
+GO_ON = re.compile(r"^(?:请|你|那|好|可以|行|了|吧|\s|[，,。])*(?:继续|接着做|接着来|恢复)(?:吧|了|做|任务|执行|听|\s|[，,。!！])*$")
+MAX_WAITING = 3
+OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
+
+
+class Conversation:
+    def __init__(self, agent, ctl, ears, source, sample_rate: int, *, show: Callable[[str, str], None] = lambda kind, text: None):
+        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted"""
+        self.agent, self.ctl, self.ears, self.source, self.show = agent, ctl, ears, source, show
+        self._rate = sample_rate
+        self._sound: queue.SimpleQueue = queue.SimpleQueue()
+        self._todo: queue.Queue = queue.Queue(MAX_WAITING)
+        self._lock = threading.Lock()
+        self._listening = False
+        self._round = 0                  # sound and sentences of an earlier round are ignored
+        self._busy = threading.Event()
+        self._stopped = False            # a stop was heard during the current task
+        self._need_go_on = False
+        self._go_on = False              # the user said so, or pressed the talk key
+        self._skip = False               # the rest of a sentence that already stopped the task
+        self._question: str | None = None                  # the command the agent asked back about
+        self._closing = False
+        self._threads = [threading.Thread(target=t, daemon=True, name=n)
+                         for t, n in ((self._hear, "voice-hear"), (self._work, "voice-work"))]
+        for t in self._threads:
+            t.start()
+
+    # ------------------------------------------------------------ the key
+    @property
+    def listening(self) -> bool:
+        return self._listening
+
+    @property
+    def busy(self) -> bool:
+        return self._busy.is_set()
+
+    def toggle(self) -> bool:
+        """The talk key. Returns whether the microphone is on now."""
+        with self._lock:
+            if self._listening:
+                self._close_mic()
+                return False
+            self._round += 1
+            self._need_go_on, self._go_on, self._skip = False, True, False     # pressing the key is a clear "go on"
+            n, resampler = self._round, StreamingResampler(self._rate, DEFAULT_SAMPLE_RATE_OUT)
+            self._sound.put((n, None))   # makes the hearing thread forget the last round
+
+            def take(chunk: np.ndarray) -> None:          # audio thread: only hand over
+                mono = chunk.reshape(len(chunk), -1).mean(axis=1) if chunk.ndim > 1 else chunk
+                self._sound.put((n, resampler.process(mono)))
+            self.source.start(take)
+            self._listening = True
+        self.show("mic", "on")
+        return True
+
+    def _close_mic(self) -> None:
+        self._listening = False
+        self._round += 1
+        self.source.stop()
+        self._drop_waiting()
+        self._question = None
+        self.show("mic", "off")
+
+    def close(self) -> None:
+        with self._lock:
+            if self._listening:
+                self._close_mic()
+            self._closing = True
+        self._sound.put((0, None))
+        self._drop_waiting()
+        self._todo.put(None)
+        for t in self._threads:
+            t.join(5)
+
+    def _drop_waiting(self) -> None:
+        while True:
+            try:
+                self._todo.get_nowait()
+            except queue.Empty:
+                return
+
+    # ------------------------------------------------------------ hearing
+    def _hear(self) -> None:
+        while True:
+            n, samples = self._sound.get()
+            if self._closing:
+                return
+            if samples is None:
+                self.ears.reset()
+                continue
+            if n != self._round or not len(samples):
+                continue
+            for heard in self.ears.feed(samples):
+                if n != self._round:                       # the key was pressed meanwhile
+                    break
+                self._on(heard)
+
+    def _on(self, heard) -> None:
+        if self._skip and heard.kind != "keyword":
+            self._skip = heard.kind != "sentence"
+            return
+        if self.busy:
+            kind = (("pause" if heard.text == "暂停" else "stop") if heard.kind == "keyword"
+                    else quick_command(heard.text, running=True))
+            if kind:
+                self._skip = heard.kind != "sentence"
+                return self._halt(kind, heard.text)
+        if heard.kind == "partial":
+            self.show("hearing", heard.text)
+        elif heard.kind == "sentence":
+            self._sentence(heard.text)
+
+    def _halt(self, kind: str, words: str) -> None:
+        if self._stopped:                                  # both listeners and every partial text report it
+            return
+        self._stopped = True
+        if kind == "stop":
+            self.ctl.emergency_stop(OWN_WORDS)
+        else:
+            self.ctl.safety.pause(OWN_WORDS)
+        self._drop_waiting()
+        self.show("halted", words)
+
+    def _sentence(self, raw: str) -> None:
+        text = normalize(raw).text.strip(" ，,。.")
+        if not text:
+            return
+        if quick_command(text):          # nothing is running: this ends an open question at most
+            self._question = None
+            return
+        if GO_ON.match(text):
+            self._need_go_on, self._go_on = False, True
+            self.show("said", text)
+            return
+        if self._need_go_on:
+            self.show("waiting", f"没有执行“{text}”。你接管过，说“继续”我再接着听指令")
+            return
+        self.show("said", text)
+        try:
+            self._todo.put_nowait(text)
+        except queue.Full:
+            self.show("waiting", f"等着做的已经有 {MAX_WAITING} 件，没有记下“{text}”")
+
+    # ------------------------------------------------------------ doing
+    def _ready(self) -> bool:
+        """Between tasks the user works normally with mouse and keyboard, which the executor books as a takeover.
+        A new command clears that, and a halt by voice. A halt by hotkey needs a clear "go on" first."""
+        safety, allowed = self.ctl.safety, self._go_on
+        self._go_on = False
+        if safety.state is SafetyState.RUNNING:
+            return True
+        by_voice = safety.reason == OWN_WORDS
+        by_hand = safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical")
+        if not (by_voice or by_hand or allowed):
+            return False
+        safety.reset() if safety.state is SafetyState.STOPPED else safety.resume()
+        return True
+
+    def _work(self) -> None:
+        while True:
+            text = self._todo.get()
+            if text is None or self._closing:
+                return
+            if self._need_go_on or not self._listening:
+                continue
+            if self._question:
+                text, self._question = f"{self._question}（补充：{text}）", None
+            self._stopped = False
+            if not self._ready():
+                self._need_go_on = True
+                self.show("waiting", f"没有执行“{text}”。你按过停止或暂停键，说“继续”我再接着听指令")
+                continue
+            self._busy.set()
+            self.show("doing", text)
+            try:
+                r = self.agent.run(text)
+            except Exception as e:  # noqa: BLE001 - one failed task must not end the conversation
+                self.show("result", f"出错了，已停下：{type(e).__name__}")
+                self.ctl.emergency_stop("task crashed")
+                self._need_go_on = True
+                continue
+            finally:
+                self._busy.clear()
+            if r.status == "ask":
+                self._question = text
+            if self.ctl.safety.state is not SafetyState.RUNNING and not self._stopped:
+                self._need_go_on = True                    # hands on the mouse, or a hotkey: the user is in charge
+                self._drop_waiting()
+            self.show("result", r.message)
+            if self._need_go_on:
+                self.show("waiting", "你接管了。说“继续”，我再接着听指令")

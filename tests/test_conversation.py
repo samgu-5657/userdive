@@ -1,0 +1,227 @@
+"""Mock tests for the running conversation: scripted ears, a fake agent, no microphone, no model, no input."""
+from __future__ import annotations
+
+import threading
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from agent import TaskResult, quick_command
+from executor.safety import SafetyState
+from speech.conversation import GO_ON, Conversation
+from speech.ears import Heard
+
+
+def until(check, timeout_s=3.0):
+    end = time.monotonic() + timeout_s
+    while not check():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.002)
+
+
+class Safety:
+    def __init__(self):
+        self.state, self.reason, self.log = SafetyState.RUNNING, None, []
+
+    def _set(self, state, reason=None):
+        self.state, self.reason = state, reason
+        self.log.append(state.value)
+
+    def pause(self, reason): self._set(SafetyState.PAUSED, reason)
+    def takeover(self, reason): self._set(SafetyState.TAKEOVER, reason)
+    def resume(self): self._set(SafetyState.RUNNING)
+    def reset(self): self._set(SafetyState.RUNNING)
+
+
+class Source:
+    def __init__(self):
+        self.take, self.opened = None, 0
+
+    def start(self, callback):
+        self.take, self.opened = callback, self.opened + 1
+
+    def stop(self):
+        self.take = None
+
+
+class Ears:
+    """Each chunk of sound stands for a list of things heard."""
+
+    def __init__(self):
+        self.script, self.resets = [], 0
+
+    def reset(self):
+        self.resets += 1
+
+    def feed(self, samples):
+        return self.script.pop(0)
+
+
+@pytest.fixture
+def talk():
+    safety = Safety()
+    ctl = SimpleNamespace(safety=safety, emergency_stop=lambda reason: safety._set(SafetyState.STOPPED, reason))
+    ears, source, shown, done, gate = Ears(), Source(), [], [], threading.Event()
+    gate.set()
+    answers = {}
+
+    def run(text):
+        done.append(text)
+        while not gate.is_set() and safety.state is SafetyState.RUNNING:
+            time.sleep(0.002)
+        if safety.state is not SafetyState.RUNNING:
+            return TaskResult("stopped", "已停止")
+        return answers.get(text) or TaskResult("done", "完成")
+    c = Conversation(SimpleNamespace(run=run), ctl, ears, source, 16000, show=lambda k, t: shown.append((k, t)))
+
+    def say(*texts, kind="sentence"):
+        ears.script.append([Heard(kind, t) for t in texts])
+        source.take(np.zeros((800, 1), np.float32))
+        until(lambda: not ears.script)
+    t = SimpleNamespace(c=c, say=say, safety=safety, source=source, shown=shown, done=done, gate=gate, answers=answers,
+                        results=lambda: [x for k, x in shown if k == "result"], idle=lambda: until(lambda: not c.busy))
+    yield t
+    gate.set()
+    c.close()
+
+
+def test_one_press_listens_until_the_next_press(talk):
+    assert talk.source.opened == 0                                    # nothing is open before the first press
+    assert talk.c.toggle() is True
+    for i, text in enumerate(("打开记事本", "嗯，打开浏览器", "往下滑一点"), 1):
+        talk.say(text)
+        until(lambda: len(talk.results()) == i)
+        assert talk.c.listening and talk.source.take is not None      # still on after every task
+    assert talk.done == ["打开记事本", "打开浏览器", "往下滑一点"] and talk.source.opened == 1
+    assert talk.c.toggle() is False and talk.source.take is None
+
+
+def test_sentences_wait_their_turn_and_the_queue_is_short(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("第二件", "第三件", "第四件", "第五件")
+    assert any("没有记下“第五件”" in x for _, x in talk.shown)
+    talk.gate.set()
+    until(lambda: len(talk.results()) == 4)
+    assert talk.done == ["第一件", "第二件", "第三件", "第四件"]
+
+
+@pytest.mark.parametrize("kind,word,state", [("keyword", "停止", "stopped"), ("partial", "停", "stopped"),
+                                             ("sentence", "哎呀停下啊", "stopped"), ("keyword", "暂停", "paused"),
+                                             ("partial", "亭止", "stopped")])
+def test_stop_words_end_the_task_at_once_and_drop_what_waits(talk, kind, word, state):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("第二件")
+    talk.say(word, kind=kind)
+    talk.idle()
+    until(lambda: talk.results() == ["已停止"])
+    assert talk.safety.log == [state] and talk.done == ["第一件"]
+    if kind != "sentence":
+        talk.say("亭止")                                              # the rest of the same sentence is no command
+    talk.gate.set()
+    talk.say("第三件")                                                # talking goes on without another press
+    until(lambda: talk.done == ["第一件", "第三件"])
+    assert talk.c.listening
+
+
+def test_stop_words_do_nothing_while_nothing_runs(talk):
+    talk.c.toggle()
+    talk.say("停止", kind="keyword")
+    talk.say("停", "暂停一下")
+    assert talk.safety.log == [] and talk.done == []
+
+
+def test_after_a_takeover_only_go_on_helps(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("第二件")
+    talk.safety.takeover("physical mouse")
+    until(lambda: talk.results())
+    talk.gate.set()
+    talk.say("第三件")
+    assert talk.done == ["第一件"] and talk.safety.state is SafetyState.TAKEOVER
+    talk.say("继续吧")
+    talk.say("第四件")
+    until(lambda: talk.done == ["第一件", "第四件"])
+
+
+def test_using_the_mouse_between_tasks_is_no_takeover(talk):
+    talk.c.toggle()
+    talk.safety.takeover("physical mouse")
+    talk.say("第一件")
+    until(lambda: talk.results() == ["完成"])
+
+
+@pytest.mark.parametrize("halt", [lambda s: s._set(SafetyState.STOPPED, "emergency stop hotkey"),
+                                  lambda s: s.takeover("pause hotkey")])
+def test_a_hotkey_between_tasks_is_not_undone_by_the_next_sentence(talk, halt):
+    talk.c.toggle()
+    talk.say("第一件")
+    until(lambda: len(talk.results()) == 1)
+    halt(talk.safety)
+    talk.say("第二件")
+    until(lambda: any("说“继续”" in x for _, x in talk.shown))
+    assert talk.done == ["第一件"] and talk.safety.state is not SafetyState.RUNNING
+    talk.say("继续")
+    talk.say("第三件")
+    until(lambda: talk.done == ["第一件", "第三件"])
+
+
+def test_switching_off_forgets_what_waits(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("第二件")
+    talk.c.toggle()
+    talk.gate.set()
+    talk.idle()
+    time.sleep(0.05)
+    assert talk.done == ["第一件"]
+
+
+def test_an_answer_is_joined_to_the_question(talk):
+    talk.answers["帮我打开那个"] = TaskResult("ask", "打开哪个？")
+    talk.c.toggle()
+    talk.say("帮我打开那个")
+    until(lambda: talk.results() == ["打开哪个？"])
+    talk.say("记事本")
+    until(lambda: len(talk.done) == 2)
+    assert talk.done[1] == "帮我打开那个（补充：记事本）"
+    talk.answers["再打开那个"] = TaskResult("ask", "打开哪个？")
+    talk.say("再打开那个")
+    until(lambda: len(talk.results()) == 3)
+    talk.say("算了，取消")
+    talk.say("打开浏览器")
+    until(lambda: len(talk.done) == 4)
+    assert talk.done[3] == "打开浏览器"
+
+
+def test_a_crash_stops_the_executor_but_not_the_conversation(talk):
+    talk.answers["坏了"] = None
+    talk.c.agent = SimpleNamespace(run=lambda text: 1 / 0)
+    talk.c.toggle()
+    talk.say("坏了")
+    until(lambda: any("出错了" in x for x in talk.results()))
+    until(lambda: talk.safety.state is SafetyState.STOPPED)
+    assert talk.c.listening
+
+
+@pytest.mark.parametrize("text,yes", [("继续", True), ("好，继续吧", True), ("请继续执行任务", True), ("继续往下滑", False),
+                                      ("打开继续教育网站", False)])
+def test_go_on_words(text, yes):
+    assert bool(GO_ON.match(text)) is yes
+
+
+@pytest.mark.parametrize("text", ["挺好的", "听一下这首歌", "亭子很漂亮", "停车场在哪", "取消勾选开发票", "把停止两个字写上"])
+def test_eager_listening_still_ignores_ordinary_talk(text):
+    assert quick_command(text, running=True) is None

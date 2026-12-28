@@ -18,6 +18,10 @@ ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "s
 DANGEROUS = {"delete", "send", "pay"}
 SLOTS = {"folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
 REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction"}
+# The first slot of each kind: a step may be written short, ["open_url", "example.com"]. Half the words, half the wait.
+FIRST = {"open_app": "app", "open_url": "url", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
+         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "delete": "target", "send": "recipient",
+         "pay": "recipient"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
 COPIED = re.compile(r"\{copied(?: (\d+))?\}")            # where copied text goes: {copied}, or {copied 2} for the second
@@ -77,8 +81,9 @@ Kinds of steps ("intent") and their slots:
 - send: recipient, text, file, target
 - pay: recipient, amount, target
 
-Answer with one JSON object and nothing else:
-{"steps": [{"intent": "...", "slots": {...}}]}
+Answer with one JSON object without any spaces and nothing else. Each step is a list: the kind, the value of its first slot
+above, and only if there are more slots an object with them:
+{"steps":[["open_url","example.com"],["copy_text","价格"],["type_text","{copied}",{"target":"备注框"}],["save"]]}
 Use one step per action, in order, and nothing the user did not ask for.
 If something needed is missing or it is unclear what is meant ("open that thing", "delete it", "send it to him"),
 answer {"ask": "<one short question to the user, in the user's language>"} instead.
@@ -93,6 +98,17 @@ The first word is sometimes cut off or garbled ("b 浏览器", "闭记事本"). 
 opened or closed, ask. Never guess the verb.
 
 Command: """
+
+
+def _long(step):
+    """A step written short, as the object it stands for. Whatever does not fit stays as it is and is refused later."""
+    if not isinstance(step, list) or not step or step[0] not in FIRST:
+        return step
+    more = step[-1] if isinstance(step[-1], dict) else {}
+    values = step[1:-1] if isinstance(step[-1], dict) else step[1:]
+    if len(values) > 1 or (values and FIRST[step[0]] in more):
+        return None
+    return {"intent": step[0], "slots": {**({FIRST[step[0]]: values[0]} if values else {}), **more}}
 
 
 def parse_plan(raw: str) -> Plan:
@@ -118,7 +134,7 @@ def parse_plan(raw: str) -> Plan:
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise PlanError(f"a plan needs 1 to {MAX_STEPS} steps")
     out = []
-    for s in steps:
+    for s in map(_long, steps):
         if not isinstance(s, dict) or s.get("intent") not in ACTIONS or not isinstance(s.get("slots", {}), dict):
             raise PlanError("unknown kind of step")
         slots = {k: v for k, v in s.get("slots", {}).items() if v not in (None, "")}

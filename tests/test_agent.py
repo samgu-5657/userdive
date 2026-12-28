@@ -518,3 +518,22 @@ def test_back_to_the_browser_means_the_window_we_used(with_app, monkeypatch):
     ws.pop(0)                                        # it was closed: then any window will do
     r.ctl._apps.activate_application = lambda app: (r.env.windows.known[1], {"method": "fake"})
     assert r.agent.run("切回浏览器").status == "done" and r.hands.window == 1
+
+
+def test_steps_may_be_written_short():
+    raw = '{"steps":[["open_url","example.com"],["copy_text","价格"],["type_text","{copied}",{"target":"备注框"}],["save"],["click",{"target":"好"}]]}'
+    assert parse_plan(raw).steps == (Step("open_url", {"url": "example.com"}), Step("copy_text", {"target": "价格"}),
+                                     Step("type_text", {"text": "{copied}", "target": "备注框"}), Step("save", {}), Step("click", {"target": "好"}))
+    for bad in ('["click"]', '["click","a","b"]', '["click","a",{"target":"b"}]', '["format_disk","c"]', '["open_app",["x"]]', '[]', '"save"',
+                '["click","a",{"args":"--evil"}]'):
+        with pytest.raises(PlanError):
+            parse_plan('{"steps":[' + bad + ']}')
+
+
+def test_the_title_is_read_when_it_has_settled(rig, monkeypatch):
+    r, now = rig(["刷新"]), [0.0]
+    monkeypatch.setattr(hands_module.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(hands_module.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(r.hands, "_title", lambda hwnd: "正在打开" if now[0] < 0.3 else "无法访问此页面")
+    r.hands.settle_s = 1.0
+    assert r.hands._settled_title(1) == "无法访问此页面" and 0.6 < now[0] < 0.8          # not the whole second

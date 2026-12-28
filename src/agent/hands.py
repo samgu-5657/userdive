@@ -278,6 +278,8 @@ class Hands:
         if text is None:
             return failed("要写的内容还没有抄到，没有写入")
         s = {**s, "text": text}
+        if re.fullmatch(r"(?:那个|这个|一个)?(?:新的?|新建的?)?(?:记事本|笔记本?|文本)?(?:里面?|文件|文档|窗口|笔记)*", s.get("target", "x")):
+            del s["target"]                  # "into the new note": that is the note itself, not a field on a page
         if "target" in s:
             return self._fill(s["target"], text)
         if "app" in s and self._app_id(s["app"]) != "notepad":
@@ -331,13 +333,23 @@ class Hands:
             return False
         if not self._wait(shown):
             return Outcome("unsure", f"已让浏览器打开 {url}，但没能在地址栏里确认")
-        time.sleep(self.settle_s)
-        title = self._title(hwnd)
+        title = self._settled_title(hwnd)
         if ERROR_PAGE.search(title):
             return failed(f"网页没有正常打开，窗口显示“{title[:60]}”")
         if not self._focus(hwnd):            # a page nobody sees is not what was asked for
             return Outcome("unsure", f"已打开 {url}，但浏览器不在最前面")
         return Outcome("done", f"已打开 {url}")
+
+    def _settled_title(self, hwnd: int) -> str:
+        """The window's title once it has not changed for a moment (an error page announces itself there)."""
+        end = time.monotonic() + self.settle_s
+        title, since = self._title(hwnd), time.monotonic()
+        while time.monotonic() < end and time.monotonic() - since < 0.35:
+            time.sleep(0.05)
+            now = self._title(hwnd)
+            if now != title:
+                title, since = now, time.monotonic()
+        return title
 
     def _switch_window(self, s) -> Outcome:
         name = s.get("app") or s.get("target") or ""

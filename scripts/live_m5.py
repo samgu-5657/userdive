@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "tests" / "live_actions")]
 
 from agent import Agent, Approver, Hands, Interpreter, Reader  # noqa: E402
-from executor import ExecutorConfig, ExecutorController, SafetyState, win32  # noqa: E402
+from executor import SafetyState, win32  # noqa: E402
+from executor.separate import SeparateExecutor  # noqa: E402
 from live_tasks import clean_up, evidence  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
 from model_client import LocalModelClient  # noqa: E402
@@ -240,8 +241,10 @@ class Desk:
         self.asked: list[str] = []
         # Stands for the user: agrees to the one question that is expected (the button that was renamed), refuses all others.
         self.approver = Approver(lambda what, *x: self.asked.append(what) or ("下一步" in what and what.endswith("改点“继续”")))
-        self.ctl = ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=self.approver)
         self.profile = Path(tempfile.mkdtemp(prefix=f"lca_edge_{uuid.uuid4().hex}_"))
+        self.ctl = ctl = SeparateExecutor.start(confirm=self.approver, app_args={
+            "edge": [f"--user-data-dir={self.profile / 'profile'}", *ISOLATED_ARGS["edge"]],
+            "vscode": [f"--user-data-dir={self.profile / 'code'}", *ISOLATED_ARGS["vscode"]]})
         self.folder = Path.home() / "Documents" / f"LCA_test_{uuid.uuid4().hex[:8]}"
         self.site, self.front, self.began, self.hands, self.agent = site, win32.foreground(), time.perf_counter(), None, None
         self.ready = self._prepare(ctl, client)
@@ -249,10 +252,6 @@ class Desk:
     def _prepare(self, ctl, client) -> str | None:
         if not self.notepad_left_open and ctl.is_application_running("notepad").data.get("running") is not False:
             return "Notepad is running: close its window first; nothing was done"
-        spec = ctl._apps.specs["edge"]
-        ctl._apps.specs["edge"] = dataclasses.replace(spec, args=[f"--user-data-dir={self.profile / 'profile'}", *ISOLATED_ARGS["edge"]])
-        code = ctl._apps.specs["vscode"]
-        ctl._apps.specs["vscode"] = dataclasses.replace(code, args=[f"--user-data-dir={self.profile / 'code'}", *ISOLATED_ARGS["vscode"]])
         if ctl.start_hotkeys().errors:
             return "the emergency stop hotkey is not available; nothing was done"
         self.folder.mkdir(parents=True)

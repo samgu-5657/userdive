@@ -17,7 +17,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent import Agent, Approver, Hands, Interpreter, Reader, TaskResult  # noqa: E402
-from executor import ExecutorConfig, ExecutorController, SafetyState  # noqa: E402
+from executor import SafetyState  # noqa: E402
+from executor.separate import SeparateExecutor  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
 from model_client import LocalModelClient  # noqa: E402
 
@@ -82,7 +83,7 @@ def main() -> int:
     client = LocalModelClient()
     interpreter = Interpreter(client, quick=True)
     approver = Approver(ask_user)
-    ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
+    ctl = SeparateExecutor.start(confirm=approver)           # stops and takeovers work even if this program hangs
     try:
         hands = Hands(ctl, Locator(VisionGrounder(client, MUSE), repicker=Chooser(client, max_tokens=500, effort="low")),
                       approver, FOLDER, reader=Reader(client), spare=Path.home() / "Desktop" / "LCA")

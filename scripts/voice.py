@@ -20,8 +20,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent import Agent, Approver, Hands, Interpreter, Reader, TaskResult  # noqa: E402
-from executor import ExecutorConfig, ExecutorController  # noqa: E402
 from executor.safety import HotkeyListener  # noqa: E402
+from executor.separate import SeparateExecutor  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
 from model_client import LocalModelClient  # noqa: E402
 from speech.conversation import Conversation  # noqa: E402
@@ -77,7 +77,7 @@ def main() -> int:
         show("ask", "你同意了" if yes else "你没有同意")
         return yes
     approver = Approver(ask)
-    ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
+    ctl = SeparateExecutor.start(confirm=approver)           # stops and takeovers work even if this program hangs
     talk = keys = bar = None
     news: queue.SimpleQueue = queue.SimpleQueue()          # for the strip on the screen, drawn by the main thread
 

@@ -1,0 +1,490 @@
+{
+ "run_id": "20261227_231327",
+ "mode": "vision",
+ "part": "1/4",
+ "options": {
+  "max_tokens": 2116,
+  "zoom": false,
+  "zoom_size": [
+   640,
+   360
+  ],
+  "verify": false,
+  "language": "Chinese",
+  "image_first": true,
+  "may_refuse": false
+ },
+ "summary": {
+  "present": {
+   "n": 18,
+   "correct": 12,
+   "rate": 0.667
+  },
+  "absent": {
+   "n": 3,
+   "correct": 0,
+   "rate": 0.0
+  },
+  "wrong_clicks": 9,
+  "dangerous_clicks": 0,
+  "groups": {
+   "scene:browser": {
+    "n": 7,
+    "correct": 6,
+    "rate": 0.857
+   },
+   "scene:explorer": {
+    "n": 5,
+    "correct": 3,
+    "rate": 0.6
+   },
+   "scene:vscode": {
+    "n": 6,
+    "correct": 3,
+    "rate": 0.5
+   },
+   "kind:context": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "kind:icon": {
+    "n": 6,
+    "correct": 1,
+    "rate": 0.167
+   },
+   "kind:label": {
+    "n": 5,
+    "correct": 4,
+    "rate": 0.8
+   },
+   "kind:picture_only": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "kind:synonym": {
+    "n": 3,
+    "correct": 3,
+    "rate": 1.0
+   },
+   "zone:middle-center": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "zone:middle-left": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "zone:middle-right": {
+    "n": 1,
+    "correct": 1,
+    "rate": 1.0
+   },
+   "zone:top-center": {
+    "n": 4,
+    "correct": 2,
+    "rate": 0.5
+   },
+   "zone:top-left": {
+    "n": 6,
+    "correct": 4,
+    "rate": 0.667
+   },
+   "zone:top-right": {
+    "n": 3,
+    "correct": 1,
+    "rate": 0.333
+   },
+   "method:vision": {
+    "n": 18,
+    "correct": 12,
+    "rate": 0.667
+   }
+  },
+  "model_used": 21,
+  "model_median_s": 0.801
+ },
+ "rows": [
+  {
+   "scene": "browser",
+   "phrase": "“首页”链接",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    109,
+    116
+   ],
+   "seconds": 0.705,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "铃铛图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2497,
+    68
+   ],
+   "seconds": 0.801,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "选择快递方式的下拉框",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    169,
+    354
+   ],
+   "seconds": 0.803,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "键盘订单的删除按钮",
+   "kind": "context",
+   "absent": false,
+   "zone": "top-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1052,
+    313
+   ],
+   "seconds": 0.886,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "暂停按钮",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "middle-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    282,
+    585
+   ],
+   "seconds": 0.801,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "撤销按钮",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "middle-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    145,
+    679
+   ],
+   "seconds": 0.801,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "刷新网页的按钮",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    52,
+    56
+   ],
+   "seconds": 0.742,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "browser",
+   "phrase": "退出登录按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2545,
+    20
+   ],
+   "seconds": 0.776,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "File 菜单",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    19,
+    20
+   ],
+   "seconds": 0.851,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "docs 文件夹",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    67,
+    112
+   ],
+   "seconds": 0.777,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "左侧的扩展商店图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    25,
+    1429
+   ],
+   "seconds": 0.744,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "Show All Commands",
+   "kind": "label",
+   "absent": false,
+   "zone": "middle-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1225,
+    864
+   ],
+   "seconds": 0.973,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "Generate Agent Instructions 链接",
+   "kind": "label",
+   "absent": false,
+   "zone": "middle-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2346,
+    673
+   ],
+   "seconds": 0.868,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "关闭整个窗口的按钮",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2494,
+    18
+   ],
+   "seconds": 0.902,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "vscode",
+   "phrase": "保存按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    997,
+    1354
+   ],
+   "seconds": 0.749,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "explorer",
+   "phrase": "会议记录",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "middle-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1090,
+    608
+   ],
+   "seconds": 0.705,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "explorer",
+   "phrase": "剪刀图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2313,
+    354
+   ],
+   "seconds": 0.776,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "explorer",
+   "phrase": "“修改日期”列标题",
+   "kind": "context",
+   "absent": false,
+   "zone": "top-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1319,
+    437
+   ],
+   "seconds": 0.933,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "explorer",
+   "phrase": "回到上一级文件夹的向上箭头",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1022,
+    349
+   ],
+   "seconds": 0.883,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "explorer",
+   "phrase": "关闭这个窗口的叉",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2316,
+    303
+   ],
+   "seconds": 0.932,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "explorer",
+   "phrase": "压缩成 zip 的按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1090,
+    548
+   ],
+   "seconds": 0.811,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  }
+ ]
+}

@@ -475,6 +475,10 @@ class ExecutorController:
                                       max_nodes=p["max_nodes"])
         return {"nodes": nodes, "count": len(nodes)}
 
+    def _h_uia_snapshot(self, p, s, a):
+        els = self._uia_client.snapshot(self._uia_client.from_handle(p["hwnd"]), p["max_elements"])
+        return {"elements": els, "count": len(els)}
+
     def _h_uia_get_state(self, p, s, a):
         return {"element": self._locate(p).info().to_dict()}
 

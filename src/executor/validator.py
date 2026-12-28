@@ -104,7 +104,7 @@ class ActionValidator:
                 raise ValidationError("hotkey.keys must be a list of 1-4 key names")
             for k in keys:
                 self._key(k)
-        if spec.category == "uia" and name not in ("uia_find", "uia_tree"):
+        if spec.category == "uia" and name not in ("uia_find", "uia_tree", "uia_snapshot"):
             if not any(p.get(k) for k in ("name", "automation_id", "control_type", "class_name")):
                 raise ValidationError(f"{name}: locator needs name, automation_id, control_type or class_name")
         if name == "launch_application" and self.apps is not None:

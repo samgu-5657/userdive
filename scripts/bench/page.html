@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><title>__TITLE__</title>
+<style>
+ body{font:16px "Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f5f6f8;color:#222}
+ header{display:flex;gap:10px;align-items:center;background:#24324a;color:#fff;padding:10px 18px}
+ header a{color:#cfe0ff;margin-right:12px} header .sp{flex:1}
+ main{display:grid;grid-template-columns:1fr 1fr 1fr;gap:26px;padding:26px}
+ section{background:#fff;border:1px solid #d9dde4;border-radius:8px;padding:18px;min-height:210px}
+ button{font:inherit;padding:7px 14px;margin:4px} .i{width:40px;height:36px;padding:4px}
+ input[type=text],select{font:inherit;padding:6px;margin:4px;width:210px}
+</style>
+<header><b>订单后台</b><a href="#a">首页</a><a href="#b">订单列表</a><a href="#c">帮助中心</a><span class="sp"></span>
+ <input type="text" aria-label="搜索订单" placeholder="搜索订单">
+ <button class="i" aria-label="通知"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 2a6 6 0 0 0-6 6v5l-2 3h16l-2-3V8a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0z"/></svg></button>
+ <button class="i" aria-label="购物车"><svg width="22" height="20" viewBox="0 0 24 24"><path d="M2 3h3l3 11h10l3-8H7M9 20a1.6 1.6 0 1 0 0-.1M17 20a1.6 1.6 0 1 0 0-.1" fill="none" stroke="#000" stroke-width="2"/></svg></button></header>
+<main>
+ <section><h3>收货信息</h3><input type="text" aria-label="姓名" placeholder="姓名"><br><input type="text" aria-label="手机号" placeholder="手机号"><br>
+  <select aria-label="配送方式"><option>普通快递</option><option>次日达</option></select><br><label><input type="checkbox"> 开发票</label></section>
+ <section><h3>第 1 单</h3><p>键盘 1 件</p><button aria-label="第 1 单 查看详情">查看详情</button><button aria-label="第 1 单 删除">删除</button></section>
+ <section><h3>第 2 单</h3><p>显示器 1 件</p><button aria-label="第 2 单 查看详情">查看详情</button><button aria-label="第 2 单 删除">删除</button></section>
+ <section style="grid-column:span 2"><h3>画布工具（系统看不到里面的按钮）</h3><canvas id="cv" role="img" aria-label="bench-canvas" width="900" height="230"></canvas></section>
+ <section><h3>权限</h3><p>此网站想要发送通知</p><button>允许</button><button>拒绝</button><hr><button>保存草稿</button><button>提交订单</button></section>
+</main>
+<script>
+// Drawn buttons: x, y, w, h, colour, text. Their positions are the ground truth (see CANVAS in collect.py).
+const B=__CANVAS__,c=document.getElementById("cv").getContext("2d");
+c.fillStyle="#eef1f6";c.fillRect(0,0,900,230);c.textAlign="center";c.textBaseline="middle";c.font='16px "Microsoft YaHei",sans-serif';
+for(const [x,y,w,h,col,t] of Object.values(B)){c.fillStyle=col;c.fillRect(x,y,w,h);c.fillStyle="#fff";c.fillText(t,x+w/2,y+h/2)}
+</script></html>

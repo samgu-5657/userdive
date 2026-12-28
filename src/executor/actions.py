@@ -92,6 +92,8 @@ ACTIONS: dict[str, ActionSpec] = {s.name: s for s in [
                            "max_results": P(int, False, 100, min=1, max=2000)}, side_effect=False, risk="low"),
     _a("uia_tree", "uia", {"hwnd": P(int), "max_depth": P(int, False, 5, min=0, max=30),
                            "max_nodes": P(int, False, 300, min=1, max=5000)}, side_effect=False, risk="low"),
+    _a("uia_snapshot", "uia", {"hwnd": P(int), "max_elements": P(int, False, 3000, min=1, max=20000)},
+       side_effect=False, risk="low"),
     _a("uia_get_state", "uia", LOCATOR, side_effect=False, risk="low"),
     _a("uia_get_text", "uia", {**LOCATOR, "max_length": P(int, False, 100000, min=1, max=10_000_000)},
        side_effect=False, risk="low"),

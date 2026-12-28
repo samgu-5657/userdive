@@ -60,6 +60,7 @@ PATTERN_AVAILABLE_PROPS = {"Invoke": 30031, "Value": 30043, "SelectionItem": 300
                            "RangeValue": 30033, "Window": 30044, "LegacyIAccessible": 30090}
 P_NAME, P_CONTROL_TYPE, P_AUTOMATION_ID, P_CLASS_NAME = 30005, 30003, 30011, 30012
 P_VALUE, P_VALUE_READONLY = 30045, 30046
+P_RECT, P_ENABLED, P_OFFSCREEN = 30001, 30010, 30022
 TREE_SCOPE = {"children": 2, "descendants": 4, "subtree": 7}
 
 
@@ -329,6 +330,31 @@ class UIAClient:
             raise ElementNotAvailableError(f"FindAll failed: {e}") from e
         n = arr.Length if arr else 0
         return [UIAElement(arr.GetElement(i), self) for i in range(min(n, max_results))]
+
+    def snapshot(self, root: UIAElement, max_elements: int = 3000) -> list[dict]:
+        """Every on-screen element below root in one cross-process call (find_all + info() needs ~12 per element)."""
+        req = self.raw.CreateCacheRequest()
+        for pid in (P_NAME, P_CONTROL_TYPE, P_AUTOMATION_ID, P_CLASS_NAME, P_RECT, P_ENABLED, P_OFFSCREEN):
+            req.AddProperty(pid)
+        try:
+            arr = root.ptr.FindAllBuildCache(TREE_SCOPE["subtree"], self.raw.CreateTrueCondition(), req)
+        except COMError as e:
+            raise ElementNotAvailableError(f"FindAllBuildCache failed: {e}") from e
+        out = []
+        for i in range(min(arr.Length if arr else 0, max_elements)):
+            try:
+                e = arr.GetElement(i)
+                r = e.CachedBoundingRectangle
+                if e.CachedIsOffscreen or r.right <= r.left or r.bottom <= r.top:
+                    continue
+                ct = int(e.CachedControlType)
+                out.append({"name": e.CachedName or "", "control_type": CONTROL_TYPES.get(ct, f"Unknown({ct})"),
+                            "automation_id": e.CachedAutomationId or "", "class_name": e.CachedClassName or "",
+                            "rect": [int(r.left), int(r.top), int(r.right), int(r.bottom)],
+                            "enabled": bool(e.CachedIsEnabled)})
+            except (COMError, OSError, ValueError):
+                continue                                  # the element vanished meanwhile
+        return out
 
     def find_first(self, root: UIAElement, *, name: str | None = None, automation_id: str | None = None,
                    control_type: str | int | None = None, class_name: str | None = None, index: int = 0,

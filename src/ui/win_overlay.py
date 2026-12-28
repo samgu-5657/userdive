@@ -36,3 +36,26 @@ def apply_click_through_no_activate(hwnd: int, user32: Any | None = None) -> boo
     updated = compute_overlay_exstyle(current)
     set_long(root_hwnd, GWL_EXSTYLE, updated)
     return True
+
+
+def bring_to_front(hwnd: int, user32: Any | None = None, kernel32: Any | None = None) -> bool:
+    """Give our own window the keyboard. Windows refuses that to a program working in the background, unless it shares
+    the input state of the window in front for a moment. Sends no input. Returns whether it worked."""
+    if user32 is None or kernel32 is None:
+        if sys.platform != "win32":
+            return False
+        import ctypes
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    root = int(user32.GetAncestor(hwnd, GA_ROOT) or hwnd)
+    front = user32.GetForegroundWindow()
+    if front == root:
+        return True
+    ours, theirs = kernel32.GetCurrentThreadId(), user32.GetWindowThreadProcessId(front, None) if front else 0
+    joined = bool(theirs and theirs != ours and user32.AttachThreadInput(ours, theirs, True))
+    try:
+        user32.BringWindowToTop(root)
+        user32.SetForegroundWindow(root)
+    finally:
+        if joined:
+            user32.AttachThreadInput(ours, theirs, False)
+    return user32.GetForegroundWindow() == root

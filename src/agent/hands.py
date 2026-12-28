@@ -19,6 +19,7 @@ from locator import Location
 from locator.match import clean
 
 from .plan import COPIED, Step, quoted, web_address
+from .project import asks_for_trust, describe, editor_says, look_through, report
 from .reading import inside, page_area
 
 PROCESSES = {"notepad": "notepad.exe", "edge": "msedge.exe", "chrome": "chrome.exe", "vscode": "code.exe"}
@@ -436,6 +437,47 @@ class Hands:
         if not self._wait(lambda: self._tabs(hwnd) == before - 1, 3.0):
             return Outcome("unsure", "已让浏览器关闭这个网页，但没能确认")
         return Outcome("done", "已关闭这个网页，其他标签页还在")
+
+    def _folder(self, name: str) -> tuple[Path | None, str]:
+        """A folder of that name on the desktop, in the documents or the downloads (where the executor may look)."""
+        given = Path(name.strip().strip('"“”'))
+        if given.is_absolute():
+            return (given, "") if given.is_dir() and self._read("file_list", path=str(given), limit=1) is not None else (None, "没有这个文件夹，或者它不在我能看的地方")
+        hits = []
+        for root in self.ctl.config.file_roots:
+            entries = (self._read("file_list", path=str(Path(root).expanduser()), limit=2000) or {}).get("entries", [])
+            hits += [Path(e["path"]) for e in entries if e["is_dir"] and e["name"].lower() == str(given).lower()]
+        if len(hits) != 1:
+            return None, "桌面、文档和下载里都没有这个名字的文件夹" if not hits else f"有 {len(hits)} 个文件夹都叫这个名字，请说完整路径"
+        return hits[0], ""
+
+    def _check_project(self, s) -> Outcome:
+        """Open the folder in VS Code, read its problem count, and look through the files. Nothing is changed or run."""
+        folder, why = self._folder(s["folder"])
+        if folder is None:
+            return failed(f"不能检查“{s['folder']}”：{why}")
+        r = self.ctl.launch_application("vscode", [str(folder)])
+        if not r.success or not r.data.get("hwnd"):
+            return failed(f"没能用 VS Code 打开它：{r.error or '没有出现窗口'}")
+        self.window = self.used["vscode"] = hwnd = r.data["hwnd"]
+        shown = self._wait(lambda: folder.name.lower() in self._title(hwnd).lower())
+        facts, seen = look_through(folder), {}
+
+        def count() -> bool:
+            els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+            seen["trust"] = asks_for_trust(els)
+            now = editor_says(els)
+            steady, seen["says"] = now is not None and now == seen.get("says"), now
+            return steady or seen["trust"]
+        self._wait(count, poll_s=1.0)            # its checks need a moment: the same answer twice in a row
+        editor = None if seen.get("trust") else seen.get("says")
+        text = report(facts, describe(self.reader.client, facts) if self.reader else "", editor)
+        self.copied.append(text)
+        if seen.get("trust"):
+            return Outcome("unsure", text + "VS Code 在问你是否信任这个文件夹，这个要你自己决定。")
+        if not shown or editor is None:
+            return Outcome("unsure", text + ("没能读到 VS Code 的问题数。" if shown else "没能确认 VS Code 打开的是这个文件夹。"))
+        return Outcome("done", text)
 
     def _scroll(self, s) -> Outcome:
         if self.window is None or not self._focus(self.window):

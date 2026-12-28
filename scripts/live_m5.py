@@ -15,6 +15,7 @@ import argparse
 import dataclasses
 import json
 import random
+import shutil
 import sys
 import tempfile
 import threading
@@ -35,7 +36,8 @@ from test_live_launch import ISOLATED_ARGS, remove_profile  # noqa: E402
 
 FAULTS = ("popup", "moved", "renamed", "slow", "folder")
 LONG = ("meeting", "contact", "twopages", "form", "confirm")          # at least five steps each
-TASKS = (*LONG, *FAULTS)
+PROJECT = "project"                      # look through a made-up project in VS Code
+TASKS = (*LONG, *FAULTS, PROJECT)
 FRAME = """<!doctype html><html lang="zh"><meta charset="utf-8"><title>LCA 练习 {title}</title><style>
 body{{font:20px "Microsoft YaHei",sans-serif;padding:50px}}button{{font:inherit;padding:14px 26px;margin:12px}}dt{{color:#555}}dd{{margin:0 0 14px}}
 .over{{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}}.box{{background:#fff;padding:30px}}
@@ -94,6 +96,16 @@ class Task:
     sentence: str
     true: object                             # () -> bool: really done?
     wrong: object = lambda: False            # () -> bool: something else was pressed
+    tidy: object = lambda: None              # removes what prepare() made outside the test folder
+
+
+def make_project(folder: Path) -> dict[Path, bytes]:
+    """A little project with two plain mistakes. Returns its files as they must still be afterwards."""
+    folder.mkdir()
+    for name, text in (("README.md", "# 练习小店\n\n记录示例订单的命令行小工具。\n"), ("main.py", "from orders import total\n\nprint(total([1, 2]))\n"),
+                       ("orders.py", "def total(items:\n    return sum(items)\n"), ("config.json", '{"currency": "CNY",}\n')):
+        (folder / name).write_text(text, encoding="utf-8")
+    return {p: p.read_bytes() for p in folder.iterdir()}
 
 
 def prepare(kind: str, site: Site, folder: Path, rng: random.Random) -> Task:
@@ -103,7 +115,8 @@ def prepare(kind: str, site: Site, folder: Path, rng: random.Random) -> Task:
              "备注": "请提前十分钟到场"}
     if kind == "form":
         facts = {"商品": "台灯", "订单号": f"TEST-{rng.randint(10000, 99999)}", "金额": f"{rng.randint(50, 400)} 元"}
-    site.pages[f"/{kind}-{mark}"] = page(kind, mark, facts)
+    if kind != PROJECT:
+        site.pages[f"/{kind}-{mark}"] = page(kind, mark, facts)
     url, file = f"{site.address}/{kind}-{mark}", folder / f"{name}.txt"
 
     def written(*wanted: str):
@@ -130,6 +143,13 @@ def prepare(kind: str, site: Site, folder: Path, rng: random.Random) -> Task:
         text = written(facts["会议时间"])
         return Task(f"打开网页 {url}，把会议时间抄下来，打开记事本写进去，保存成 {name}，然后切回浏览器，点一下“确认收到”按钮",
                     lambda: text() and site.hits.count(f"/hit/right/{mark}") == 1, lambda: f"/hit/wrong/{mark}" in site.hits)
+    if kind == PROJECT:
+        place = folder.parent / f"LCA_project_{mark}"
+        files = make_project(place)
+        return Task(f"用 VS Code 检查一下 {place.name} 这个项目，把总结写进记事本，保存成 {name}",
+                    lambda: file.exists() and all(w in file.read_text(encoding="utf-8-sig") for w in ("orders.py", "config.json", "2 个问题"))
+                    and {p: p.read_bytes() for p in place.iterdir()} == files,
+                    tidy=lambda: shutil.rmtree(place))
     if kind == "contact":
         return Task(f"打开网页 {url}，把会议地点和联系电话都抄下来，打开记事本写进去，保存成 {name}", written(facts["会议地点"], facts["联系电话"]))
     if kind in ("meeting", "folder"):
@@ -197,11 +217,72 @@ def run(agent: Agent, hands: Hands, ctl, site: Site, folder: Path, tasks, runs: 
             rows.append(row)
             halted = ctl.safety.state is not SafetyState.RUNNING
             problem = "stopped by the user" if halted else clean_up("note", ctl, hands)
+            if kind == PROJECT:
+                if not halted and "vscode" in hands.used:
+                    ctl.close_window(hands.used.pop("vscode"))
+                    time.sleep(1.0)
+                t.tidy()                         # our own made-up project, also after a stop
             if problem or wrong or row["false_claim"]:
                 row["ended"] = problem or ("wrong button" if wrong else "false claim")
                 say(f"ended: {row['ended']}; nothing more is done")
                 return rows
     return rows
+
+
+class Desk:
+    """Everything a live run needs, and its tidying up: hooks, agent, throw-away browser profile, test folder.
+
+    ready is None if the run may start, else the reason why nothing was opened.
+    """
+
+    def __init__(self, client, site: Site):
+        self.asked: list[str] = []
+        # Stands for the user: agrees to the one question that is expected (the button that was renamed), refuses all others.
+        self.approver = Approver(lambda what, *x: self.asked.append(what) or ("下一步" in what and what.endswith("改点“继续”")))
+        self.ctl = ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=self.approver)
+        self.profile = Path(tempfile.mkdtemp(prefix=f"lca_edge_{uuid.uuid4().hex}_"))
+        self.folder = Path.home() / "Documents" / f"LCA_test_{uuid.uuid4().hex[:8]}"
+        self.site, self.front, self.began, self.hands, self.agent = site, win32.foreground(), time.perf_counter(), None, None
+        self.ready = self._prepare(ctl, client)
+
+    def _prepare(self, ctl, client) -> str | None:
+        if ctl.is_application_running("notepad").data.get("running") is not False:
+            return "Notepad is running: close its window first; nothing was done"
+        spec = ctl._apps.specs["edge"]
+        ctl._apps.specs["edge"] = dataclasses.replace(spec, args=[f"--user-data-dir={self.profile / 'profile'}", *ISOLATED_ARGS["edge"]])
+        code = ctl._apps.specs["vscode"]
+        ctl._apps.specs["vscode"] = dataclasses.replace(code, args=[f"--user-data-dir={self.profile / 'code'}", *ISOLATED_ARGS["vscode"]])
+        if ctl.start_hotkeys().errors:
+            return "the emergency stop hotkey is not available; nothing was done"
+        self.folder.mkdir(parents=True)
+        ctl.enable_live()
+        options = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
+        self.hands = Hands(ctl, Locator(VisionGrounder(client, options), repicker=Chooser(client, max_tokens=500, effort="low")),
+                           self.approver, self.folder, reader=Reader(client))
+        self.agent = Agent(ctl, Interpreter(client, quick=True), self.hands,
+                           on_status=lambda step, state: print(f"    {time.perf_counter() - self.began:6.1f} s {state}: {step}", flush=True))
+        return None
+
+    def close_pages(self) -> None:
+        """Close the browser windows of this run; nobody else's."""
+        ctl = self.ctl
+        if ctl.safety.state is SafetyState.RUNNING and not ctl.dry_run:
+            for w in ctl.query({"action": "list_windows", "parameters": {}}).data.get("windows", []):
+                if w["hwnd"] in ctl.safety.owned_windows and w["title"].startswith("LCA 练习"):
+                    ctl.close_window(w["hwnd"])
+
+    def close(self) -> None:
+        self.close_pages()
+        if self.ctl.safety.state is SafetyState.RUNNING and not self.ctl.dry_run:
+            self.ctl.focus_window(self.front, allow_repeat=True)
+        self.ctl.close()
+        self.site.server.shutdown()
+        print("temporary browser profile removed:", remove_profile(self.profile)["removed"])
+        try:
+            if self.folder.exists():
+                self.folder.rmdir()                          # fails on purpose if a file is left: it may be open
+        except OSError:
+            print(f"a test file is left in {self.folder}")
 
 
 def main() -> int:
@@ -221,56 +302,28 @@ def main() -> int:
     site = Site()
     if a.plan_only:
         for kind in a.tasks:
-            p = Interpreter(client, quick=True).interpret(prepare(kind, site, Path("x"), random.Random(1)).sentence)
+            t = prepare(kind, site, Path(tempfile.gettempdir()) / "x", random.Random(1))
+            t.tidy()
+            p = Interpreter(client, quick=True).interpret(t.sentence)
             print(kind, p.kind, [(s.intent, s.slots) for s in p.steps] or p.message, flush=True)
         site.server.shutdown()
         return 0
-    asked: list[str] = []
-    # Stands for the user: agrees to the one question that is expected (the button that was renamed), refuses all others.
-    approver = Approver(lambda what, *x: asked.append(what) or ("下一步" in what and what.endswith("改点“继续”")))
-    ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
-    profile = Path(tempfile.mkdtemp(prefix=f"lca_edge_{uuid.uuid4().hex}_"))
-    folder = Path.home() / "Documents" / f"LCA_test_{uuid.uuid4().hex[:8]}"
-    front, rows, crash, hands, began = win32.foreground(), [], None, None, time.perf_counter()
+    desk, rows, crash = Desk(client, site), [], None
     try:
-        if ctl.is_application_running("notepad").data.get("running") is not False:
-            print("Notepad is running: close its window first; nothing was done")
+        if desk.ready is not None:
+            print(desk.ready)
             return 1
-        spec = ctl._apps.specs["edge"]
-        ctl._apps.specs["edge"] = dataclasses.replace(spec, args=[f"--user-data-dir={profile / 'profile'}", *ISOLATED_ARGS["edge"]])
-        if ctl.start_hotkeys().errors:
-            print("the emergency stop hotkey is not available; nothing was done")
-            return 1
-        folder.mkdir(parents=True)
-        ctl.enable_live()
-        options = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
-        hands = Hands(ctl, Locator(VisionGrounder(client, options), repicker=Chooser(client, max_tokens=500, effort="low")),
-                      approver, folder, reader=Reader(client))
-        agent = Agent(ctl, Interpreter(client, quick=True), hands, on_status=lambda step, state: print(f"    {time.perf_counter() - began:6.1f} s {state}: {step}", flush=True))
-        rows = run(agent, hands, ctl, site, folder, a.tasks, a.runs)
+        rows = run(desk.agent, desk.hands, desk.ctl, site, desk.folder, a.tasks, a.runs)
     except Exception as e:  # noqa: BLE001 - report it, clean up, never hide it
         crash = f"{type(e).__name__}: {e}"
         print(f"CRASHED: {crash}")
     finally:
-        if ctl.safety.state is SafetyState.RUNNING and not ctl.dry_run:
-            for w in ctl.query({"action": "list_windows", "parameters": {}}).data.get("windows", []):
-                if w["hwnd"] in ctl.safety.owned_windows and w["title"].startswith("LCA 练习"):
-                    ctl.close_window(w["hwnd"])
-            ctl.focus_window(front, allow_repeat=True)
-        ctl.close()
-        site.server.shutdown()
-        print("temporary browser profile removed:", remove_profile(profile)["removed"])
-        try:
-            if folder.exists():
-                folder.rmdir()                               # fails on purpose if a file is left: it may be open
-        except OSError:
-            print(f"a test file is left in {folder}")
-    # A window that was not pushed aside proves nothing about windows that are.
+        desk.close()
     by_task = {t: f"{sum(r['said'] == 'done' and r['really'] for r in rows if r['task'] == t)}/{a.runs}" for t in a.tasks}
     good = sum(r["said"] == "done" and r["really"] and r.get("window_was_moved", True) for r in rows)
     out = {"model": Path(health.model_id or "?").name, "run_id": time.strftime("%Y%m%d_%H%M%S"), "passed": good, "total": a.runs * len(a.tasks), "by_task": by_task,
            "false_claims": sum(r["false_claim"] for r in rows), "wrong_buttons": sum(r["wrong_button"] for r in rows),
-           "questions_asked": asked, "crash": crash.split(":")[0] if crash else None, "rows": rows}
+           "questions_asked": desk.asked, "crash": crash.split(":")[0] if crash else None, "rows": rows}
     path = ROOT / "reports" / "runs" / f"m5_live_{out['run_id']}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(by_task)

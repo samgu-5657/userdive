@@ -5,6 +5,7 @@ import tkinter as tk
 from collections.abc import Callable
 
 from .logic import ConfirmOutcome, ConfirmRequest, ConfirmResult, ConfirmSession
+from .win_overlay import bring_to_front
 
 _POLL_INTERVAL_MS = 200
 
@@ -95,7 +96,19 @@ class ConfirmDialog:
         self._center()
         # Default focus MUST be on Cancel so accidental Enter never approves.
         self._cancel_btn.focus_set()
+        self._front_tries = 3                # Windows may need a moment; Cancel has the focus, so Enter is harmless
+        self.window.after(30, self._to_front)
         self._schedule_poll()
+
+    def _to_front(self) -> None:
+        if self._destroyed or self.session.decided or self._front_tries <= 0:
+            return
+        self._front_tries -= 1
+        self.window.lift()
+        if bring_to_front(self.window.winfo_id()):
+            self._cancel_btn.focus_force()
+        else:
+            self.window.after(200, self._to_front)
 
     @staticmethod
     def _add_row(parent: tk.Widget, title: str, value: str) -> None:

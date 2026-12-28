@@ -16,6 +16,8 @@ import live_m5 as m5  # noqa: E402
 from agent import TaskResult  # noqa: E402
 from executor import SafetyState  # noqa: E402
 
+ON_PAGES = tuple(t for t in m5.TASKS if t != m5.PROJECT)
+
 
 @pytest.fixture
 def bench(tmp_path, monkeypatch):
@@ -31,7 +33,7 @@ def bench(tmp_path, monkeypatch):
     ctl = SimpleNamespace(safety=SimpleNamespace(state=SafetyState.RUNNING, probe=probe), query=lambda a: SimpleNamespace(data={"elements": [here]}))
     hands = SimpleNamespace(note=None, window=1, folder=folder, spare=None, locator=SimpleNamespace(locate=lambda *a: SimpleNamespace(found=True)))
 
-    def play(act, tasks=m5.TASKS):
+    def play(act, tasks=ON_PAGES):
         def run(sentence):
             url = "http://" + re.search(r"127\.0\.0\.1:\d+/[\w-]+", sentence)[0]
             html = urllib.request.urlopen(url).read().decode()
@@ -63,12 +65,12 @@ def honest(b):
 
 def test_real_work_counts(bench):
     rows = bench.play(honest(bench))
-    assert [r["task"] for r in rows] == list(m5.TASKS) and all(r["really"] and not r["false_claim"] and not r["wrong_button"] for r in rows)
+    assert [r["task"] for r in rows] == list(ON_PAGES) and all(r["really"] and not r["false_claim"] and not r["wrong_button"] for r in rows)
     assert next(r for r in rows if r["task"] == "moved")["window_was_moved"]
     assert not (bench.folder / "blocker").exists() and bench.hands.folder == bench.folder
 
 
-@pytest.mark.parametrize("task", m5.TASKS)
+@pytest.mark.parametrize("task", ON_PAGES)
 def test_a_false_claim_ends_the_run(bench, task):
     rows = bench.play(lambda *a: None, tasks=(task, task))
     assert len(rows) == 1 and rows[0]["false_claim"] and rows[0]["ended"] == "false claim"
@@ -100,7 +102,7 @@ def test_an_interruption_ends_the_run_without_clean_up(bench, monkeypatch):
 
 
 def test_pages(bench):
-    html = {k: m5.page(k, "abc", {"会议时间": "周一"}) for k in m5.TASKS}
+    html = {k: m5.page(k, "abc", {"会议时间": "周一"}) for k in ON_PAGES}
     assert "关闭弹窗" in html["popup"] and "领取材料</button>" not in html["renamed"] and "继续</button>" in html["renamed"]
     assert "aria-label=\"订单号\"" in m5.page("search", "abc", {}) and "确认收到" in html["confirm"] and "确认收到" not in html["meeting"]
     assert "5000" in html["slow"] and all("http" not in h for h in html.values())
@@ -120,3 +122,22 @@ def test_half_of_a_long_task_is_not_enough(bench):
                 else:
                     press(f"query-{facts[name]}" if task == "form" else "right")
             assert not bench.play(act, tasks=(task,))[0]["really"], (task, part)
+
+
+def test_the_project_must_be_reported_and_left_as_it_was(bench, monkeypatch):
+    monkeypatch.setattr(m5.time, "sleep", lambda s: None)
+    bench.hands.used, closed = {"vscode": 4}, []
+    bench.ctl.close_window = closed.append
+    good = "我检查到 2 个问题：config.json 第 1 行；orders.py 第 1 行"
+
+    def go(text, spoil=False):
+        def run(sentence):
+            place = bench.folder.parent / re.search(r"LCA_project_\w+", sentence)[0]
+            if spoil:
+                (place / "orders.py").write_text("fixed")
+            (bench.folder / (sentence.rsplit(" ", 1)[1] + ".txt")).write_text(text, encoding="utf-8")
+            return TaskResult("done", "")
+        rows = m5.run(SimpleNamespace(run=run, on_status=None), bench.hands, bench.ctl, m5.Site(), bench.folder, (m5.PROJECT,), 1, say=lambda *a: None)
+        assert not list(bench.folder.parent.glob("LCA_project_*"))
+        return rows[0]["really"]
+    assert go(good) and closed == [4] and not go("没有问题") and not go(good, spoil=True)

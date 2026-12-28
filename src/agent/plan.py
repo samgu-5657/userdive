@@ -14,10 +14,10 @@ from urllib.parse import urlsplit
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
-ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
-SLOTS = {"app", "url", "text", "target", "direction", "file", "recipient", "amount"}
-REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "type_text": "text", "click": "target", "scroll": "direction"}
+SLOTS = {"folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
+REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
 COPIED = re.compile(r"\{copied(?: (\d+))?\}")            # where copied text goes: {copied}, or {copied 2} for the second
@@ -45,6 +45,7 @@ class Step:
                 "type_text": f"写入文字（{len(s.get('text', ''))} 个字）", "save": f"保存{s.get('file', '')}",
                 "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
                 "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
+                "check_project": f"检查项目 {s.get('folder')}",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
 
@@ -70,6 +71,8 @@ Kinds of steps ("intent") and their slots:
 - switch_window: app or target
 - close: app (the window to close), or target "网页" for only the current web page or browser tab ("关闭这个网页"),
   or target "标签页" for the note just made. No slots: the current window
+- check_project: folder (its name). Opens it in VS Code, looks for problems and sums it up, all in one step, changing
+  nothing. {copied} then stands for the summary
 - delete: file or target
 - send: recipient, text, file, target
 - pay: recipient, amount, target
@@ -126,7 +129,7 @@ def parse_plan(raw: str) -> Plan:
             raise PlanError(f"{s['intent']} without {need}")
         if "direction" in slots and slots["direction"] not in DIRECTIONS:
             raise PlanError("bad direction")
-        copies = sum(o.intent == "copy_text" for o in out)
+        copies = sum(o.intent in ("copy_text", "check_project") for o in out)
         if any(not 1 <= int(n or copies) <= copies for n in COPIED.findall(slots.get("text", ""))):
             raise PlanError("text that was not copied before")
         out.append(Step(s["intent"], slots))
@@ -156,7 +159,7 @@ def web_address(url: str) -> str:
 
 # Only a goal is named and the way there has to be worked out. A long list of steps the user has already spelled out is
 # no such thing: measured on long tasks, planning it took 5 s without thinking, 28 s with much, and was no better.
-GOAL = re.compile(r"整理|比较|对比|分析|总结|归纳|规划|计划一下|安排一下|想办法|想个办法|想想|策略|怎么赢|玩|挑一?个|选出|找出|最(?:好|合适|便宜|划算|快)|检查一下|研究")
+GOAL = re.compile(r"整理|比较|对比|分析|总结|归纳|规划|计划一下|安排一下|想办法|想个办法|想想|策略|怎么赢|玩|挑一?个|选出|找出|最(?:好|合适|便宜|划算|快)|研究")
 
 
 # "那个" alone is vague, "那个刷新按钮" is not.
@@ -168,6 +171,8 @@ def depth(text: str) -> str:
     A quick answer that turns out unsure moves up to "some" by itself (Interpreter.interpret)."""
     own = re.sub(r"[“\"「].*?[”\"」]|写上?.*?(?=[，。]|$)", "", text)       # without what is only to be written down
     own = re.sub(r"(?<=.{10})[，,；;](.*?)它", r"，\1", own)                     # "copy the number, put it there": clear enough
+    if re.search(r"项目|代码|文件夹|vs ?code", own, re.I):         # looking through a project is a step of its own: nothing to work out
+        own = re.sub(r"分析|总结|研究", "", own)
     return "full" if GOAL.search(own) else "some" if VAGUE.search(own) else "none"
 
 

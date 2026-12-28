@@ -56,6 +56,7 @@
 ```
 .
 ├── README.md
+├── LICENSE                   Apache License 2.0
 ├── pyproject.toml            项目元数据、依赖、pytest 配置
 ├── requirements.txt          运行依赖
 ├── requirements-dev.txt      开发依赖（pytest）
@@ -333,4 +334,4 @@ UI-TARS-1.5 基于 Qwen2.5-VL，**输出的是发送给模型的那张缩放后�
 
 ## 许可证
 
-尚未选择许可证。在添加 `LICENSE` 文件之前，默认保留所有权利。
+本项目采用 [Apache License 2.0](LICENSE)。模型文件和第三方依赖不包含在本仓库中，各自适用其自己的许可证。

@@ -238,3 +238,25 @@ def test_go_on_words(text, yes):
 @pytest.mark.parametrize("text", ["挺好的", "听一下这首歌", "亭子很漂亮", "停车场在哪", "取消勾选开发票", "把停止两个字写上"])
 def test_eager_listening_still_ignores_ordinary_talk(text):
     assert quick_command(text, running=True) is None
+
+
+def test_understanding_starts_at_the_first_pause_and_only_once(talk):
+    ahead = []
+    talk.c.agent.think_ahead = ahead.append
+    talk.c.toggle()
+    talk.say("打开", kind="partial")
+    talk.say("打开浏览器", kind="partial")
+    assert ahead == []
+    for _ in range(40):
+        talk.say()
+    until(lambda: ahead)
+    time.sleep(0.05)
+    assert ahead == ["打开浏览器"] and talk.done == []
+    talk.say("打开浏览器")
+    until(lambda: talk.done == ["打开浏览器"])
+    for words in ("停止", "继续"):                      # not something to plan
+        talk.say(words, kind="partial")
+        for _ in range(40):
+            talk.say()
+    time.sleep(0.05)
+    assert ahead == ["打开浏览器"]

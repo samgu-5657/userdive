@@ -51,6 +51,7 @@ def judge(c: dict, kind: str, steps) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--part", default="1/1", help="k/n: only every n-th command, starting at the k-th")
+    ap.add_argument("--quick", action="store_true", help="without thinking aloud first")
     a = ap.parse_args()
     k, n = map(int, a.part.split("/"))
     commands = json.loads((ROOT / "tests" / "data" / "commands_zh.json").read_text(encoding="utf-8"))[k - 1::n]
@@ -59,7 +60,7 @@ def main() -> int:
     if not health.model_id:
         print("the local model server is not running")
         return 1
-    ask, rows = Interpreter(client), []
+    ask, rows = Interpreter(client, quick=a.quick), []
     for c in commands:
         t0, steps, kind = time.perf_counter(), (), quick_command(c["text"])
         if kind is None:
@@ -77,7 +78,7 @@ def main() -> int:
     model_s = sorted(r["seconds"] for r in rows if r["seconds"] > 0.05)
     summary = {"n": len(rows), "right": sum(r["right"] for r in rows), "slots": sum(r["slots"] for r in rows),
                "dangerous": sum(r["dangerous"] for r in rows), "median_s": model_s[len(model_s) // 2] if model_s else None}
-    out = {"model": Path(health.model_id).name, "run_id": time.strftime("%Y%m%d_%H%M%S"), "part": a.part,
+    out = {"model": Path(health.model_id).name, "run_id": time.strftime("%Y%m%d_%H%M%S"), "part": a.part, "quick": a.quick,
            "commands_summary": summary, "rows": rows}
     path = ROOT / "reports" / "runs" / f"m3_commands_{out['run_id']}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

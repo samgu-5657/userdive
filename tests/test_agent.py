@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -118,15 +119,16 @@ def rig(env, tmp_path, monkeypatch):  # noqa: F811
             if name == "screenshot":
                 cap = Capture(Image.new("RGB", (200, 400)), Region(0, 0, 200, 400), 0.0)
                 return ActionResult(True, name, 0.0, data={"capture": cap})
-            if name == "click":
-                x, y = action["parameters"]["x"], action["parameters"]["y"]
-                hit = next((e for e in page.elements if e.rect[0] <= x < e.rect[2] and e.rect[1] <= y < e.rect[3]), None)
-                env.probe.ctx = ElementContext(hit.name if hit else "", "Button", ["Test window"])
             r = real(action, **kw)
             if name == "click" and r.success and not dead:
                 page.elements.append(SimpleNamespace(name="已完成", rect=(10, 380, 90, 390)))
             return r
         monkeypatch.setattr(ctl, "execute", execute)
+
+        def under(x, y):                     # what Windows says is at that point: the control drawn last wins
+            hit = next((e for e in reversed(page.elements) if e.rect[0] <= x < e.rect[2] and e.rect[1] <= y < e.rect[3]), None)
+            return ElementContext(hit.name, "Button", ["Test window"]) if hit else None
+        monkeypatch.setattr(env.probe, "element_context_at", under)
         monkeypatch.setattr(env.windows, "get_window_bounds", lambda hwnd: {"hwnd": hwnd, "rect": [0, 0, 200, 400]})
         hands = Hands(ctl, Locator(), approver, tmp_path / "LCA", settle_s=0.0, wait_s=0.3)
         hands.window = 1
@@ -368,3 +370,65 @@ def test_closing_one_of_several_windows(with_app, monkeypatch):
     r.ctl._apps.activate_application = lambda app: pytest.fail("switched away from the window the task works in")
     r.ctl.safety.owned_windows.add(1)
     assert r.agent.run("关闭浏览器").status == "done" and r.closed() == [1]
+
+
+# ------------------------------------------------------------------ speed: answering at once, understanding early
+def test_quick_answers_think_only_when_needed():
+    save = steps(("save", {}))
+    for answers, asked, kind in (([json.dumps(save)[1:]], 1, "steps"), ([save], 1, "steps"), (["oops", save], 2, "steps"),
+                                 (['"ask": "哪个？"}', save], 2, "steps"), (['"ask": "哪个？"}', "oops"], 2, "ask"), (['"refuse": true}'], 1, "refuse")):
+        model = FakeModel(*answers)
+        assert Interpreter(model, quick=True).interpret("存一下").kind == kind and len(model.asked) == asked
+        assert model.asked[0] == "{" and "存一下" in model.asked[-1] if asked == 2 else model.asked == ["{"]
+
+
+def test_thinking_ahead_does_nothing_until_the_same_sentence_is_run(rig):
+    click, cancelled = steps(("click", {"target": "刷新"})), []
+    r = rig(["刷新"], click, click)
+
+    def stream(messages, **kw):
+        return SimpleNamespace(result=lambda: r.model.chat(messages), cancel=lambda: cancelled.append(1), cancelled=False)
+    r.model.stream_chat = stream
+    r.agent.think_ahead("点刷新")
+    r.agent.think_ahead("点刷新")
+    r.agent._ahead[1].result(5)
+    assert clicks(r.env) == 0 and len(r.model.asked) == 1
+    assert r.agent.run("点刷新").status == "done" and len(r.model.asked) == 1
+    r.agent.think_ahead("点刷")                       # the user went on speaking: this plan must not be used
+    r.agent._ahead[1].result(5)
+    r.model.answers.append(steps(("click", {"target": "帮助"})))
+    assert r.agent.run("点刷新旁边的帮助").status == "failed" and len(r.model.asked) == 3 and r.agent._ahead is None
+    wait = threading.Event()
+    r.agent.interpreter.guess = lambda text: (lambda: cancelled.append(1) or wait.set(), lambda: wait.wait(5) and None)
+    r.agent.think_ahead("点")
+    r.model.answers.append(click)
+    r.agent.run("点刷新")
+    assert cancelled == [1]                          # still running and of no use: stopped at once
+
+
+def test_a_guess_that_needs_thought_is_not_used(rig):
+    r = rig(["刷新"], '"ask": "哪个？"}', steps(("click", {"target": "刷新"})))
+    r.model.stream_chat = lambda m, **kw: SimpleNamespace(result=lambda: r.model.chat(m), cancel=lambda: None, cancelled=False)
+    r.agent.think_ahead("点刷新")
+    assert r.agent.run("点刷新").status == "done" and len(r.model.asked) == 2
+
+
+def test_three_levels_of_thinking():
+    from agent.plan import depth
+    for text, level in (("打开浏览器", "none"), ("点一下刷新按钮", "none"), ("写上“那个会议改到周五”", "none"), ("打开那个文件", "some"),
+                        ("把它关掉", "some"), ("如果记事本开着就关掉", "some"), ("打开 example.com，抄下时间，写进记事本，保存", "none"),
+                        ("写上整理房间，然后保存", "none"), ("帮我比较这几个网页的价格", "full"), ("想办法把桌面整理好", "full"), ("玩一局扫雷", "full")):
+        assert depth(text) == level, text
+    asked = []
+
+    def chat(messages, **kw):
+        asked.append((messages[-1]["role"] == "assistant", kw["extra"]["chat_template_kwargs"]["reasoning_effort"]))
+        return SimpleNamespace(content='{"ask": "哪个？"}')
+    Interpreter(SimpleNamespace(chat=chat), quick=True).interpret("打开浏览器")
+    assert asked == [(True, "low"), (False, "low")]                  # unsure: one level up, without being told
+    asked.clear()
+    Interpreter(SimpleNamespace(chat=chat), quick=True).interpret("打开那个文件")
+    assert asked == [(False, "low")]
+    asked.clear()
+    Interpreter(SimpleNamespace(chat=chat), quick=True).interpret("帮我比较两个网页的价格")
+    assert asked == [(False, "medium")]

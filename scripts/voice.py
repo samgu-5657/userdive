@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from agent import Agent, Approver, Hands, Interpreter, TaskResult  # noqa: E402
+from agent import Agent, Approver, Hands, Interpreter, Reader, TaskResult  # noqa: E402
 from executor import ExecutorConfig, ExecutorController  # noqa: E402
 from executor.safety import HotkeyListener  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
@@ -44,6 +44,9 @@ class PlanOnly:
 
     def __init__(self, agent: Agent):
         self.agent = agent
+
+    def think_ahead(self, text: str) -> None:
+        self.agent.think_ahead(text)
 
     def run(self, text: str) -> TaskResult:
         plan = self.agent.understand(text)
@@ -81,8 +84,8 @@ def main() -> int:
         print(f"[{LABEL[kind]}] {text}".ljust(70), end=end, flush=True)
     try:
         hands = Hands(ctl, Locator(VisionGrounder(client, MUSE), repicker=Chooser(client, max_tokens=500, effort="low")),
-                      approver, FOLDER)
-        agent = Agent(ctl, Interpreter(client, spoken=True), hands, on_status=lambda step, state: show("doing", step)
+                      approver, FOLDER, reader=Reader(client), spare=Path.home() / "Desktop" / "LCA")
+        agent = Agent(ctl, Interpreter(client, spoken=True, quick=True), hands, on_status=lambda step, state: show("doing", step)
                       if state == "running" else None)
         mic = Microphone()
         with tempfile.TemporaryDirectory() as tmp:

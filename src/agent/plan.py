@@ -12,13 +12,15 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from model_client import user_message
+from model_client.exceptions import ModelClientError
 
-ACTIONS = ("open_app", "open_url", "type_text", "save", "click", "scroll", "switch_window", "close", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
 SLOTS = {"app", "url", "text", "target", "direction", "file", "recipient", "amount"}
-REQUIRED = {"open_app": "app", "open_url": "url", "type_text": "text", "click": "target", "scroll": "direction"}
+REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "type_text": "text", "click": "target", "scroll": "direction"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
+COPIED = re.compile(r"\{copied(?: (\d+))?\}")            # where copied text goes: {copied}, or {copied 2} for the second
 SECRET = re.compile(r"密码|口令|验证码|动态码|password|passcode|captcha|one.?time code|\botp\b", re.I)
 
 
@@ -39,6 +41,7 @@ class Step:
     def describe(self) -> str:
         s = self.slots
         return {"open_app": f"打开{s.get('app')}", "open_url": f"打开网页 {s.get('url')}",
+                "copy_text": f"抄下{quoted(s.get('target', ''))}",
                 "type_text": f"写入文字（{len(s.get('text', ''))} 个字）", "save": f"保存{s.get('file', '')}",
                 "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
                 "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
@@ -58,7 +61,9 @@ PROMPT = """You turn one command of a computer user into JSON. You do not carry 
 Kinds of steps ("intent") and their slots:
 - open_app: app
 - open_url: url (exactly the address the user gave; never invent one)
-- type_text: text (exactly what to write), target (field to write into, only if named), app (only if named)
+- copy_text: target (which text to take from the current window, in the user's words). Its content is unknown to you
+- type_text: text (exactly what to write; {copied} stands for the text of the last copy_text, {copied 1}, {copied 2}
+  for the first, second), target (field to write into, only if named), app (only if named)
 - save: file (file name, only if named), app (only if named)
 - click: target (the control, in the user's words, with its position or colour), app (window, only if named)
 - scroll: direction (up, down, left or right)
@@ -120,6 +125,9 @@ def parse_plan(raw: str) -> Plan:
             raise PlanError(f"{s['intent']} without {need}")
         if "direction" in slots and slots["direction"] not in DIRECTIONS:
             raise PlanError("bad direction")
+        copies = sum(o.intent == "copy_text" for o in out)
+        if any(not 1 <= int(n or copies) <= copies for n in COPIED.findall(slots.get("text", ""))):
+            raise PlanError("text that was not copied before")
         out.append(Step(s["intent"], slots))
     return Plan("steps", tuple(out))
 
@@ -145,21 +153,69 @@ def web_address(url: str) -> str:
     return u
 
 
+# Only a goal is named and the way there has to be worked out. A long list of steps the user has already spelled out is
+# no such thing: measured on long tasks, planning it took 5 s without thinking, 28 s with much, and was no better.
+GOAL = re.compile(r"整理|比较|对比|分析|总结|归纳|规划|计划一下|安排一下|想办法|想个办法|想想|策略|怎么赢|玩|挑一?个|选出|找出|最(?:好|合适|便宜|划算|快)|检查一下|研究")
+
+
+# "那个" alone is vague, "那个刷新按钮" is not.
+VAGUE = re.compile(r"[那这][个些](?:东西|文件夹?|文档|人|地方|窗口|页面|网址|按钮|图标)?(?:里面?|上)?(?:吧|呢|了|看看|\s|[，。])*(?:$|关|删|打开|发)|它|他|她|刚才|刚刚|上次|上一个|昨天|之前的|原来的|如果|要是|除非|不然|否则|或者|还是|除了|别的|其他|怎么|哪")
+
+
+def depth(text: str) -> str:
+    """How much to think about this command: "none", "some" or "full". Read off the wording, so it costs no time.
+    A quick answer that turns out unsure moves up to "some" by itself (Interpreter.interpret)."""
+    own = re.sub(r"[“\"「].*?[”\"」]|写上?.*?(?=[，。]|$)", "", text)       # without what is only to be written down
+    return "full" if GOAL.search(own) else "some" if VAGUE.search(own) else "none"
+
+
 class Interpreter:
-    def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low", spoken: bool = False):
-        self.client, self.max_tokens = client, max_tokens
+    def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low", spoken: bool = False, quick: bool = False):
+        """quick: the answer is started for the model, so it writes the plan at once instead of thinking aloud first
+        (5.0 s -> 1.6 s per command). If that answer is unusable, or a question
+        back to the user, the second try thinks: a needless question costs more time than thinking.
+        depth() decides beforehand: vague commands are thought about, goals without a way there thoroughly."""
+        self.client, self.max_tokens, self.quick = client, max_tokens, quick
         self.prompt = PROMPT.removesuffix("Command: ") + SPOKEN if spoken else PROMPT
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
+        self.deep = {"chat_template_kwargs": {"reasoning_effort": "medium"}} if effort and quick else self.extra
+
+    def _messages(self, text: str, hint: str = "", quick: bool = False) -> list[dict]:
+        start = [{"role": "assistant", "content": "{"}] if quick else []
+        return [user_message(self.prompt + json.dumps(text, ensure_ascii=False) + hint), *start]
+
+    def guess(self, text: str):
+        """A quick answer that can be thrown away: (cancel, result). result() is a Plan, or None if it needs thought."""
+        if depth(text) != "none":
+            return (lambda: None), (lambda: None)
+        stream = self.client.stream_chat(self._messages(text, quick=True), max_tokens=self.max_tokens, extra=self.extra)
+
+        def result() -> Plan | None:
+            try:
+                answer = stream.result().content
+                plan = review(text, parse_plan(answer if answer.lstrip().startswith("{") else "{" + answer))
+            except (PlanError, ModelClientError):
+                return None
+            return None if stream.cancelled or plan.kind == "ask" else plan
+        return stream.cancel, result
 
     def interpret(self, text: str) -> Plan:
         """Raises PlanError after two unusable answers; model errors pass through."""
-        last = None
+        last, asked, level = None, None, depth(text)
         for attempt in range(2):
-            hint = "" if attempt == 0 else "\n(Your last answer was not usable. Answer with the JSON object only.)"
-            r = self.client.chat([user_message(self.prompt + json.dumps(text, ensure_ascii=False) + hint)],
-                                 max_tokens=self.max_tokens, extra=self.extra)
+            hint = "" if attempt == 0 or asked else "\n(Your last answer was not usable. Answer with the JSON object only.)"
+            quick = self.quick and attempt == 0 and level == "none"
+            r = self.client.chat(self._messages(text, hint, quick), max_tokens=self.max_tokens * (2 if level == "full" else 1),
+                                 extra=self.deep if level == "full" else self.extra)
+            answer = r.content if not quick or r.content.lstrip().startswith("{") else "{" + r.content
             try:
-                return review(text, parse_plan(r.content))
+                plan = review(text, parse_plan(answer))
             except PlanError as e:
                 last = e
+                continue
+            if not (quick and plan.kind == "ask"):
+                return plan
+            asked = plan
+        if asked:
+            return asked
         raise last

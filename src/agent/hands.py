@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -15,12 +15,17 @@ from urllib.parse import urlsplit
 from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
 
-from .plan import Step, quoted, web_address
+from .plan import COPIED, Step, quoted, web_address
+from .reading import inside, page_area
 
 PROCESSES = {"notepad": "notepad.exe", "edge": "msedge.exe", "chrome": "chrome.exe", "vscode": "code.exe"}
 APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
         "chrome": ("chrome", "谷歌"), "vscode": ("vs code", "vscode", "visual studio code", "代码编辑器")}
 ADDRESS_BARS = ("地址和搜索栏", "Address and search bar")
+# Buttons that only make a popup go away. Nothing here agrees to, accepts or sends anything.
+DISMISS = re.compile(r"(关闭|关掉)(此|该)?(弹窗|弹出窗口|提示|对话框|窗口|广告|通知)?|(我)?知道了|以后再说|稍后(再说)?|暂不|不用了|跳过|×|✕|"
+                     r"close( (dialog|popup|window))?|dismiss|not now|no,? thanks|maybe later|got it|skip", re.I)
+PROBLEM = re.compile(r"失败|错误|出错|无效|不能为空|请先|请重试|\bfailed\b|\berror\b|\binvalid\b|try again", re.I)
 ERROR_PAGE = re.compile(r"无法访问|找不到|无法显示|can.?t reach|not available|isn.?t working|\berror\b|\b404\b", re.I)
 
 
@@ -60,10 +65,14 @@ class Approver:
 
 
 class Hands:
-    def __init__(self, ctl, locator, approver: Approver, folder: Path, *, settle_s: float = 1.0, wait_s: float = 10.0):
+    def __init__(self, ctl, locator, approver: Approver, folder: Path, *, reader=None, spare: Path | None = None,
+                 settle_s: float = 1.0, wait_s: float = 10.0):
         self.ctl, self.locator, self.approver = ctl, locator, approver
         self.folder = folder                 # new documents go here; existing files are never touched
+        self.reader = reader                 # finds the text to copy (agent.reading.Reader)
+        self.spare = spare                   # used when folder cannot be made (drive gone, no permission)
         self.settle_s, self.wait_s = settle_s, wait_s
+        self.copied: list[str] = []          # texts copied in this task, in memory only
         self.window: int | None = None       # the window the task works in
         self.note: OwnTab | None = None
         self.coming: tuple[Step, ...] = ()   # later steps of the plan: a note needs its name when it is created
@@ -168,8 +177,16 @@ class Hands:
             return failed(f"文件名“{name}”不能用")
         if not Path(name).suffix:
             name += ".txt"
-        self.folder.mkdir(parents=True, exist_ok=True)
-        path = self.folder / name
+        folder, moved = self.folder, ""
+        for folder in filter(None, (self.folder, self.spare)):
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                break
+            except OSError:
+                moved = f"（{self.folder} 用不了，改放在 {self.spare}）"
+        else:
+            return failed(f"保存位置 {self.folder} 用不了，没有新建文件")
+        path = folder / name
         try:
             path.open("x").close()
         except FileExistsError:
@@ -192,11 +209,67 @@ class Hands:
             if not opened:
                 path.unlink(missing_ok=True)       # created above and still empty
         self.window, self.note = tab.hwnd, tab
-        return Outcome("done", f"已在记事本里新建 {name}")
+        return Outcome("done", f"已在记事本里新建 {name}{moved}")
+
+    def _copy_text(self, s) -> Outcome:
+        if self.window is None:
+            return failed("不知道要从哪个窗口抄，请先打开它")
+        if self.reader is None:
+            return failed("现在没有能读懂文字的模型，没有抄")
+        wanted, last = s["target"], None
+        end = time.monotonic() + self.wait_s
+        while True:                          # a page may still be loading: look again whenever it has changed
+            state = self._state(self.window)
+            if state != last:
+                last = state
+                els = (self._read("uia_snapshot", hwnd=self.window) or {}).get("elements", [])
+                text = self.reader.find(wanted, els)
+                if text:
+                    self.copied.append(text)
+                    return Outcome("done", f"已抄下{quoted(wanted)}（{len(text)} 个字）")
+            if time.monotonic() >= end or self.ctl.safety.state is not SafetyState.RUNNING:
+                return failed(f"在窗口里没有找到{quoted(wanted)}，没有抄")
+            time.sleep(0.3)
+
+    def _filled(self, text: str) -> str | None:
+        """The text with every {copied} replaced; None if something was never copied."""
+        try:
+            return COPIED.sub(lambda m: self.copied[int(m[1]) - 1 if m[1] else -1], text)
+        except IndexError:
+            return None
+
+    def _fill(self, target: str, text: str) -> Outcome:
+        """Write into an empty field of the current window and read it back. Password fields are refused by the executor."""
+        hwnd = self.window
+        if hwnd is None:
+            return failed("不知道要写在哪个窗口里，请先打开它")
+        loc, why = self._find(hwnd, target, only={"Edit", "ComboBox"})
+        if loc is None:
+            return failed(f"没有找到{quoted(target)}：{why}")
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        same = [e for e in els if e["name"] == loc.name and e["control_type"] in ("Edit", "ComboBox")]
+        if not loc.name or len(same) != 1:
+            return failed(f"不能确定哪个是{quoted(target)}，没有写入")
+        at = {"hwnd": hwnd, "name": loc.name, "control_type": same[0]["control_type"]}
+        old = (self._read("uia_get_text", **at) or {}).get("text") or ""
+        if old.strip() and same[0]["control_type"] == "Edit":
+            return failed(f"{quoted(target)}里已经有内容，我不会覆盖它")
+        r = self.ctl.execute({"action": "uia_set_value", "parameters": {**at, "value": text}})
+        if not r.success:
+            return failed(f"没有写入{quoted(target)}：{r.error}")
+        if (r.data.get("value") or "").strip() != text.strip():
+            return Outcome("unsure", f"已写入{quoted(target)}，但读回的内容不一样")
+        return Outcome("done", f"已写入{quoted(target)}，读回一致")
 
     def _type_text(self, s) -> Outcome:
-        if "target" in s or ("app" in s and self._app_id(s["app"]) != "notepad"):
-            return failed("我现在只会在自己新建的记事本文件里写字，没有写入")
+        text = self._filled(s["text"])
+        if text is None:
+            return failed("要写的内容还没有抄到，没有写入")
+        s = {**s, "text": text}
+        if "target" in s:
+            return self._fill(s["target"], text)
+        if "app" in s and self._app_id(s["app"]) != "notepad":
+            return failed("我现在只会在自己新建的记事本文件或网页的输入框里写字，没有写入")
         if self.note is None:
             made = self._new_note(next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None))
             if made.status != "done":
@@ -316,6 +389,70 @@ class Hands:
         moved = self._wait(lambda: self._state(self.window) != before, 2.0)
         return Outcome("done", "已滚动") if moved else Outcome("unsure", "已滚动，但画面没有变化，可能已经到头了")
 
+    # ------------------------------------------------------------ finding and clicking, with other ways if it fails
+    def _find(self, hwnd: int, target: str, only: set[str] | None = None):
+        """(location, "") or (None, why). While the control is missing and the window keeps changing, look again."""
+        end = time.monotonic() + self.wait_s
+        while True:
+            if not self._focus(hwnd):
+                return None, "窗口不在最前面"
+            state = self._state(hwnd)
+            els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+            if only:
+                els = [e for e in els if e["control_type"] in only]
+            shot = self._read("screenshot")
+            loc = self.locator.locate(target, els, shot["capture"] if shot else None)
+            if loc.found:
+                return self._where_now(hwnd, loc), ""
+            if self.ctl.safety.state is not SafetyState.RUNNING:
+                return None, "已被你中断"
+            if not self._wait(lambda: self._state(hwnd) != state, max(0.0, end - time.monotonic()), 0.3):
+                return None, "没有找到它"
+            time.sleep(self.settle_s / 2)
+
+    def _where_now(self, hwnd: int, loc):
+        """Looking can take seconds. A control that has moved meanwhile is taken where it is now."""
+        if not loc.name or loc.rect is None:
+            return loc
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        same = [e for e in els if e["name"] == loc.name and e["control_type"] != "Text"]
+        if len(same) != 1 or tuple(same[0]["rect"]) == tuple(loc.rect):
+            return loc
+        left, top, right, bottom = same[0]["rect"]
+        return replace(loc, rect=(left, top, right, bottom), point=((left + right) // 2, (top + bottom) // 2))
+
+    def _cover(self, loc) -> str | None:
+        """The name of what lies over the control, by asking Windows what is at that point. None: nothing, or unknown."""
+        ctx = self.ctl.safety.probe.element_context_at(*loc.point) if loc.name and self.ctl.safety.probe else None
+        if ctx is None or ctx.control_type == "Document" or loc.name in (ctx.name, *ctx.ancestors):     # Document: too coarse
+            return None
+        # A nameless picture or box inside the control is not a cover; a named thing or a dialog around it is.
+        return ctx.name or next(iter(ctx.ancestors), None)
+
+    def _dismiss(self, hwnd: int) -> str | None:
+        """Close a popup with a button that does nothing else. Returns the button's name, or None."""
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        area = page_area(els)                # the browser's own close buttons lie outside the page
+        if area is None:
+            return None
+        for e in els:
+            x, y = (e["rect"][0] + e["rect"][2]) // 2, (e["rect"][1] + e["rect"][3]) // 2
+            if e["control_type"] != "Button" or not DISMISS.fullmatch(e["name"].strip()) or not inside(e["rect"], area):
+                continue
+            top = self.ctl.safety.probe.element_context_at(x, y)
+            if top is None or e["name"] not in (top.name, *top.ancestors):
+                continue                     # covered itself: not the popup's button
+            before = self._state(hwnd)
+            r = self.ctl.click(x, y)
+            if r.success and self._wait(lambda: self._state(hwnd) != before, 3.0):
+                return e["name"]
+        return None
+
+    def _enabled_now(self, hwnd: int, loc) -> bool:
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        same = [e for e in els if e["name"] == loc.name and tuple(e["rect"]) == tuple(loc.rect or ())]
+        return not same or any(e.get("enabled", True) for e in same)
+
     def _click(self, s) -> Outcome:
         if "app" in s:
             moved = self._switch_window({"app": s["app"]})
@@ -324,17 +461,23 @@ class Hands:
         hwnd = self.window
         if hwnd is None:
             return failed("不知道要在哪个窗口里点，请说出窗口的名字")
-        target, found = s["target"], {}
+        target, found, extra = s["target"], {}, []
 
         def build() -> dict | None:
-            if not self._focus(hwnd):
-                found["why"] = "窗口不在最前面"
+            loc, why = self._find(hwnd, target)
+            if loc is None:
+                found["why"] = why
                 return None
-            els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
-            shot = self._read("screenshot")
-            loc = self.locator.locate(target, els, shot["capture"] if shot else None)
-            if not loc.found:
-                found["why"] = "没有找到它"
+            cover = self._cover(loc)
+            if cover:
+                closed = self._dismiss(hwnd) if not extra else None
+                if closed is None:
+                    found["why"] = f"它被“{cover[:40]}”挡住了，我没有找到能放心关掉它的按钮"
+                    return None
+                extra.append(f"先用“{closed}”关掉了挡在前面的“{cover[:40]}”")
+                return build()
+            if not self._wait(lambda: self._enabled_now(hwnd, loc), self.wait_s / 2):
+                found["why"] = "它是灰色的，现在不能点，可能要先勾选或填写别的内容"
                 return None
             b = self._read("get_window_bounds", hwnd=hwnd) or {}
             left, top, right, bottom = b.get("frame") or b.get("rect") or (0, 0, 0, 0)
@@ -350,9 +493,14 @@ class Hands:
 
         r, why = self._risky(build, hwnd, f"点击{quoted(target)}")
         if r is None:
-            return failed(f"没有点击{quoted(target)}：{found.get('why', why)}", retry=found.get("why") == "没有找到它")
+            return failed(f"没有点击{quoted(target)}：{found.get('why', why)}")
         if not r.success:
             return failed(f"没有点击{quoted(target)}：{why}")
-        if self._wait(lambda: self._state(hwnd) != found["before"], 3.0):
-            return Outcome("done", f"已点击{quoted(target)}，界面有变化")
-        return Outcome("unsure", f"已点击{quoted(target)}，但没有看到界面变化")
+        note = "".join(f"（{x}）" for x in extra)
+        if not self._wait(lambda: self._state(hwnd) != found["before"], 3.0):
+            return Outcome("unsure", f"已点击{quoted(target)}，但没有看到界面变化{note}")
+        new = {name for _, name, _, _ in self._state(hwnd)[1]} - {name for _, name, _, _ in found["before"][1]}
+        problem = next((n for n in sorted(new, key=len) if PROBLEM.search(n) and len(n) <= 120), None)
+        if problem:                          # pressing it again could do something twice: that is for the user to decide
+            return failed(f"已点击{quoted(target)}，但界面提示“{problem[:60]}”{note}")
+        return Outcome("done", f"已点击{quoted(target)}，界面有变化{note}")

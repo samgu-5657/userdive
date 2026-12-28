@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests" / "live_actions")]
 
-from agent import Agent, Approver, Hands, Interpreter  # noqa: E402
+from agent import Agent, Approver, Hands, Interpreter, Reader  # noqa: E402
 from executor import ExecutorConfig, ExecutorController, SafetyState, win32  # noqa: E402
 from executor.own_tab import OwnTabError  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
@@ -156,8 +156,8 @@ def main() -> int:
         ctl.enable_live()
         options = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
         hands = Hands(ctl, Locator(VisionGrounder(client, options), repicker=Chooser(client, max_tokens=500, effort="low")),
-                      approver, folder)
-        agent = Agent(ctl, Interpreter(client), hands, on_status=lambda step, state: print(f"    {state}: {step}", flush=True))
+                      approver, folder, reader=Reader(client))
+        agent = Agent(ctl, Interpreter(client, quick=True), hands, on_status=lambda step, state: print(f"    {state}: {step}", flush=True))
         rows = run(agent, hands, ctl, site, folder, a.tasks, a.runs)
     except Exception as e:  # noqa: BLE001 - report it, clean up, never hide it
         crash = f"{type(e).__name__}: {e}"

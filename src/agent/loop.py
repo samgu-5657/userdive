@@ -1,7 +1,9 @@
 """The loop: command -> plan -> one step -> check -> next step, with hard limits and honest results."""
 from __future__ import annotations
 
+import threading
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -16,7 +18,7 @@ from .stopping import quick_command
 @dataclass(frozen=True)
 class Limits:
     steps: int = MAX_STEPS
-    seconds: float = 180.0
+    seconds: float = 300.0
     tries: int = 2                           # per step, and only while nothing was changed
 
 
@@ -33,6 +35,7 @@ class Agent:
                  on_status: Callable[[str, str], None] = lambda step, state: None):
         self.ctl, self.interpreter, self.hands = ctl, interpreter, hands
         self.limits, self.on_status = limits, on_status
+        self._ahead: tuple[str, Future, Callable[[], None]] | None = None      # sentence, its plan, cancel
 
     def interrupt(self, text: str) -> TaskResult | None:
         """Stop and pause go straight to the executor. Safe to call from another thread while a task runs."""
@@ -45,7 +48,28 @@ class Agent:
             return TaskResult("stopped", "已暂停")
         return None
 
+    def think_ahead(self, text: str) -> None:
+        """Start understanding a sentence that is probably complete. Nothing is carried out: only run() does that,
+        and it uses the plan only if the finished sentence is the same. A wrong guess is cancelled."""
+        if self._ahead and self._ahead[0] == text:
+            return
+        self._drop_guess()
+        cancel, result = self.interpreter.guess(text)
+        plan: Future = Future()
+        self._ahead = text, plan, cancel
+        threading.Thread(target=lambda: plan.set_result(result()), daemon=True, name="think-ahead").start()
+
+    def _drop_guess(self) -> None:
+        ahead, self._ahead = self._ahead, None
+        if ahead and not ahead[1].done():
+            ahead[2]()
+
     def understand(self, text: str) -> Plan | TaskResult:
+        plan = self._ahead[1].result() if self._ahead and self._ahead[0] == text else None
+        self._drop_guess()
+        return plan or self._understand(text)
+
+    def _understand(self, text: str) -> Plan | TaskResult:
         try:
             return self.interpreter.interpret(text)
         except ModelClientError as e:
@@ -73,6 +97,7 @@ class Agent:
         if len(plan.steps) > self.limits.steps:
             return TaskResult("failed", f"这个任务超过 {self.limits.steps} 步，没有执行")
         log: list[tuple[str, str, str]] = []
+        self.hands.copied = []               # what an earlier task copied is gone
 
         def end(status: str, message: str) -> TaskResult:
             self.on_status(message, status)

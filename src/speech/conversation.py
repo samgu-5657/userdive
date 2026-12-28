@@ -22,7 +22,12 @@ from .recorder import DEFAULT_SAMPLE_RATE_OUT, StreamingResampler
 
 GO_ON = re.compile(r"^(?:请|你|那|好|可以|行|了|吧|\s|[，,。])*(?:继续|接着做|接着来|恢复)(?:吧|了|做|任务|执行|听|\s|[，,。!！])*$")
 MAX_WAITING = 3
+AHEAD_S = 0.4                            # so long a silence: start understanding, before the sentence has surely ended
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
+
+
+def clean(raw: str) -> str:
+    return normalize(raw).text.strip(" ，,。.")
 
 
 class Conversation:
@@ -40,6 +45,7 @@ class Conversation:
         self._need_go_on = False
         self._go_on = False              # the user said so, or pressed the talk key
         self._skip = False               # the rest of a sentence that already stopped the task
+        self._partial, self._loud, self._quiet_s = "", 0.0, 0.0            # words so far; recent loudness; silence since
         self._question: str | None = None                  # the command the agent asked back about
         self._closing = False
         self._threads = [threading.Thread(target=t, daemon=True, name=n)
@@ -116,6 +122,21 @@ class Conversation:
                 if n != self._round:                       # the key was pressed meanwhile
                     break
                 self._on(heard)
+                self._partial = heard.text if heard.kind == "partial" else ""
+            self._think_ahead(samples)
+
+    def _think_ahead(self, samples: np.ndarray) -> None:
+        """Judged by loudness: the recogniser writes new words only every half second, also in the middle of a sentence."""
+        level = float(np.sqrt(np.mean(samples ** 2)))
+        self._loud = max(level, self._loud * 0.98)
+        self._quiet_s = self._quiet_s + len(samples) / DEFAULT_SAMPLE_RATE_OUT if level <= 0.12 * self._loud else 0.0
+        if self._quiet_s < AHEAD_S or not self._partial:
+            return
+        text, self._partial = clean(self._partial), ""         # once for these words
+        ahead = getattr(self.agent, "think_ahead", None)
+        if ahead and text and not (self.busy or self._need_go_on or self._question or self._skip) and self._todo.empty() \
+                and not quick_command(text) and not GO_ON.match(text):
+            ahead(text)
 
     def _on(self, heard) -> None:
         if self._skip and heard.kind != "keyword":
@@ -144,7 +165,7 @@ class Conversation:
         self.show("halted", words)
 
     def _sentence(self, raw: str) -> None:
-        text = normalize(raw).text.strip(" ，,。.")
+        text = clean(raw)
         if not text:
             return
         if quick_command(text):          # nothing is running: this ends an open question at most

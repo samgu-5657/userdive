@@ -417,7 +417,8 @@ def test_a_guess_that_needs_thought_is_not_used(rig):
 def test_three_levels_of_thinking():
     from agent.plan import depth
     for text, level in (("打开浏览器", "none"), ("点一下刷新按钮", "none"), ("写上“那个会议改到周五”", "none"), ("打开那个文件", "some"),
-                        ("把它关掉", "some"), ("如果记事本开着就关掉", "some"), ("打开 example.com，抄下时间，写进记事本，保存", "none"),
+                        ("把它关掉", "some"), ("如果记事本开着就关掉", "some"), ("打开记事本，把它关掉", "some"),
+                        ("打开 example.com，把订单号抄下来，再把它填到输入框里", "none"), ("把页面上的那个文件，然后删掉它", "some"), ("打开 example.com，抄下时间，写进记事本，保存", "none"),
                         ("写上整理房间，然后保存", "none"), ("帮我比较这几个网页的价格", "full"), ("想办法把桌面整理好", "full"), ("玩一局扫雷", "full")):
         assert depth(text) == level, text
     asked = []

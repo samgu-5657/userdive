@@ -267,7 +267,8 @@ class Hands:
         r = self.ctl.execute({"action": "uia_set_value", "parameters": {**at, "value": text}})
         if not r.success:
             return failed(f"没有写入{quoted(target)}：{r.error}")
-        if (r.data.get("value") or "").strip() != text.strip():
+        # The browser takes the text over a moment later: reading at once still shows the old value.
+        if not self._wait(lambda: self._value(at) == text.strip(), 3.0, 0.1):
             return Outcome("unsure", f"已写入{quoted(target)}，但读回的内容不一样")
         return Outcome("done", f"已写入{quoted(target)}，读回一致")
 

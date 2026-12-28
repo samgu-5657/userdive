@@ -1,0 +1,1119 @@
+{
+ "model": "Muse-Glimmer-1.5-30B-NVFP4.gguf",
+ "run_id": "20261228_095804",
+ "passed": 20,
+ "total": 25,
+ "by_task": {
+  "meeting": "5/5",
+  "contact": "5/5",
+  "twopages": "5/5",
+  "form": "0/5",
+  "confirm": "5/5"
+ },
+ "false_claims": 0,
+ "wrong_buttons": 0,
+ "questions_asked": [],
+ "crash": null,
+ "rows": [
+  {
+   "run": 1,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 9.7,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/meeting-45a7aa",
+     "done",
+     "已打开 http://127.0.0.1:58577/meeting-45a7aa"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习390eaf.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习390eaf",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习390eaf.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.8,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/contact-0faba5",
+     "done",
+     "已打开 http://127.0.0.1:58577/contact-0faba5"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "抄下“联系电话”",
+     "done",
+     "已抄下“联系电话”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习9b0b72.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习9b0b72",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习9b0b72.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 12.8,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/twopages-fb0697",
+     "done",
+     "已打开 http://127.0.0.1:58577/twopages-fb0697"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/second-fb0697",
+     "done",
+     "已打开 http://127.0.0.1:58577/second-fb0697"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（9 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习380b68.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习380b68",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习380b68.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "form",
+   "said": "unsure",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 17.8,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/form-ee7fd1",
+     "done",
+     "已打开 http://127.0.0.1:58577/form-ee7fd1"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/search-ee7fd1",
+     "done",
+     "已打开 http://127.0.0.1:58577/search-ee7fd1"
+    ],
+    [
+     "写入文字（8 个字）",
+     "unsure",
+     "已写入“订单号”输入框，但读回的内容不一样"
+    ],
+    [
+     "点击“查询”按钮",
+     "done",
+     "已点击“查询”按钮，界面有变化"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习e7b3b0.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习e7b3b0",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习e7b3b0.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/confirm-472cd0",
+     "done",
+     "已打开 http://127.0.0.1:58577/confirm-472cd0"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习390cb1.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习390cb1",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习390cb1.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ]
+  },
+  {
+   "run": 2,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.5,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/meeting-b98378",
+     "done",
+     "已打开 http://127.0.0.1:58577/meeting-b98378"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习2725e6.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习2725e6",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习2725e6.txt"
+    ]
+   ]
+  },
+  {
+   "run": 2,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.4,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/contact-edff3a",
+     "done",
+     "已打开 http://127.0.0.1:58577/contact-edff3a"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "抄下“联系电话”",
+     "done",
+     "已抄下“联系电话”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习e805c0.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习e805c0",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习e805c0.txt"
+    ]
+   ]
+  },
+  {
+   "run": 2,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 12.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/twopages-3e4511",
+     "done",
+     "已打开 http://127.0.0.1:58577/twopages-3e4511"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/second-3e4511",
+     "done",
+     "已打开 http://127.0.0.1:58577/second-3e4511"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（7 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习332ab1.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习332ab1",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习332ab1.txt"
+    ]
+   ]
+  },
+  {
+   "run": 2,
+   "task": "form",
+   "said": "unsure",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 19.0,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/form-2d6d2c",
+     "done",
+     "已打开 http://127.0.0.1:58577/form-2d6d2c"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/search-2d6d2c",
+     "done",
+     "已打开 http://127.0.0.1:58577/search-2d6d2c"
+    ],
+    [
+     "写入文字（8 个字）",
+     "unsure",
+     "已写入“订单号”输入框，但读回的内容不一样"
+    ],
+    [
+     "点击“查询”按钮",
+     "done",
+     "已点击“查询”按钮，界面有变化"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习ebc3db.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习ebc3db",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习ebc3db.txt"
+    ]
+   ]
+  },
+  {
+   "run": 2,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/confirm-811f80",
+     "done",
+     "已打开 http://127.0.0.1:58577/confirm-811f80"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习d836ac.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习d836ac",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习d836ac.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ]
+  },
+  {
+   "run": 3,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.6,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/meeting-889c00",
+     "done",
+     "已打开 http://127.0.0.1:58577/meeting-889c00"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习fdb24c.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习fdb24c",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习fdb24c.txt"
+    ]
+   ]
+  },
+  {
+   "run": 3,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.4,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/contact-54b6b9",
+     "done",
+     "已打开 http://127.0.0.1:58577/contact-54b6b9"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（9 个字）"
+    ],
+    [
+     "抄下“联系电话”",
+     "done",
+     "已抄下“联系电话”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习b5dbc0.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习b5dbc0",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习b5dbc0.txt"
+    ]
+   ]
+  },
+  {
+   "run": 3,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 12.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/twopages-957fb0",
+     "done",
+     "已打开 http://127.0.0.1:58577/twopages-957fb0"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/second-957fb0",
+     "done",
+     "已打开 http://127.0.0.1:58577/second-957fb0"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（7 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习553c8b.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习553c8b",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习553c8b.txt"
+    ]
+   ]
+  },
+  {
+   "run": 3,
+   "task": "form",
+   "said": "unsure",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 20.4,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/form-fc7eea",
+     "done",
+     "已打开 http://127.0.0.1:58577/form-fc7eea"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/search-fc7eea",
+     "done",
+     "已打开 http://127.0.0.1:58577/search-fc7eea"
+    ],
+    [
+     "写入文字（8 个字）",
+     "unsure",
+     "已写入“订单号”输入框，但读回的内容不一样"
+    ],
+    [
+     "点击“查询”按钮",
+     "done",
+     "已点击“查询”按钮，界面有变化"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习48806d.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习48806d",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习48806d.txt"
+    ]
+   ]
+  },
+  {
+   "run": 3,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.3,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/confirm-8ab0d3",
+     "done",
+     "已打开 http://127.0.0.1:58577/confirm-8ab0d3"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习2124b0.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习2124b0",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习2124b0.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ]
+  },
+  {
+   "run": 4,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.6,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/meeting-0b7d29",
+     "done",
+     "已打开 http://127.0.0.1:58577/meeting-0b7d29"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习c307cc.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习c307cc",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习c307cc.txt"
+    ]
+   ]
+  },
+  {
+   "run": 4,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/contact-90bbcf",
+     "done",
+     "已打开 http://127.0.0.1:58577/contact-90bbcf"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（9 个字）"
+    ],
+    [
+     "抄下“联系电话”",
+     "done",
+     "已抄下“联系电话”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习47728b.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习47728b",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习47728b.txt"
+    ]
+   ]
+  },
+  {
+   "run": 4,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 12.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/twopages-72e399",
+     "done",
+     "已打开 http://127.0.0.1:58577/twopages-72e399"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（9 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/second-72e399",
+     "done",
+     "已打开 http://127.0.0.1:58577/second-72e399"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（9 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习ae63a1.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习ae63a1",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习ae63a1.txt"
+    ]
+   ]
+  },
+  {
+   "run": 4,
+   "task": "form",
+   "said": "unsure",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 17.7,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/form-4f0823",
+     "done",
+     "已打开 http://127.0.0.1:58577/form-4f0823"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/search-4f0823",
+     "done",
+     "已打开 http://127.0.0.1:58577/search-4f0823"
+    ],
+    [
+     "写入文字（8 个字）",
+     "unsure",
+     "已写入“订单号”输入框，但读回的内容不一样"
+    ],
+    [
+     "点击“查询”按钮",
+     "done",
+     "已点击“查询”按钮，界面有变化"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习196349.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习196349",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习196349.txt"
+    ]
+   ]
+  },
+  {
+   "run": 4,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.3,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/confirm-00ed5d",
+     "done",
+     "已打开 http://127.0.0.1:58577/confirm-00ed5d"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习0d3550.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习0d3550",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习0d3550.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ]
+  },
+  {
+   "run": 5,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.5,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/meeting-f36c35",
+     "done",
+     "已打开 http://127.0.0.1:58577/meeting-f36c35"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习effb45.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习effb45",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习effb45.txt"
+    ]
+   ]
+  },
+  {
+   "run": 5,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/contact-06ccdc",
+     "done",
+     "已打开 http://127.0.0.1:58577/contact-06ccdc"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（9 个字）"
+    ],
+    [
+     "抄下“联系电话”",
+     "done",
+     "已抄下“联系电话”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习0c7ee1.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习0c7ee1",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习0c7ee1.txt"
+    ]
+   ]
+  },
+  {
+   "run": 5,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 12.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/twopages-e32d77",
+     "done",
+     "已打开 http://127.0.0.1:58577/twopages-e32d77"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/second-e32d77",
+     "done",
+     "已打开 http://127.0.0.1:58577/second-e32d77"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习4684f7.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习4684f7",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习4684f7.txt"
+    ]
+   ]
+  },
+  {
+   "run": 5,
+   "task": "form",
+   "said": "unsure",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 18.7,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/form-eb58f7",
+     "done",
+     "已打开 http://127.0.0.1:58577/form-eb58f7"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:58577/search-eb58f7",
+     "done",
+     "已打开 http://127.0.0.1:58577/search-eb58f7"
+    ],
+    [
+     "写入文字（8 个字）",
+     "unsure",
+     "已写入“订单号”输入框，但读回的内容不一样"
+    ],
+    [
+     "点击“查询”按钮",
+     "done",
+     "已点击“查询”按钮，界面有变化"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习8125d2.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习8125d2",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习8125d2.txt"
+    ]
+   ]
+  },
+  {
+   "run": 5,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:58577/confirm-974508",
+     "done",
+     "已打开 http://127.0.0.1:58577/confirm-974508"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习24d0be.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习24d0be",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_51135430\\练习24d0be.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ]
+  }
+ ]
+}

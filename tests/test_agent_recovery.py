@@ -319,3 +319,19 @@ def test_a_note_is_brought_to_the_front_before_it_is_touched(desk):
     d.hands.note = NS(hwnd=5, text="", path=NS(name="a.txt", stem="a"), set_text=lambda t: pytest.fail("typed elsewhere"))
     d.hands._focus = lambda hwnd: False
     assert d.hands._type_text({"text": "x"}).status == "failed"
+
+
+@pytest.mark.parametrize("late,status", [(3, "done"), (10 ** 9, "unsure")])
+def test_a_field_is_read_back_until_the_browser_has_taken_the_text(desk, monkeypatch, late, status):
+    d = desk([el("订单号", 300, "Edit")], steps(("type_text", {"text": "T-1", "target": "订单号"})))
+    reads, read = [], d.hands._read
+
+    def slow(a, **p):
+        if a == "uia_get_state" and "订单号" in d.values:
+            reads.append(1)
+            if len(reads) <= late:
+                return {"element": {"value": ""}}
+        return read(a, **p)
+    monkeypatch.setattr(d.hands, "_read", slow)
+    monkeypatch.setattr(d.hands, "_wait", lambda check, *a: any(check() for _ in range(20)))
+    assert d.agent.run("填订单号").status == status and d.values == {"订单号": "T-1"}

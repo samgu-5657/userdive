@@ -167,6 +167,7 @@ def depth(text: str) -> str:
     """How much to think about this command: "none", "some" or "full". Read off the wording, so it costs no time.
     A quick answer that turns out unsure moves up to "some" by itself (Interpreter.interpret)."""
     own = re.sub(r"[“\"「].*?[”\"」]|写上?.*?(?=[，。]|$)", "", text)       # without what is only to be written down
+    own = re.sub(r"(?<=.{10})[，,；;](.*?)它", r"，\1", own)                     # "copy the number, put it there": clear enough
     return "full" if GOAL.search(own) else "some" if VAGUE.search(own) else "none"
 
 

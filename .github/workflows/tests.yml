@@ -23,4 +23,10 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
 
       - name: Run unit tests
-        run: python -m pytest
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -rf 2>&1 | tee result.txt || {
+            grep -E '^(FAILED|ERROR|E  )' result.txt | head -n 9 | sed 's/^/::error::/'   # shown on the run's page
+            exit 1
+          }

@@ -206,7 +206,8 @@ class Conversation:
                 self._busy.clear()
             if r.status == "ask":
                 self._question = text
-            if self.ctl.safety.state is not SafetyState.RUNNING and not self._stopped:
+            finished = r.status in ("done", "unsure")      # e.g. the mouse still moved after a click on "执行"
+            if self.ctl.safety.state is not SafetyState.RUNNING and not self._stopped and not finished:
                 self._need_go_on = True                    # hands on the mouse, or a hotkey: the user is in charge
                 self._drop_waiting()
             self.show("result", r.message)

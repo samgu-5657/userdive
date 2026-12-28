@@ -353,3 +353,18 @@ def test_a_page_behind_other_windows_is_not_called_done(rig, monkeypatch):
     monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"text": "example.com"} if a == "uia_get_text" else read(a, **p))
     out = r.agent.run("打开 example.com")
     assert out.status == "unsure" and "不在最前面" in out.message and ("focus", 2) in r.env.windows.calls
+
+
+def test_closing_one_of_several_windows(with_app, monkeypatch):
+    def two(r):
+        ws = [{"hwnd": h, "title": f"w{h}", "process_name": "msedge.exe"} for h in (1, 2)]
+        read = r.hands._read
+        monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"windows": ws} if a == "list_windows" else read(a, **p))
+        return r
+    r = two(with_app(steps(("close", {"app": "第一个 edge 浏览器"}))))
+    out = r.agent.run("把第一个 edge 浏览器关掉")
+    assert out.status == "failed" and "分不清" in out.message and r.closed() == []
+    r = two(with_app(steps(("close", {"app": "浏览器"}))))
+    r.ctl._apps.activate_application = lambda app: pytest.fail("switched away from the window the task works in")
+    r.ctl.safety.owned_windows.add(1)
+    assert r.agent.run("关闭浏览器").status == "done" and r.closed() == [1]

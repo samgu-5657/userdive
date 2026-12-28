@@ -17,6 +17,7 @@ from executor.safety import SafetyState
 
 from .plan import Step, quoted, web_address
 
+PROCESSES = {"notepad": "notepad.exe", "edge": "msedge.exe", "chrome": "chrome.exe", "vscode": "code.exe"}
 APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
         "chrome": ("chrome", "谷歌"), "vscode": ("vs code", "vscode", "visual studio code", "代码编辑器")}
 ADDRESS_BARS = ("地址和搜索栏", "Address and search bar")
@@ -279,7 +280,12 @@ class Hands:
                 return failed(f"没有关掉：{e}")
             name, self.note = self.note.path.name, None
             return Outcome("done", f"已关掉 {name} 这个标签，文件还在")
-        if "app" in s or "target" in s:
+        app = self._app_id(what)
+        same = [w["hwnd"] for w in (self._read("list_windows") or {}).get("windows", [])
+                if app and (w.get("process_name") or "").lower() == PROCESSES[app]]
+        if len(same) > 1 and re.search(r"第.{1,2}个|左边|右边|另一个|所有|全部|都", what):
+            return failed(f"现在有 {len(same)} 个这样的窗口，我还分不清是哪一个，请你自己关")
+        if self.window not in same and ("app" in s or "target" in s):        # else: the one we just worked in
             moved = self._switch_window(s)
             if moved.status != "done":
                 return moved

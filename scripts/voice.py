@@ -30,7 +30,7 @@ from speech.microphone import Microphone  # noqa: E402
 KEY = "ctrl+alt+shift+v"
 FOLDER = Path.home() / "Documents" / "LCA"
 MUSE = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
-LABEL = {"mic": "麦克风", "hearing": "在听", "said": "你说", "doing": "开始", "result": "结果", "waiting": "提示", "halted": "停下"}
+LABEL = {"ask": "确认", "mic": "麦克风", "hearing": "在听", "said": "你说", "doing": "开始", "result": "结果", "waiting": "提示", "halted": "停下"}
 
 
 def ask_user(what: str, window: str, why: str) -> bool:
@@ -65,7 +65,13 @@ def main() -> int:
     if not client.health().model_id:
         print("本地模型服务没有运行，请先启动 scripts/start_muse_server.ps1")
         return 1
-    approver = Approver(ask_user)
+
+    def ask(what: str, window: str, why: str) -> bool:
+        show("ask", f"请用鼠标确认：{what}（{window[:40]}）")
+        yes = ask_user(what, window, why)
+        show("ask", "你同意了" if yes else "你没有同意")
+        return yes
+    approver = Approver(ask)
     ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
     talk = keys = None
 

@@ -80,6 +80,8 @@ Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
 If it is not meant for the computer (people talking to each other, a video, half a sentence without a request),
 answer {"ignore": true}.
+The first word is sometimes cut off or garbled ("b 浏览器", "闭记事本"). If you cannot tell whether something should be
+opened or closed, ask. Never guess the verb.
 
 Command: """
 

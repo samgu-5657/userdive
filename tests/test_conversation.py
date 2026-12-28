@@ -154,6 +154,19 @@ def test_after_a_takeover_only_go_on_helps(talk):
     until(lambda: talk.done == ["第一件", "第四件"])
 
 
+def test_moving_the_mouse_as_a_task_ends_well_needs_no_go_on(talk):
+    def run(text):
+        talk.done.append(text)
+        talk.safety.takeover("physical mouse")             # as after the click on "执行"
+        return TaskResult("done", "完成")
+    talk.c.agent = SimpleNamespace(run=run)
+    talk.c.toggle()
+    talk.say("第一件")
+    until(lambda: talk.results() == ["完成"])
+    talk.say("第二件")
+    until(lambda: talk.done == ["第一件", "第二件"])
+
+
 def test_using_the_mouse_between_tasks_is_no_takeover(talk):
     talk.c.toggle()
     talk.safety.takeover("physical mouse")

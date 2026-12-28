@@ -11,6 +11,7 @@ memory. Close this window or press Ctrl+C to quit.
 from __future__ import annotations
 
 import argparse
+import queue
 import sys
 import tempfile
 import time
@@ -26,6 +27,7 @@ from model_client import LocalModelClient  # noqa: E402
 from speech.conversation import Conversation  # noqa: E402
 from speech.ears import Ears  # noqa: E402
 from speech.microphone import Microphone  # noqa: E402
+from ui.voice_bar import VoiceBar  # noqa: E402
 
 KEY = "ctrl+alt+shift+v"
 FOLDER = Path.home() / "Documents" / "LCA"
@@ -76,9 +78,11 @@ def main() -> int:
         return yes
     approver = Approver(ask)
     ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
-    talk = keys = None
+    talk = keys = bar = None
+    news: queue.SimpleQueue = queue.SimpleQueue()          # for the strip on the screen, drawn by the main thread
 
     def show(kind: str, text: str) -> None:
+        news.put((kind, text))
         text = {"on": f"已打开，请说话。再按 {KEY} 关闭", "off": "已关闭"}.get(text, text) if kind == "mic" else text
         end = "\r" if kind == "hearing" else "\n"
         print(f"[{LABEL[kind]}] {text}".ljust(70), end=end, flush=True)
@@ -103,8 +107,12 @@ def main() -> int:
                 print(f"说话键 {KEY} 不可用，可能被别的程序占用")
                 return 1
             print(f"按 {KEY} 开始说话。" + ("会真实操作电脑。" if a.live else "只显示计划，不会操作电脑。"))
+            bar = VoiceBar()
             while True:
-                time.sleep(0.5)
+                while not news.empty():
+                    bar.show(*news.get())
+                bar.refresh()
+                time.sleep(0.05)
     except KeyboardInterrupt:
         print("\n已退出")
         return 0
@@ -113,6 +121,8 @@ def main() -> int:
             keys.stop()
         if talk is not None:
             talk.close()
+        if bar is not None:
+            bar.close()
         ctl.close()
 
 

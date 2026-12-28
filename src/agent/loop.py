@@ -96,6 +96,9 @@ class Agent:
             return TaskResult({"ask": "ask", "ignore": "ignored"}.get(plan.kind, "refused"), plan.message)
         if len(plan.steps) > self.limits.steps:
             return TaskResult("failed", f"这个任务超过 {self.limits.steps} 步，没有执行")
+        safety = self.ctl.safety
+        if safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical"):
+            safety.resume()                  # the mouse moved while we were only thinking: nothing was taken from us
         log: list[tuple[str, str, str]] = []
         self.hands.copied = []               # what an earlier task copied is gone
 

@@ -432,3 +432,20 @@ def test_three_levels_of_thinking():
     asked.clear()
     Interpreter(SimpleNamespace(chat=chat), quick=True).interpret("帮我比较两个网页的价格")
     assert asked == [(False, "medium")]
+
+
+def test_moving_the_mouse_while_it_thinks_is_not_a_takeover_but_a_stop_is(rig):
+    for halt, status in ((lambda c: c.safety.takeover("physical mouse move"), "done"), (lambda c: c.safety.takeover("pause hotkey"), "stopped"),
+                         (lambda c: c.emergency_stop("user"), "stopped"), (lambda c: c.safety.pause("user"), "stopped")):
+        r = rig(["刷新"], "")
+        answer = steps(("click", {"target": "刷新"}))
+        r.model.chat = lambda *a, **k: halt(r.ctl) or SimpleNamespace(content=json.dumps(answer))
+        before = clicks(r.env)
+        assert r.agent.run("点刷新").status == status and (clicks(r.env) > before) is (status == "done")
+
+
+def test_moving_the_mouse_during_a_step_still_stops_the_task(rig):
+    r = rig(["刷新", "帮助"], steps(("click", {"target": "刷新"}), ("click", {"target": "帮助"})))
+    r.agent.on_status = lambda step, state: r.ctl.safety.takeover("physical mouse move") if "第 2/2" in step else None
+    out = r.agent.run("点刷新再点帮助")
+    assert out.status == "stopped" and "接管" in out.message

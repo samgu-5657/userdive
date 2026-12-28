@@ -260,3 +260,34 @@ def test_understanding_starts_at_the_first_pause_and_only_once(talk):
             talk.say()
     time.sleep(0.05)
     assert ahead == ["打开浏览器"]
+
+
+@pytest.mark.parametrize("status,log,goes_on", [("ignored", [], True), ("ask", [], True), ("refused", [], True), ("failed", [], True),
+                                                ("failed", [("x", "failed", "y")], False), ("stopped", [], False)])
+def test_using_the_mouse_while_nothing_was_begun_needs_no_go_on(talk, status, log, goes_on):
+    def run(text):
+        talk.done.append(text)
+        if text == "你好":
+            talk.safety.takeover("physical mouse move")
+            return TaskResult(status, "", log)
+        return TaskResult("done", "完成")
+    talk.c.agent.run = run
+    talk.c.toggle()
+    talk.say("你好")
+    until(lambda: len(talk.results()) == 1)
+    talk.idle()
+    time.sleep(0.02)
+    talk.say("帮我打开浏览器")
+    time.sleep(0.1)
+    assert (len(talk.done) == 2) is goes_on          # an answer to a question is joined to it
+
+
+def test_the_strip_on_the_screen_says_what_is_going_on():
+    from ui.voice_bar import LONGEST, hide_from_screenshots, view
+    assert view("mic", "on", True)[0] == "在听" and view("mic", "off", False)[0] == "麦克风关" and "Ctrl+Alt+Shift+V" in view("mic", "off", False)[2]
+    assert view("result", "完成", False)[0] == "麦克风关"                       # a late result does not look like listening
+    assert view("waiting", "说“继续”", True)[::2] == ("等你", "说“继续”") and view("doing", "打开浏览器", True)[0] == "在做"
+    assert len(view("said", "很" * 200, True)[2]) == LONGEST
+    calls = []
+    api = SimpleNamespace(GetAncestor=lambda h, f: h + 1, SetWindowDisplayAffinity=lambda h, a: calls.append((h, a)) or 1)
+    assert hide_from_screenshots(5, api) and calls == [(6, 0x11)]

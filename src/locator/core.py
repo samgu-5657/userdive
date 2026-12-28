@@ -35,9 +35,20 @@ def _area(rect) -> int:
 
 
 def element_at(elements: list[dict], x: int, y: int) -> dict | None:
-    """Smallest interactive element at a point (a Document fills the window: that is no useful answer)."""
+    """Smallest interactive element at a point (a Document fills the window: that is no useful answer).
+
+    UI Automation also lists controls covered by a popup. Among overlapping controls of similar size, take the
+    one whose centre is closest to the point: models aim at centres.
+    """
     hits = [e for e in elements if e["control_type"] in INTERACTIVE - {"Document"} and _inside(e["rect"], x, y)]
-    return min(hits, key=lambda e: _area(e["rect"]), default=None)
+    if not hits:
+        return None
+    smallest = min(_area(e["rect"]) for e in hits)
+
+    def off_centre(e):
+        cx, cy = _center(e["rect"])
+        return (cx - x) ** 2 + (cy - y) ** 2
+    return min((e for e in hits if _area(e["rect"]) <= 1.5 * smallest), key=off_centre)
 
 
 def nearest(elements: list[dict], x: int, y: int, limit: float = SNAP_PX) -> dict | None:

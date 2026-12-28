@@ -15,6 +15,10 @@ CLICKS = {"click", "left_single", "left_double", "right_single", "hover", "selec
 TASK = "Click this element: {phrase}"
 MAY_REFUSE = ("\nIf it is not visible in the screenshot, do not click anything: "
               "answer with finished(content='not found').")
+POINT = """Find this element in the screenshot: {phrase}
+Answer with the center of the element as [x,y], where x and y go from 0 to 1000 (0,0 = top left corner, 1000,1000 = \
+bottom right corner of the image). Output only the coordinates.{refuse}"""
+POINT_REFUSE = " If the element is not visible in the screenshot, output [-1,-1]."
 LATER = "The instruction follows after the screenshot."
 CHECK = ("The red circle marks one point in this part of a screenshot. Is the marked control this one: {phrase}? "
          "Answer only yes or no.")
@@ -29,7 +33,10 @@ class VisionOptions:
     zoom_size: tuple[int, int] = (640, 360)
     verify: bool = False                # ask whether the found point really is the element
     language: str = "Chinese"
+    answer_tokens: int = 32             # style "point" only; more if the model thinks first
+    effort: str | None = None           # reasoning effort for models that always think (Muse: "low")
     image_first: bool = False           # picture before the question: the server can reuse it for the next question
+    style: str = "uitars"               # uitars: its native action prompt | point: "[x,y]" in 0..1000, any model
     may_refuse: bool = True             # tell the model that "not found" is a valid answer
 
 
@@ -58,6 +65,8 @@ class VisionGrounder:
 
     def _ask(self, cap: Capture, phrase: str) -> tuple[tuple[int, int] | None, str]:
         img = encode_image(cap.image, max_tokens=self.options.max_tokens, min_tokens=min(1024, self.options.max_tokens))
+        if self.options.style == "point":
+            return self._ask_point(cap, phrase, img)
         task = TASK.format(phrase=phrase) + (MAY_REFUSE if self.options.may_refuse else "")
         msgs = build_computer_use_messages(LATER if self.options.image_first else task, img,
                                            language=self.options.language)
@@ -80,13 +89,33 @@ class VisionGrounder:
         r_ = cap.region
         return (min(max(round(x), r_.left), r_.right - 1), min(max(round(y), r_.top), r_.bottom - 1)), "ok"
 
+    def _effort(self) -> dict | None:
+        return {"chat_template_kwargs": {"reasoning_effort": self.options.effort}} if self.options.effort else None
+
+    def _ask_point(self, cap: Capture, phrase: str, img) -> tuple[tuple[int, int] | None, str]:
+        text = POINT.format(phrase=phrase, refuse=POINT_REFUSE if self.options.may_refuse else "")
+        r = self.client.chat([user_message(text, [img])], max_tokens=self.options.answer_tokens, extra=self._effort())
+        number = r"(-?\d+(?:\.\d+)?)"
+        found = (re.findall(rf"\[\s*{number}\s*,\s*{number}\s*\]", r.content)
+                 or re.findall(rf'"x"\s*:\s*{number}\s*,\s*"y"\s*:\s*{number}', r.content))
+        if not found:
+            return None, "unreadable answer"
+        x, y = (float(v) for v in found[-1])
+        if x < 0 or y < 0:
+            return None, "model does not see it"
+        if x > 1000 or y > 1000:
+            return None, "point outside the image"
+        r_ = cap.region
+        return (min(r_.left + int(x / 1000 * r_.width), r_.right - 1),
+                min(r_.top + int(y / 1000 * r_.height), r_.bottom - 1)), "ok"
+
     def confirm(self, cap: Capture, phrase: str, point: tuple[int, int]) -> bool:
         part = crop(cap, point, (420, 240))
         img = part.image.resize((part.region.width * 2, part.region.height * 2), Image.BICUBIC)
         x, y = (point[0] - part.region.left) * 2, (point[1] - part.region.top) * 2
         ImageDraw.Draw(img).ellipse((x - 26, y - 26, x + 26, y + 26), outline=(255, 0, 0), width=4)
         r = self.client.chat([user_message(CHECK.format(phrase=phrase), [encode_image(img, min_tokens=256)])],
-                             max_tokens=8)
+                             max_tokens=self.options.answer_tokens if self.options.effort else 8, extra=self._effort())
         return re.match(r"\W*(yes|是)", r.content.strip().lower()) is not None
 
     def ground(self, cap: Capture, phrase: str) -> Grounding:

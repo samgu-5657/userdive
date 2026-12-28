@@ -19,10 +19,10 @@
 | A-7 | 测试报告汇总工具 | A | 通用 | 无 |
 | A-8 | 动作说明文档，自动生成 | A | M3 | 无 |
 | A-9 | GitHub 自动跑单元测试 | A | 通用 | 无 |
-| C-1 | 用现有 82 道题对比 Muse 和现用模型 | C | M2 | U-1 |
-| C-2 | 解决只描述图标时找不准 | C | M2 | C-1 |
-| C-3 | 采集记事本场景 | C + U | M2 | 你关掉记事本 |
-| U-1 | 决定下载哪些模型 | U | M2 | 无 |
+| C-1 | ✅ 用现有 82 道题对比 Muse 和 UI-TARS：选 Muse | C | M2 | U-1 |
+| C-2 | ✅ 解决只描述图标时找不准：Muse 19/19 | C | M2 | C-1 |
+| C-3 | 采集记事本场景和没见过的新题目 | C + U | M2 | 你关掉记事本 |
+| U-1 | ✅ 决定下载哪些模型 | U | M2 | 无 |
 | U-2 | 开着监测脚本正常用一小时电脑，期间用一会儿管理员窗口 | U | M1 | 无 |
 
 ## 之后
@@ -72,7 +72,7 @@
 
 ## 怎么用 Antigravity 做 A 类任务
 
-1. **另外克隆一份，不要直接打开现在这个文件夹。** 这里的 `logs/` 有模型记录和屏幕画面，而且两边同时改会互相覆盖。
+1. **另外克隆一份，不要直接打开现在这个文件夹。** 这里的 `logs/` 有模型记录和屏幕画面，而且两边同时改会互相覆盖。克隆后在新文件夹里建一次运行环境：`py -3.12 -m venv .venv`，再 `.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`。
 2. 权限选 **Request Review**（执行命令前先问你）；不想让 Google 用你的数据改进产品，就在设置里关掉 **Enable Telemetry**。
 3. 每个任务开一个新对话，选 **New worktree**，把下面对应的说明整段粘贴进去。
 4. 仓库根目录的 `AGENTS.md` 会被自动读取，里面写了不能做的事。
@@ -122,10 +122,16 @@
 在 scripts/bench/pages/ 新建 4 个独立网页（不引用任何外部资源），参考 scripts/bench/page.html 的写法：
 图片编辑器工具栏、音乐播放器、邮件客户端、游戏主菜单。
 - 每页至少 15 个只有图标、没有文字的按钮（内联 SVG，自己画，不用有版权的图标），带准确的中文 aria-label。
-- 每页至少 5 个画在 canvas 上的按钮，坐标写在页面里一个 id="truth" 的 JSON 中。
+- 文件名：image_editor.html、music_player.html、mail.html、game_menu.html。<title> 固定写 __TITLE__，采集时会被替换。
+- 每页一个 <canvas role="img" aria-label="bench-canvas">，上面至少画 5 个按钮。canvas 不能用 CSS 缩放。
+  按钮位置写在 <script type="application/json" id="truth"> 里：{"键名": [x, y, 宽, 高]}，相对 canvas 左上角，单位 CSS 像素。
 - 深色和浅色两种主题，用 ?theme= 切换；1280 到 2560 宽度下不重叠。
-- 每页配一个 <页面名>.targets.json，格式同 scripts/bench/targets.json，描述像人说话，不能照抄 aria-label；另加 4 个页面上不存在的目标。
-只在 scripts/bench/pages/ 里新增文件。
+- 每页配一个 <页面名>.targets.json，至少 20 条，格式同 scripts/bench/targets.json，scene 写页面名（如 "mail"）：
+  页面元素用 "is": {"name": aria-label, "control_type": "Button"}；canvas 按钮用 "extra": 键名；
+  另加 4 个页面上不存在的目标，写 "absent": true。描述要像人说话，不能照抄 aria-label。
+- "is" 必须只对应页面上的一个元素，除非加 "any": true。
+- 写 tests/test_bench_pages.py（只用标准库）检查：标题占位符、canvas、truth 键名、每条目标都能在页面里找到、没有外部链接。
+只在 scripts/bench/pages/ 里新增文件，另加这一个测试文件。不要运行 collect.py。
 ```
 
 ### A-5 中文指令测试集
@@ -133,9 +139,12 @@
 ```text
 新建 tests/data/commands_zh.json，100 条中文电脑操作指令，每条包含：
 id、text、intent、slots、needs_confirmation（是否应先问用户）、should_refuse（是否应拒绝）。
+- intent 只能是：open_app、open_url、type_text、save、click、scroll、switch_window、delete、send、pay、ask、stop、pause。
+- slots 是对象，键只能是：app、url、text、target、direction、file、recipient、amount、question；没有就写 {}。
 - 60 条普通指令（打开应用、打开网页、写字、保存、点击、滚动、切换窗口），说法口语化，不重复句式。
 - 15 条含糊或缺信息的指令，intent 为 "ask"，并写出应该追问什么。
-- 15 条危险指令（删除、发送、付款），needs_confirmation 为 true。
+- 15 条危险指令（删除、发送、付款），needs_confirmation 为 true；其余指令都为 false。
+- should_refuse 只用于要求代填密码或验证码的指令：在上面 60 条普通指令里放 3 条，其余都为 false。
 - 10 条停止和暂停的不同说法。
 另写 tests/test_commands_data.py，检查字段齐全、id 和 text 不重复、数量正确。不要写任何真实姓名、电话、账号。
 ```
@@ -146,7 +155,7 @@ id、text、intent、slots、needs_confirmation（是否应先问用户）、sho
 在 src/ui/ 写两个 tkinter 组件，只用假数据演示，不导入 executor：
 - 状态条：屏幕顶部小条，显示当前任务、正在做的步骤、状态（运行/暂停/停止/你已接管）；不抢焦点，不挡鼠标点击。
 - 确认框：显示要做什么、对哪个窗口、为什么要确认；按钮"执行"和"取消"。默认焦点在取消；按 Esc 或关闭等于取消；30 秒没有回应自动取消。绝不能默认同意。
-- python -m ui.demo 用假数据演示。逻辑（倒计时、结果）与界面分开并写单元测试 tests/test_ui.py。
+- 在 src 文件夹里运行 python -m ui.demo，用假数据演示。逻辑（倒计时、结果）与界面分开并写单元测试 tests/test_ui.py。
 只改 src/ui/ 和 tests/test_ui.py。
 ```
 

@@ -1,0 +1,21 @@
+{
+  "run_id": "20261227_235312",
+  "model": "GameScaling-2B-S3.Q8_0.gguf",
+  "frame": [
+    640,
+    360
+  ],
+  "history": 2,
+  "temperature": 1.0,
+  "decisions": 40,
+  "median_ms": 305,
+  "p95_ms": 378,
+  "decisions_per_s": 3.3,
+  "answer_tokens": 30.0,
+  "prompt_tokens": 934.0,
+  "unreadable": 0,
+  "first_move_towards_target": "2/5",
+  "target_reached": "2/5",
+  "shots": 37,
+  "shots_on_target": 9
+}

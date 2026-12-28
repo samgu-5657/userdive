@@ -102,6 +102,14 @@ def test_zoom_and_verify():
     assert loc.locate("播放", SCREEN, CAP).reason == "second look says no"
 
 
+def test_a_popup_button_wins_over_the_control_it_covers():
+    # measured case: VS Code's notification covers the chat's Send button
+    send, clear = el("Send", (2513, 1350, 2535, 1372)), el("Clear Notification", (2523, 1339, 2545, 1361))
+    for order in ([send, clear], [clear, send]):
+        assert element_at(order, 2533, 1351)["name"] == "Clear Notification"
+        assert element_at(order, 2524, 1360)["name"] == "Send"
+
+
 def test_a_near_miss_snaps_to_the_control_next_to_it():
     loc, _ = locator(model_xy(1990, 1020), model_xy(1900, 1020))
     r = loc.locate("notification permission", SCREEN, CAP)
@@ -138,6 +146,18 @@ def test_picture_first_keeps_the_phrase_after_the_image():
              for m in model.requests[0]]
     assert "播放按钮" in kinds[-1] and "image" in kinds[:-1] and not any("播放" in k for k in kinds[:-1])
     assert "not found" not in kinds[-1]
+
+
+def test_point_style_reads_normalised_answers():
+    loc, model = locator("[500, 250]", "[-1,-1]", "[1200,3]", "no idea", "I look at [1,2]... it is [1000,1000]",
+                         '{"x": 500, "y": 250}',
+                         style="point")
+    ask = lambda: loc.locate("播放按钮", SCREEN, CAP)  # noqa: E731
+    assert ask().point == (1280, 360)
+    assert [ask().reason for _ in range(3)] == ["model does not see it", "point outside the image", "unreadable answer"]
+    assert ask().point == (2559, 1439)                                            # last pair wins, inside the screen
+    assert ask().point == (1280, 360)                                             # Muse answers as JSON
+    assert "播放按钮" in str(model.requests[0][0]["content"][-1])                  # the picture comes first
 
 
 def test_crop_stays_on_the_screen_and_keeps_coordinates():

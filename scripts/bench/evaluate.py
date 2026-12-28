@@ -24,6 +24,7 @@ from PIL import Image  # noqa: E402
 from executor.config import ExecutorConfig  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions, element_at  # noqa: E402
 from locator.core import Location, _inside  # noqa: E402
+from locator.vision import Grounding  # noqa: E402
 from screen.capture import Capture  # noqa: E402
 from screen.coordinate_mapper import Region  # noqa: E402
 
@@ -77,6 +78,22 @@ def summarise(rows: list[dict]) -> dict:
             "model_used": len(model), "model_median_s": model[len(model) // 2] if model else None}
 
 
+class Replay:
+    """Answers of an earlier vision-only run, so that combined mode needs no second round of model calls."""
+
+    def __init__(self, reports: list[str]):
+        self.options, self.answers, self.scene, self.model = VisionOptions(), {}, None, None
+        for name in reports:
+            d = json.loads((ROOT / "reports" / "runs" / name).read_text(encoding="utf-8"))
+            assert d["mode"] == "vision" and not d["options"]["verify"], "only plain vision runs can be replayed"
+            self.model = d["model"]
+            self.answers.update({(r["scene"], r["phrase"]): r for r in d["rows"]})
+
+    def ground(self, cap, phrase) -> Grounding:
+        r = self.answers[(self.scene, phrase)]
+        return Grounding(tuple(r["point"]) if r["point"] else None, r["reason"], seconds=r["seconds"])
+
+
 def zone(rect, region) -> str:
     x, y = (rect[0] + rect[2]) / 2 - region[0], (rect[1] + rect[3]) / 2 - region[1]
     return (["top", "middle", "bottom"][min(2, int(3 * y / region[3]))] + "-"
@@ -107,6 +124,10 @@ def main() -> int:
     ap.add_argument("--no-refuse", action="store_true")
     ap.add_argument("--max-tokens", type=int, default=2116)
     ap.add_argument("--language", choices=("Chinese", "English"), default="Chinese")
+    ap.add_argument("--style", choices=("uitars", "point"), default="uitars")
+    ap.add_argument("--answer-tokens", type=int, default=32)
+    ap.add_argument("--effort", choices=("low", "medium", "high", "xhigh"))
+    ap.add_argument("--replay", nargs="+", metavar="REPORT", help="combined mode: reuse these vision-only reports")
     ap.add_argument("--quiet", action="store_true", help="print the summary line only")
     ap.add_argument("--part", default="1/1", help="k/n: only every n-th target, starting at the k-th")
     a = ap.parse_args()
@@ -118,10 +139,15 @@ def main() -> int:
         return 1
     grounder = None
     options = VisionOptions(max_tokens=a.max_tokens, zoom=a.zoom, verify=a.verify, language=a.language,
-                            image_first=a.image_first, may_refuse=not a.no_refuse)
-    if a.mode != "uia":
+                            image_first=a.image_first, may_refuse=not a.no_refuse,
+                            style=a.style, answer_tokens=a.answer_tokens, effort=a.effort)
+    if a.replay:
+        grounder = Replay(a.replay)
+        model_id = grounder.model
+    elif a.mode != "uia":
         from model_client import LocalModelClient
         client = LocalModelClient()
+        model_id = Path(client.health().model_id or "?").name      # no local paths in reports
         if not client.health().vision:
             print("the local model server is not running or has no vision support")
             return 1
@@ -130,6 +156,8 @@ def main() -> int:
     rows = []
     for t in targets:
         s = scenes[t["scene"]]
+        if a.replay:
+            grounder.scene = t["scene"]
         rects = truth_rects(s, t)
         # "vision" hides every element from the locator, so only the picture is left
         loc = locator.locate(t["phrase"], [] if a.mode == "vision" else s["elements"], s["capture"])
@@ -140,8 +168,8 @@ def main() -> int:
                      **judge(loc, rects, bool(t.get("absent")), under, bad)})
         if not a.quiet:
             print("ok  " if rows[-1]["correct"] else "MISS", t["scene"], t["phrase"], loc.method, loc.reason, flush=True)
-    out = {"run_id": time.strftime("%Y%m%d_%H%M%S"), "mode": a.mode, "part": a.part,
-           "options": {**vars(options), "choose": a.choose} if a.mode != "uia" else None, "summary": summarise(rows), "rows": rows}
+    out = {"model": model_id if a.mode != "uia" else None, "run_id": time.strftime("%Y%m%d_%H%M%S"), "mode": a.mode, "part": a.part,
+           "replay_of": a.replay, "options": {**vars(options), "choose": a.choose} if a.mode != "uia" else None, "summary": summarise(rows), "rows": rows}
     path = ROOT / "reports" / "runs" / f"m2_locate_{a.mode}_{out['run_id']}.json"
     with path.open("x", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

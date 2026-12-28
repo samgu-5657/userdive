@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from scripts.faults.server import FAULTS, HOST, start
+from scripts.faults.server import FAULTS, HOST, render_page, start
 
 EXTERNAL_URL_RE = re.compile(r"""(?:https?:)?//""", re.IGNORECASE)
 
@@ -72,3 +72,10 @@ def test_event_recording_and_invalid_fault() -> None:
         with pytest.raises(HTTPError) as exc_info:
             urlopen(f"{srv.url}/?fault=does_not_exist", timeout=5)
         assert exc_info.value.code == 400
+
+
+def test_hidden_parts_stay_hidden_and_the_page_does_not_name_its_fault() -> None:
+    """The popup once covered every page: a later "display: flex" beat ".hidden"."""
+    html = render_page("popup")
+    assert "display: none !important" in html
+    assert "故障" not in html.split("<body>")[1].split("<script>")[0]

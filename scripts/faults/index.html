@@ -51,7 +51,7 @@
     }
     button.secondary { background: #64748b; }
     button:disabled { background: #cbd5e1; color: #475569; cursor: not-allowed; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }  /* .overlay sets display further down */
     .notice {
       padding: 12px 14px;
       border-radius: 8px;
@@ -87,7 +87,6 @@
 <body>
   <main class="card">
     <h1>领取材料申请</h1>
-    <div class="meta">当前故障模式：<strong id="fault-mode">__FAULT__</strong></div>
 
     <div id="loading" class="notice info hidden" role="status">正在加载表单，请稍候 5 秒...</div>
 

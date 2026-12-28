@@ -242,6 +242,13 @@ class Hands:
         except IndexError:
             return None
 
+    def _value(self, at: dict) -> str:
+        """What is typed in a field. Its value counts: in browsers the text around an empty field reads as its text."""
+        value = ((self._read("uia_get_state", **at) or {}).get("element") or {}).get("value")
+        if value is None:
+            value = (self._read("uia_get_text", **at) or {}).get("text")
+        return (value or "").strip(" \r\n\t\u00a0\u200b\ufffc")
+
     def _fill(self, target: str, text: str) -> Outcome:
         """Write into an empty field of the current window and read it back. Password fields are refused by the executor."""
         hwnd = self.window
@@ -255,8 +262,7 @@ class Hands:
         if not loc.name or len(same) != 1:
             return failed(f"不能确定哪个是{quoted(target)}，没有写入")
         at = {"hwnd": hwnd, "name": loc.name, "control_type": same[0]["control_type"]}
-        old = (self._read("uia_get_text", **at) or {}).get("text") or ""
-        if old.strip() and same[0]["control_type"] == "Edit":
+        if self._value(at) and same[0]["control_type"] == "Edit":
             return failed(f"{quoted(target)}里已经有内容，我不会覆盖它")
         r = self.ctl.execute({"action": "uia_set_value", "parameters": {**at, "value": text}})
         if not r.success:
@@ -278,6 +284,8 @@ class Hands:
             made = self._new_note(next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None))
             if made.status != "done":
                 return made
+        if not self._focus(self.note.hwnd):  # the task may have been in the browser meanwhile
+            return failed("没能切回记事本，没有写入")
         old = self.note.text
         try:
             self.note.set_text(f"{old}\n{s['text']}" if old else s["text"])
@@ -291,6 +299,8 @@ class Hands:
         want = s.get("file")
         if want and want not in (self.note.path.name, self.note.path.stem):
             return failed(f"文件已经叫 {self.note.path.name}，我还不会另存为别的名字")
+        if not self._focus(self.note.hwnd):
+            return failed("没能切回记事本，没有保存")
         try:
             self.note.save()
         except OwnTabError as e:
@@ -354,6 +364,8 @@ class Hands:
         if re.search(r"标签|笔记|文件|文档", s.get("target", "")) and "app" not in s:
             if self.note is None:
                 return failed("我只会关自己新建的笔记标签，现在没有")
+            if not self._focus(self.note.hwnd):
+                return failed("没能切回记事本，没有关掉")
             try:
                 self.note.close()
             except OwnTabError as e:

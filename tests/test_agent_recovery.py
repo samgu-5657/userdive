@@ -49,8 +49,10 @@ def desk(env, tmp_path, monkeypatch):  # noqa: F811
                 return ActionResult(True, name, 0.0, data={"elements": [dict(e) for e in d.elements]})
             if name == "screenshot":
                 return ActionResult(True, name, 0.0, data={"capture": Capture(Image.new("RGB", (400, 400)), Region(0, 0, 400, 400), 0.0)})
-            if name == "uia_get_text":
-                return ActionResult(True, name, 0.0, data={"text": d.values.get(p.get("name"), "")})
+            if name == "uia_get_state":
+                return ActionResult(True, name, 0.0, data={"element": {"value": d.values.get(p.get("name"), "")}})
+            if name == "uia_get_text":                   # as in Edge: the text around the field
+                return ActionResult(True, name, 0.0, data={"text": "订单查询 还没有操作"})
             if name == "uia_set_value":
                 d.values[p["name"]] = p["value"]
                 return ActionResult(True, name, 0.0, data={"value": p["value"]})
@@ -297,3 +299,23 @@ def test_a_button_with_another_name_is_reported(desk):
     assert out.status == "done" and "上面写的是“继续”" in out.message
     d = desk([el("下一步 (N)", 100)], CLICK, on_click=lambda d, n: d.elements.append(el("好", 300, "Text")))
     assert "上面写的是" not in d.agent.run("点下一步").message
+
+
+def test_an_empty_field_is_empty_whatever_stands_around_it(desk):
+    d = desk([el("订单号", 300, "Edit"), el("姓名", 340, "Edit")], steps(("type_text", {"text": "T-1", "target": "“订单号”输入框"})))
+    assert d.agent.run("填订单号").status == "done" and d.values == {"订单号": "T-1"}
+    d.hands._read = lambda a, **p: {"element": {"value": None}} if a == "uia_get_state" else {"text": "\ufffc\u200b "}
+    assert d.hands._value({}) == ""
+
+
+def test_a_note_is_brought_to_the_front_before_it_is_touched(desk):
+    d, done_ = desk([]), []
+    d.hands.note = NS(hwnd=5, text="", path=NS(name="a.txt", stem="a"), set_text=lambda t: done_.append(t), save=lambda: done_.append("save"),
+                      close=lambda: done_.append("close"))
+    front = []
+    d.hands._focus = lambda hwnd: front.append(hwnd) or len(done_) == len(front) - 1
+    assert d.hands._type_text({"text": "x"}).status == "done" and d.hands._save({}).status == "done"
+    assert d.hands._close({"target": "标签页"}).status == "done" and front == [5, 5, 5] and done_ == ["x", "save", "close"]
+    d.hands.note = NS(hwnd=5, text="", path=NS(name="a.txt", stem="a"), set_text=lambda t: pytest.fail("typed elsewhere"))
+    d.hands._focus = lambda hwnd: False
+    assert d.hands._type_text({"text": "x"}).status == "failed"

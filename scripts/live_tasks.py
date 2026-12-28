@@ -94,6 +94,7 @@ def click(agent: Agent, site: Site, folder: Path) -> tuple[str, object]:
 def clean_up(name: str, ctl, hands: Hands) -> str | None:
     """Close only what this task opened. Returns a problem, if any."""
     if name == "note" and hands.note is not None:
+        hands._focus(hands.note.hwnd)                        # the task may have ended in the browser
         try:
             hands.note.close()
         except OwnTabError as e:

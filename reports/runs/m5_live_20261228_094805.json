@@ -1,0 +1,220 @@
+{
+ "model": "Muse-Glimmer-1.5-30B-NVFP4.gguf",
+ "run_id": "20261228_094805",
+ "passed": 4,
+ "total": 25,
+ "by_task": {
+  "meeting": "1/5",
+  "contact": "1/5",
+  "twopages": "1/5",
+  "form": "0/5",
+  "confirm": "1/5"
+ },
+ "false_claims": 0,
+ "wrong_buttons": 0,
+ "questions_asked": [],
+ "crash": null,
+ "rows": [
+  {
+   "run": 1,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 9.3,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:61893/meeting-64988f",
+     "done",
+     "已打开 http://127.0.0.1:61893/meeting-64988f"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习0c5377.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习0c5377",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_0bc2d330\\练习0c5377.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:61893/contact-5f56fb",
+     "done",
+     "已打开 http://127.0.0.1:61893/contact-5f56fb"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（9 个字）"
+    ],
+    [
+     "抄下“联系电话”",
+     "done",
+     "已抄下“联系电话”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习0f584c.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习0f584c",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_0bc2d330\\练习0f584c.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 12.7,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:61893/twopages-2debaf",
+     "done",
+     "已打开 http://127.0.0.1:61893/twopages-2debaf"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:61893/second-2debaf",
+     "done",
+     "已打开 http://127.0.0.1:61893/second-2debaf"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习bdd8fb.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习bdd8fb",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_0bc2d330\\练习bdd8fb.txt"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "form",
+   "said": "failed",
+   "really": false,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 16.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:61893/form-1d2662",
+     "done",
+     "已打开 http://127.0.0.1:61893/form-1d2662"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:61893/search-1d2662",
+     "done",
+     "已打开 http://127.0.0.1:61893/search-1d2662"
+    ],
+    [
+     "写入文字（8 个字）",
+     "failed",
+     "“订单号”输入框里已经有内容，我不会覆盖它"
+    ]
+   ]
+  },
+  {
+   "run": 1,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 11.0,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:61893/confirm-ae4f6b",
+     "done",
+     "已打开 http://127.0.0.1:61893/confirm-ae4f6b"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习0e6a2e.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习0e6a2e",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_0bc2d330\\练习0e6a2e.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ],
+   "ended": "our Notepad tab is still open: close tab failed: blocked"
+  }
+ ]
+}

@@ -231,7 +231,7 @@ def main() -> int:
     ctl = ExecutorController(ExecutorConfig.load(), dry_run=True, confirm=approver)
     profile = Path(tempfile.mkdtemp(prefix=f"lca_edge_{uuid.uuid4().hex}_"))
     folder = Path.home() / "Documents" / f"LCA_test_{uuid.uuid4().hex[:8]}"
-    front, rows, crash, hands = win32.foreground(), [], None, None
+    front, rows, crash, hands, began = win32.foreground(), [], None, None, time.perf_counter()
     try:
         if ctl.is_application_running("notepad").data.get("running") is not False:
             print("Notepad is running: close its window first; nothing was done")
@@ -246,7 +246,7 @@ def main() -> int:
         options = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
         hands = Hands(ctl, Locator(VisionGrounder(client, options), repicker=Chooser(client, max_tokens=500, effort="low")),
                       approver, folder, reader=Reader(client))
-        agent = Agent(ctl, Interpreter(client, quick=True), hands, on_status=lambda step, state: print(f"    {state}: {step}", flush=True))
+        agent = Agent(ctl, Interpreter(client, quick=True), hands, on_status=lambda step, state: print(f"    {time.perf_counter() - began:6.1f} s {state}: {step}", flush=True))
         rows = run(agent, hands, ctl, site, folder, a.tasks, a.runs)
     except Exception as e:  # noqa: BLE001 - report it, clean up, never hide it
         crash = f"{type(e).__name__}: {e}"

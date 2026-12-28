@@ -32,6 +32,11 @@ def quick_command(text: str) -> str | None:
     return "stop" if _STOP.match(t) else "pause" if _PAUSE.match(t) else None
 
 
+def quoted(name: str) -> str:
+    """In quotation marks, unless the user already put some."""
+    return name if "“" in name or '"' in name else f"“{name}”"
+
+
 class PlanError(Exception):
     """The model's answer is not a usable plan."""
 
@@ -45,7 +50,7 @@ class Step:
         s = self.slots
         return {"open_app": f"打开{s.get('app')}", "open_url": f"打开网页 {s.get('url')}",
                 "type_text": f"写入文字（{len(s.get('text', ''))} 个字）", "save": f"保存{s.get('file', '')}",
-                "click": f"点击“{s.get('target')}”", "scroll": f"滚动（{s.get('direction')}）",
+                "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
 

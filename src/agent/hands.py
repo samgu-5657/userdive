@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
 
-from .plan import Step, web_address
+from .plan import Step, quoted, web_address
 
 APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
         "chrome": ("chrome", "谷歌"), "vscode": ("vs code", "vscode", "visual studio code", "代码编辑器")}
@@ -311,11 +311,11 @@ class Hands:
             found["before"] = self._state(hwnd)
             return {"action": "click", "parameters": {"x": loc.point[0], "y": loc.point[1]}}
 
-        r, why = self._risky(build, hwnd, f"点击“{target}”")
+        r, why = self._risky(build, hwnd, f"点击{quoted(target)}")
         if r is None:
-            return failed(f"没有点击“{target}”：{found.get('why', why)}", retry=found.get("why") == "没有找到它")
+            return failed(f"没有点击{quoted(target)}：{found.get('why', why)}", retry=found.get("why") == "没有找到它")
         if not r.success:
-            return failed(f"没有点击“{target}”：{why}")
+            return failed(f"没有点击{quoted(target)}：{why}")
         if self._wait(lambda: self._state(hwnd) != found["before"], 3.0):
-            return Outcome("done", f"已点击“{target}”，界面有变化")
-        return Outcome("unsure", f"已点击“{target}”，但没有看到界面变化")
+            return Outcome("done", f"已点击{quoted(target)}，界面有变化")
+        return Outcome("unsure", f"已点击{quoted(target)}，但没有看到界面变化")

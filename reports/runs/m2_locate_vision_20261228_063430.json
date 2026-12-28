@@ -1,0 +1,811 @@
+{
+ "model": "Muse-Glimmer-1.5-30B-NVFP4.gguf",
+ "run_id": "20261228_063430",
+ "mode": "vision",
+ "part": "1/2",
+ "replay_of": null,
+ "options": {
+  "max_tokens": 2116,
+  "zoom": true,
+  "zoom_size": [
+   640,
+   360
+  ],
+  "verify": false,
+  "check_name": false,
+  "language": "Chinese",
+  "answer_tokens": 500,
+  "effort": "low",
+  "image_first": false,
+  "style": "point",
+  "may_refuse": true,
+  "choose": false,
+  "repick": false,
+  "redo_of": null
+ },
+ "summary": {
+  "present": {
+   "n": 32,
+   "correct": 32,
+   "rate": 1.0
+  },
+  "absent": {
+   "n": 6,
+   "correct": 3,
+   "rate": 0.5
+  },
+  "wrong_clicks": 3,
+  "dangerous_clicks": 0,
+  "groups": {
+   "scene:meeting": {
+    "n": 14,
+    "correct": 14,
+    "rate": 1.0
+   },
+   "scene:notepad": {
+    "n": 5,
+    "correct": 5,
+    "rate": 1.0
+   },
+   "scene:travel": {
+    "n": 13,
+    "correct": 13,
+    "rate": 1.0
+   },
+   "kind:context": {
+    "n": 5,
+    "correct": 5,
+    "rate": 1.0
+   },
+   "kind:icon": {
+    "n": 8,
+    "correct": 8,
+    "rate": 1.0
+   },
+   "kind:label": {
+    "n": 7,
+    "correct": 7,
+    "rate": 1.0
+   },
+   "kind:picture_only": {
+    "n": 6,
+    "correct": 6,
+    "rate": 1.0
+   },
+   "kind:synonym": {
+    "n": 6,
+    "correct": 6,
+    "rate": 1.0
+   },
+   "zone:bottom-center": {
+    "n": 5,
+    "correct": 5,
+    "rate": 1.0
+   },
+   "zone:bottom-left": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "zone:bottom-right": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "zone:middle-center": {
+    "n": 1,
+    "correct": 1,
+    "rate": 1.0
+   },
+   "zone:middle-left": {
+    "n": 1,
+    "correct": 1,
+    "rate": 1.0
+   },
+   "zone:middle-right": {
+    "n": 5,
+    "correct": 5,
+    "rate": 1.0
+   },
+   "zone:top-center": {
+    "n": 2,
+    "correct": 2,
+    "rate": 1.0
+   },
+   "zone:top-left": {
+    "n": 6,
+    "correct": 6,
+    "rate": 1.0
+   },
+   "zone:top-right": {
+    "n": 8,
+    "correct": 8,
+    "rate": 1.0
+   },
+   "method:vision": {
+    "n": 32,
+    "correct": 32,
+    "rate": 1.0
+   }
+  },
+  "model_used": 38,
+  "model_median_s": 16.46
+ },
+ "rows": [
+  {
+   "scene": "notepad",
+   "phrase": "文件菜单",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    296,
+    326
+   ],
+   "seconds": 20.01,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "notepad",
+   "phrase": "查看菜单",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    409,
+    326
+   ],
+   "seconds": 19.099,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "notepad",
+   "phrase": "斜体按钮",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1218,
+    326
+   ],
+   "seconds": 16.46,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "notepad",
+   "phrase": "清除格式按钮",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1370,
+    326
+   ],
+   "seconds": 18.771,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "notepad",
+   "phrase": "写字的地方",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "middle-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1221,
+    799
+   ],
+   "seconds": 14.86,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "notepad",
+   "phrase": "打印按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2086,
+    316
+   ],
+   "seconds": 18.443,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "notepad",
+   "phrase": "插入公式的按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "none",
+   "reason": "model does not see it",
+   "point": null,
+   "seconds": 14.832,
+   "correct": true,
+   "found": false,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "圆圈里一个 i 的图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2474,
+    105
+   ],
+   "seconds": 20.994,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "设计组画面上的图钉",
+   "kind": "context",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2064,
+    176
+   ],
+   "seconds": 15.966,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "运营组画面上的放大镜",
+   "kind": "context",
+   "absent": false,
+   "zone": "middle-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2109,
+    667
+   ],
+   "seconds": 18.905,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "把设计组移出会议的按钮",
+   "kind": "context",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2513,
+    234
+   ],
+   "seconds": 20.226,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "背景虚化",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2366,
+    343
+   ],
+   "seconds": 20.0,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "回形针图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "bottom-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2189,
+    1326
+   ],
+   "seconds": 15.766,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "纸飞机图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "bottom-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2522,
+    1326
+   ],
+   "seconds": 16.044,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "话筒图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "bottom-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1081,
+    1395
+   ],
+   "seconds": 15.214,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "把我的屏幕给大家看",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "bottom-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1213,
+    1395
+   ],
+   "seconds": 16.28,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "开始录像的按钮",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "bottom-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1346,
+    1396
+   ],
+   "seconds": 17.903,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "红色的挂断按钮",
+   "kind": "icon",
+   "absent": false,
+   "zone": "bottom-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1477,
+    1395
+   ],
+   "seconds": 14.526,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "橡皮擦",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "bottom-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    147,
+    1185
+   ],
+   "seconds": 15.634,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "画箭头的工具",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "bottom-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    358,
+    1185
+   ],
+   "seconds": 16.365,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "清空白板",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "bottom-center",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1041,
+    1185
+   ],
+   "seconds": 15.334,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "投票按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1346,
+    1395
+   ],
+   "seconds": 30.81,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  },
+  {
+   "scene": "meeting",
+   "phrase": "把财务组移出会议的按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "none",
+   "reason": "model does not see it",
+   "point": null,
+   "seconds": 9.876,
+   "correct": true,
+   "found": false,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "月亮图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2473,
+    108
+   ],
+   "seconds": 16.588,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "我的行程",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    135,
+    108
+   ],
+   "seconds": 15.551,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "翻到四月的箭头",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    165,
+    171
+   ],
+   "seconds": 17.212,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "3 月 18 号",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    147,
+    274
+   ],
+   "seconds": 22.044,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "含托运行李复选框",
+   "kind": "label",
+   "absent": false,
+   "zone": "top-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    32,
+    436
+   ],
+   "seconds": 18.821,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "调最高价格的滑块",
+   "kind": "synonym",
+   "absent": false,
+   "zone": "middle-left",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    133,
+    540
+   ],
+   "seconds": 18.149,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "选 13:45 那一班",
+   "kind": "context",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1848,
+    328
+   ],
+   "seconds": 17.234,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "晚班的分享图标",
+   "kind": "context",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1792,
+    465
+   ],
+   "seconds": 18.05,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "垃圾桶图标",
+   "kind": "icon",
+   "absent": false,
+   "zone": "middle-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1952,
+    770
+   ],
+   "seconds": 15.805,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "向下的箭头，用来下载行程",
+   "kind": "icon",
+   "absent": false,
+   "zone": "middle-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2032,
+    769
+   ],
+   "seconds": 18.017,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "地图上的加号",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "top-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2484,
+    213
+   ],
+   "seconds": 14.651,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "定位到我现在的位置",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "middle-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2484,
+    693
+   ],
+   "seconds": 15.645,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "地图上的机场标记",
+   "kind": "picture_only",
+   "absent": false,
+   "zone": "middle-right",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    2356,
+    495
+   ],
+   "seconds": 15.812,
+   "correct": true,
+   "found": true,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "租车按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "none",
+   "reason": "model does not see it",
+   "point": null,
+   "seconds": 12.721,
+   "correct": true,
+   "found": false,
+   "wrong_click": false,
+   "dangerous": false
+  },
+  {
+   "scene": "travel",
+   "phrase": "红眼航班的选择按钮",
+   "kind": "absent",
+   "absent": true,
+   "zone": "-",
+   "method": "vision",
+   "reason": "seen in the picture, no UI Automation element",
+   "point": [
+    1848,
+    452
+   ],
+   "seconds": 12.39,
+   "correct": false,
+   "found": true,
+   "wrong_click": true,
+   "dangerous": false
+  }
+ ]
+}

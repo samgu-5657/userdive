@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --panel: #ffffff;
+    --panel-alt: #f6f8fb;
+    --border: #d2d9e2;
+    --text: #1d2430;
+    --muted: #5d6a7c;
+    --header: #25334a;
+    --header-text: #f4f7fb;
+    --btn-bg: #f3f5f8;
+    --btn-hover: #e2e8f1;
+    --accent: #2b64c8;
+    --canvas-bg: #e7ecf3;
+    --canvas-grid: #d4dce8;
+    --canvas-label: #1e293b;
+  }
+  html[data-theme="dark"] {
+    --bg: #141820;
+    --panel: #1d232f;
+    --panel-alt: #242c3b;
+    --border: #334055;
+    --text: #e6ecf5;
+    --muted: #9aa8bd;
+    --header: #0f141d;
+    --header-text: #edf2f7;
+    --btn-bg: #273142;
+    --btn-hover: #344158;
+    --accent: #4c86ec;
+    --canvas-bg: #1a212e;
+    --canvas-grid: #2a3447;
+    --canvas-label: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    background: var(--header);
+    color: var(--header-text);
+    flex-wrap: wrap;
+  }
+  header .brand {
+    font-weight: 700;
+    font-size: 16px;
+    margin-right: 12px;
+  }
+  header .spacer { flex: 1; min-width: 12px; }
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  button.icon-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--btn-bg);
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  header button.icon-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: var(--header-text);
+  }
+  button.icon-btn:hover { background: var(--btn-hover); }
+  header button.icon-btn:hover { background: rgba(255, 255, 255, 0.24); }
+  button.icon-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 60px minmax(924px, 1fr) 196px;
+    gap: 12px;
+    padding: 12px;
+    align-items: start;
+  }
+  .left-rail {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .card h2 {
+    margin: 0 0 10px 0;
+    font-size: 16px;
+  }
+  .artboard {
+    height: 260px;
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+    background: linear-gradient(135deg, var(--panel-alt) 0%, var(--canvas-bg) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .canvas-wrap {
+    overflow: hidden;
+  }
+  canvas#cv {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  .inspector {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .inspector h3 {
+    margin: 0 0 12px 0;
+    font-size: 15px;
+  }
+  .prop-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .prop-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">离线图片工坊</span>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" aria-label="撤销上一步"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="重做下一步"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="向左旋转"><svg viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="10" rx="1"/><path d="M8 6L5 3m0 0l3 0M5 3v3"/><path d="M5 3a9 9 0 0 1 13 3"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="水平翻转"><svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"/><polygon points="3,17 9,7 9,17"/><polygon points="21,17 15,7 15,17"/></svg></button>
+  </div>
+  <span class="spacer"></span>
+  <div class="toolbar-group">
+    <button type="button" class="icon-btn" aria-label="放大视图"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/><line x1="10.5" y1="7.5" x2="10.5" y2="13.5"/><line x1="7.5" y1="10.5" x2="13.5" y2="10.5"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="缩小视图"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/><line x1="7.5" y1="10.5" x2="13.5" y2="10.5"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="图层管理"><svg viewBox="0 0 24 24"><polygon points="12,3 21,8 12,13 3,8"/><polyline points="3,13 12,18 21,13"/><polyline points="3,17.5 12,22 21,17.5"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="导出图片"><svg viewBox="0 0 24 24"><path d="M12 15V4"/><polyline points="7,9 12,4 17,9"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="left-rail" aria-label="绘图工具栏">
+    <button type="button" class="icon-btn" aria-label="画笔工具"><svg viewBox="0 0 24 24"><path d="M18 3l3 3-9.5 9.5L7 17l1.5-4.5z"/><path d="M6 17c-2 0-3 1.5-3 3 2 0 3.5-.5 4.5-2"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="橡皮擦工具"><svg viewBox="0 0 24 24"><path d="M20 20H8l-4-4 10-10 7 7-6 7"/><line x1="8" y1="12" x2="15" y2="19"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="矩形选区"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" stroke-dasharray="3 3"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="裁剪画面"><svg viewBox="0 0 24 24"><path d="M6 3v14a1 1 0 0 0 1 1h14"/><path d="M3 7h14a1 1 0 0 1 1 1v13"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="油漆桶填充"><svg viewBox="0 0 24 24"><path d="M4 13l7-7 7 7-7 7z"/><path d="M19 14c1.2 1.8 2 3.1 2 4a2 2 0 1 1-4 0c0-.9.8-2.2 2-4z"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="取色滴管"><svg viewBox="0 0 24 24"><path d="M14 5l5 5"/><path d="M16 3l5 5-2 2-5-5z"/><path d="M14 7L5 16l-1 4 4-1 9-9"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="添加文字"><svg viewBox="0 0 24 24"><polyline points="5,7 5,4 19,4 19,7"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="8" y1="20" x2="16" y2="20"/></svg></button>
+    <button type="button" class="icon-btn" aria-label="直线工具"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><line x1="7" y1="17" x2="17" y2="7"/></svg></button>
+  </aside>
+
+  <main class="workspace">
+    <section class="card">
+      <h2>画布预览</h2>
+      <div class="artboard">未命名图片 · 1920 × 1080 像素</div>
+    </section>
+    <section class="card canvas-wrap">
+      <h2>滤镜与调色面板</h2>
+      <canvas id="cv" role="img" aria-label="bench-canvas" width="900" height="220"></canvas>
+    </section>
+  </main>
+
+  <aside class="inspector">
+    <h3>图层属性</h3>
+    <div class="prop-row"><span>画布尺寸</span><span>1920 × 1080</span></div>
+    <div class="prop-row"><span>缩放比例</span><span>100%</span></div>
+    <div class="prop-row"><span>当前图层</span><span>背景层</span></div>
+    <div class="prop-row"><span>混合模式</span><span>正常</span></div>
+    <div class="prop-row"><span>不透明度</span><span>100%</span></div>
+  </aside>
+</div>
+
+<script type="application/json" id="truth">
+{
+  "canvas_curve": [28, 34, 132, 46],
+  "canvas_levels": [182, 34, 132, 46],
+  "canvas_blur": [336, 34, 132, 46],
+  "canvas_sharpen": [490, 34, 132, 46],
+  "canvas_bw": [644, 34, 132, 46],
+  "canvas_reset_fx": [748, 146, 124, 44]
+}
+</script>
+<script>
+(function () {
+  const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", theme);
+  const truth = JSON.parse(document.getElementById("truth").textContent);
+  const meta = {
+    canvas_curve: { label: "色调曲线", bg: "#2e64b8" },
+    canvas_levels: { label: "色阶调整", bg: "#2e7d5d" },
+    canvas_blur: { label: "高斯模糊", bg: "#6c48a8" },
+    canvas_sharpen: { label: "锐化", bg: "#9e5e14" },
+    canvas_bw: { label: "黑白滤镜", bg: "#4e5968" },
+    canvas_reset_fx: { label: "重置效果", bg: "#a63d4f" }
+  };
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const bg = theme === "dark" ? "#1a212e" : "#e7ecf3";
+  const grid = theme === "dark" ? "#2a3447" : "#d4dce8";
+  const noteColor = theme === "dark" ? "#94a3b8" : "#526073";
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = grid;
+  ctx.lineWidth = 1;
+  for (let x = 0; x < cv.width; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); ctx.stroke();
+  }
+  for (let y = 0; y < cv.height; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke();
+  }
+
+  ctx.font = '15px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const [key, rect] of Object.entries(truth)) {
+    const [x, y, w, h] = rect;
+    const item = meta[key];
+    ctx.fillStyle = item.bg;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = theme === "dark" ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.18)";
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(item.label, x + w / 2, y + h / 2);
+  }
+  ctx.textAlign = "left";
+  ctx.font = '13px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = noteColor;
+  ctx.fillText("点击上方画布控件应用非破坏性图像效果", 28, 168);
+})();
+</script>
+</body>
+</html>

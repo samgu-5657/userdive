@@ -5,7 +5,7 @@ This project controls a real Windows desktop. A careless command moves the owner
 ## Never
 
 - Never run anything that operates the desktop: `scripts/run_live_actions.ps1`, `scripts/manual_takeover_check.py`,
-  `scripts/bench/collect.py`, `scripts/phase2_demo.py --live`, or pytest with `-m live_actions` / `-m live`.
+  `scripts/bench/collect.py`, `scripts/phase2_demo.py --live`, `scripts/agent.py --live`, `scripts/live_tasks.py`, or pytest with `-m live_actions` / `-m live`.
 - Never set `LCA_LIVE_ACTIONS`, `LCA_LIVE_APPS` or `LCA_LIVE_NOTEPAD`.
 - Never change these without being asked for exactly that: `src/executor/`, `src/guard/`, `config/executor.toml`,
   `tests/live_actions/`. They hold the safety rules (emergency stop, user takeover, confirmations).

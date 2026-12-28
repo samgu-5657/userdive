@@ -183,8 +183,9 @@ def coming_way(keys: list[tuple[float, int]], t: float, lag_s: float) -> float:
 
 class Player:
     def __init__(self, look: Callable[[], np.ndarray | None], hold: Callable[[int], str | None], *,
-                 clock: Callable[[], float] = time.perf_counter, lag_s: float = 0.035, limit_s: float = 180.0):
-        """lag_s: age of a picture plus the time a key needs to take effect; the time to look and think is measured.
+                 clock: Callable[[], float] = time.perf_counter, lag_s: float = 0.010, limit_s: float = 180.0):
+        """lag_s: age of a picture plus the time a key needs to take effect (5-11 ms
+        were measured in the real window); the time to look and think is measured.
         look() gives the inside of the window or None. hold(-1 | 0 | 1) holds left, nothing or right and returns a
         problem or None."""
         self.look, self.hold, self.clock, self.lag_s, self.limit_s = look, hold, clock, lag_s, limit_s

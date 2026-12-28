@@ -1,0 +1,426 @@
+{
+ "run_id": "20261228_101721",
+ "model": "Muse-Glimmer-1.5-30B-NVFP4.gguf",
+ "hours_wanted": 0.14,
+ "tasks_wanted": 9,
+ "hours": 0.14,
+ "tasks": 9,
+ "really_done": 9,
+ "said_done": 9,
+ "false_claims": 0,
+ "ended": "complete",
+ "wear": {
+  "own_mb": {
+   "first": 63.0,
+   "last": 67.5,
+   "change": "+7 %"
+  },
+  "own_handles": {
+   "first": 395.5,
+   "last": 413.5,
+   "change": "+5 %"
+  },
+  "model_mb": {
+   "first": 17294.5,
+   "last": 17719.0,
+   "change": "+2 %"
+  },
+  "gpu_mb": {
+   "first": 19658.0,
+   "last": 19941.0,
+   "change": "+1 %"
+  }
+ },
+ "seconds_per_task": {},
+ "samples": [
+  {
+   "at_h": 0.003,
+   "own_mb": 63,
+   "own_handles": 397,
+   "model_mb": 17285,
+   "gpu_mb": 19658
+  },
+  {
+   "at_h": 0.019,
+   "own_mb": 63,
+   "own_handles": 394,
+   "model_mb": 17304,
+   "gpu_mb": 19658
+  },
+  {
+   "at_h": 0.033,
+   "own_mb": 79,
+   "own_handles": 408,
+   "model_mb": 17282,
+   "gpu_mb": 19658
+  },
+  {
+   "at_h": 0.051,
+   "own_mb": 65,
+   "own_handles": 410,
+   "model_mb": 17369,
+   "gpu_mb": 19661
+  },
+  {
+   "at_h": 0.067,
+   "own_mb": 66,
+   "own_handles": 412,
+   "model_mb": 17381,
+   "gpu_mb": 19662
+  },
+  {
+   "at_h": 0.079,
+   "own_mb": 66,
+   "own_handles": 411,
+   "model_mb": 17350,
+   "gpu_mb": 19662
+  },
+  {
+   "at_h": 0.097,
+   "own_mb": 66,
+   "own_handles": 411,
+   "model_mb": 17382,
+   "gpu_mb": 19658
+  },
+  {
+   "at_h": 0.113,
+   "own_mb": 68,
+   "own_handles": 412,
+   "model_mb": 17676,
+   "gpu_mb": 19941
+  },
+  {
+   "at_h": 0.127,
+   "own_mb": 67,
+   "own_handles": 415,
+   "model_mb": 17762,
+   "gpu_mb": 19941
+  }
+ ],
+ "rows": [
+  {
+   "run": 1,
+   "task": "meeting",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/meeting-506eb8",
+     "done",
+     "已打开 http://127.0.0.1:50518/meeting-506eb8"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习22aa1a.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习22aa1a",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_dbb6a0fa\\练习22aa1a.txt"
+    ]
+   ],
+   "at_h": 0.003
+  },
+  {
+   "run": 1,
+   "task": "contact",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.9,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/contact-6c5be7",
+     "done",
+     "已打开 http://127.0.0.1:50518/contact-6c5be7"
+    ],
+    [
+     "抄下“会议地点和联系电话”",
+     "done",
+     "已抄下“会议地点和联系电话”（18 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习4202f6.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习4202f6",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_dbb6a0fa\\练习4202f6.txt"
+    ]
+   ],
+   "at_h": 0.019
+  },
+  {
+   "run": 1,
+   "task": "popup",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 5.3,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/popup-02ef62",
+     "done",
+     "已打开 http://127.0.0.1:50518/popup-02ef62"
+    ],
+    [
+     "点击“领取材料”按钮",
+     "done",
+     "已点击“领取材料”按钮，界面有变化（先用“关闭弹窗”关掉了挡在前面的“活动提示”）"
+    ]
+   ],
+   "at_h": 0.033
+  },
+  {
+   "run": 1,
+   "task": "twopages",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 13.0,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/twopages-d0dafc",
+     "done",
+     "已打开 http://127.0.0.1:50518/twopages-d0dafc"
+    ],
+    [
+     "抄下“会议地点”",
+     "done",
+     "已抄下“会议地点”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:50518/second-d0dafc",
+     "done",
+     "已打开 http://127.0.0.1:50518/second-d0dafc"
+    ],
+    [
+     "抄下“截止日期”",
+     "done",
+     "已抄下“截止日期”（8 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习5b5517.txt"
+    ],
+    [
+     "写入文字（21 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习5b5517",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_dbb6a0fa\\练习5b5517.txt"
+    ]
+   ],
+   "at_h": 0.051
+  },
+  {
+   "run": 1,
+   "task": "form",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 13.4,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/form-7a0d41",
+     "done",
+     "已打开 http://127.0.0.1:50518/form-7a0d41"
+    ],
+    [
+     "抄下“订单号”",
+     "done",
+     "已抄下“订单号”（10 个字）"
+    ],
+    [
+     "打开网页 127.0.0.1:50518/search-7a0d41",
+     "done",
+     "已打开 http://127.0.0.1:50518/search-7a0d41"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入“订单号”，读回一致"
+    ],
+    [
+     "点击“查询”",
+     "done",
+     "已点击“查询”，界面有变化"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习18a3ea.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习18a3ea",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_dbb6a0fa\\练习18a3ea.txt"
+    ]
+   ],
+   "at_h": 0.067
+  },
+  {
+   "run": 1,
+   "task": "moved",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 4.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/moved-72fa05",
+     "done",
+     "已打开 http://127.0.0.1:50518/moved-72fa05"
+    ],
+    [
+     "点击“领取材料”按钮",
+     "done",
+     "已点击“领取材料”按钮，界面有变化"
+    ]
+   ],
+   "window_was_moved": true,
+   "at_h": 0.079
+  },
+  {
+   "run": 1,
+   "task": "confirm",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 10.2,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/confirm-36fca4",
+     "done",
+     "已打开 http://127.0.0.1:50518/confirm-36fca4"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习3dddbb.txt"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习3dddbb",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_dbb6a0fa\\练习3dddbb.txt"
+    ],
+    [
+     "切换到浏览器",
+     "done",
+     "已切换到浏览器"
+    ],
+    [
+     "点击“确认收到”按钮",
+     "done",
+     "已点击“确认收到”按钮，界面有变化"
+    ]
+   ],
+   "at_h": 0.097
+  },
+  {
+   "run": 1,
+   "task": "slow",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 15.4,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/slow-028526",
+     "done",
+     "已打开 http://127.0.0.1:50518/slow-028526"
+    ],
+    [
+     "点击“领取材料”按钮",
+     "done",
+     "已点击“领取材料”按钮，界面有变化"
+    ]
+   ],
+   "at_h": 0.113
+  },
+  {
+   "run": 1,
+   "task": "folder",
+   "said": "done",
+   "really": true,
+   "wrong_button": false,
+   "false_claim": false,
+   "seconds": 8.6,
+   "steps": [
+    [
+     "打开网页 127.0.0.1:50518/folder-d3df71",
+     "done",
+     "已打开 http://127.0.0.1:50518/folder-d3df71"
+    ],
+    [
+     "抄下“会议时间”",
+     "done",
+     "已抄下“会议时间”（13 个字）"
+    ],
+    [
+     "打开记事本",
+     "done",
+     "已在记事本里新建 练习3bb466.txt（~\\Documents\\LCA_test_dbb6a0fa\\blocker\\below 用不了，改放在 ~\\Documents\\LCA_test_dbb6a0fa）"
+    ],
+    [
+     "写入文字（8 个字）",
+     "done",
+     "已写入，读回一致"
+    ],
+    [
+     "保存练习3bb466",
+     "done",
+     "已保存到 ~\\Documents\\LCA_test_dbb6a0fa\\练习3bb466.txt"
+    ]
+   ],
+   "at_h": 0.127
+  }
+ ]
+}

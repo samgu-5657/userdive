@@ -122,6 +122,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=float, default=8.0)
     ap.add_argument("--tasks", type=int, default=100)
+    ap.add_argument("--notepad-left-open", action="store_true", help="only if the open Notepad window was left by a live run just before")
     a = ap.parse_args()
     import live_m5
     from model_client import LocalModelClient
@@ -133,7 +134,7 @@ def main() -> int:
     run_id = time.strftime("%Y%m%d_%H%M%S")
     path, out, crash = ROOT / "reports" / "runs" / f"m6_soak_{run_id}.json", {}, None
     site = live_m5.Site()
-    desk = live_m5.Desk(client, site)
+    desk = live_m5.Desk(client, site, a.notepad_left_open)
 
     def one_task(kind: str) -> dict:
         row = live_m5.run(desk.agent, desk.hands, desk.ctl, site, desk.folder, (kind,), 1, say=lambda *x: None)[0]

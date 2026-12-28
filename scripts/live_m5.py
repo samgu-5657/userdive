@@ -235,7 +235,8 @@ class Desk:
     ready is None if the run may start, else the reason why nothing was opened.
     """
 
-    def __init__(self, client, site: Site):
+    def __init__(self, client, site: Site, notepad_left_open: bool = False):
+        self.notepad_left_open = notepad_left_open           # an earlier run left its window: like the second task of a run
         self.asked: list[str] = []
         # Stands for the user: agrees to the one question that is expected (the button that was renamed), refuses all others.
         self.approver = Approver(lambda what, *x: self.asked.append(what) or ("下一步" in what and what.endswith("改点“继续”")))
@@ -246,7 +247,7 @@ class Desk:
         self.ready = self._prepare(ctl, client)
 
     def _prepare(self, ctl, client) -> str | None:
-        if ctl.is_application_running("notepad").data.get("running") is not False:
+        if not self.notepad_left_open and ctl.is_application_running("notepad").data.get("running") is not False:
             return "Notepad is running: close its window first; nothing was done"
         spec = ctl._apps.specs["edge"]
         ctl._apps.specs["edge"] = dataclasses.replace(spec, args=[f"--user-data-dir={self.profile / 'profile'}", *ISOLATED_ARGS["edge"]])

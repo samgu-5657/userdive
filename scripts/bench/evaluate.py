@@ -4,7 +4,7 @@
     .venv\\Scripts\\python.exe scripts\\bench\\evaluate.py --mode vision --zoom          # needs the local model server
     .venv\\Scripts\\python.exe scripts\\bench\\evaluate.py --mode combined --verify
 
-scripts/bench/targets.json holds the phrases, written by hand the way a person would ask, and which element is
+targets.json, notepad.targets.json and pages/*.targets.json hold the phrases, written by hand the way a person would ask, and which element is
 meant. "absent" targets are not on the screen: the right answer is "not found". Reports hold phrases and
 scores only, never pictures or other element names.
 """
@@ -29,7 +29,8 @@ from screen.capture import Capture  # noqa: E402
 from screen.coordinate_mapper import Region  # noqa: E402
 
 SCENES = ROOT / "logs" / "bench"
-TARGETS = Path(__file__).with_name("targets.json")
+BENCH = Path(__file__).parent
+TARGETS = [BENCH / "targets.json", BENCH / "notepad.targets.json", *sorted((BENCH / "pages").glob("*.targets.json"))]
 
 
 class SceneError(Exception):
@@ -101,7 +102,7 @@ def zone(rect, region) -> str:
 
 
 def load(names=None) -> tuple[dict, list[dict]]:
-    targets = json.loads(TARGETS.read_text(encoding="utf-8"))
+    targets = [t for f in TARGETS for t in json.loads(f.read_text(encoding="utf-8"))]
     scenes = {}
     for name in sorted({t["scene"] for t in targets}):
         if names and name not in names or not (SCENES / f"{name}.json").exists():

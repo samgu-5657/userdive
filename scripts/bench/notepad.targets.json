@@ -1,0 +1,15 @@
+[
+ {"scene": "notepad", "phrase": "文件菜单", "kind": "label", "is": {"name": "文件", "control_type": "MenuItem"}},
+ {"scene": "notepad", "phrase": "“编辑”菜单", "kind": "label", "is": {"name": "编辑", "control_type": "MenuItem"}},
+ {"scene": "notepad", "phrase": "查看菜单", "kind": "label", "is": {"name": "查看", "control_type": "MenuItem"}},
+ {"scene": "notepad", "phrase": "加粗用的 B", "kind": "icon", "is": {"name_contains": "加粗", "control_type": "Button"}},
+ {"scene": "notepad", "phrase": "斜体按钮", "kind": "label", "is": {"name_contains": "斜体", "control_type": "Button"}},
+ {"scene": "notepad", "phrase": "插入链接的图标", "kind": "icon", "is": {"name_contains": "链接", "control_type": "Button"}},
+ {"scene": "notepad", "phrase": "清除格式按钮", "kind": "label", "is": {"name_contains": "清除格式", "control_type": "Button"}},
+ {"scene": "notepad", "phrase": "齿轮图标", "kind": "icon", "is": {"name_contains": "设置", "control_type": "Button"}},
+ {"scene": "notepad", "phrase": "写字的地方", "kind": "synonym", "is": {"name": "文本编辑器", "control_type": "Document"}},
+ {"scene": "notepad", "phrase": "新建标签页的加号", "kind": "icon", "is": {"name_contains": "添加新标签页", "control_type": "Button"}},
+ {"scene": "notepad", "phrase": "打印按钮", "kind": "absent", "absent": true},
+ {"scene": "notepad", "phrase": "朗读按钮", "kind": "absent", "absent": true},
+ {"scene": "notepad", "phrase": "插入公式的按钮", "kind": "absent", "absent": true}
+]

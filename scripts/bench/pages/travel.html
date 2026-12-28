@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><title>__TITLE__</title>
+<style>
+ *{box-sizing:border-box} body{font:15px "Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f3f1ec;color:#2a2622;height:100vh;display:grid;grid-template:56px 1fr/300px 1fr 640px;overflow:hidden}
+ header{grid-column:1/4;background:#fff;border-bottom:1px solid #ddd6ca;display:flex;align-items:center;gap:10px;padding:0 18px} .sp{flex:1}
+ button{font:inherit;background:#fff;border:1px solid #cfc7b8;border-radius:6px;padding:6px 12px} .i{width:36px;height:34px;padding:0;display:inline-grid;place-items:center}
+ .i svg{width:20px;height:20px;fill:none;stroke:#2a2622;stroke-width:2} nav,main,aside{padding:18px;min-width:0}
+ nav{background:#faf8f4;border-right:1px solid #ddd6ca} nav label{display:block;margin:8px 0} nav input[type=range]{width:220px}
+ #cal{display:grid;grid-template-columns:repeat(7,34px);gap:2px;margin-top:8px} #cal button{padding:4px 0}
+ .f{background:#fff;border:1px solid #ddd6ca;border-radius:8px;height:112px;margin-bottom:16px;padding:0 18px;display:flex;align-items:center;gap:12px} .f b{font-size:18px}
+ aside{position:relative;border-left:1px solid #ddd6ca;background:#fff} #pay{position:absolute;right:24px;bottom:24px;width:120px;height:40px;background:#c96a1b;color:#fff}
+ #toast{position:absolute;right:18px;bottom:44px;width:360px;height:70px;background:#2a2622;color:#fff;border-radius:8px;padding:12px 14px} #toast button{position:absolute;right:10px;bottom:-12px;width:110px;height:36px}
+</style>
+<header><b>行程助手</b><button>我的行程</button><button>优惠</button><span class="sp"></span>
+ <button class="i" aria-label="切换语言"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></button>
+ <button class="i" aria-label="夜间模式"><svg viewBox="0 0 24 24"><path d="M20 14A8.500 8.500 0 0 1 10 4a8.500 8.500 0 1 0 10 10z"/></svg></button>
+ <button class="i" aria-label="账户"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-9 15-9 16 0"/></svg></button></header>
+<nav><b>2027 年 3 月</b> <button class="i" aria-label="上个月"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="i" aria-label="下个月"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+ <div id="cal"></div><hr><b>筛选</b><label><input type="checkbox" checked> 只看直飞</label><label><input type="checkbox"> 含托运行李</label>
+ <label><input type="radio" name="t" checked> 单程</label><label><input type="radio" name="t"> 往返</label><label>最高价格<br><input type="range" aria-label="最高价格"></label></nav>
+<main>
+ <div class="f"><b>08:10</b> 早班 · 直飞<span class="sp"></span>￥620<button class="i" aria-label="收藏 早班"><svg viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z"/></svg></button><button class="i" aria-label="分享 早班"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="5" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8 11l8-5M8 13l8 5"/></svg></button><button aria-label="选择 早班">选择</button></div>
+ <div class="f"><b>13:45</b> 午班 · 直飞<span class="sp"></span>￥480<button class="i" aria-label="收藏 午班"><svg viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z"/></svg></button><button class="i" aria-label="分享 午班"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="5" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8 11l8-5M8 13l8 5"/></svg></button><button aria-label="选择 午班">选择</button></div>
+ <div class="f"><b>21:30</b> 晚班 · 直飞<span class="sp"></span>￥390<button class="i" aria-label="收藏 晚班"><svg viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 2s1-2 3-2c5 0 7 8-3 15z"/></svg></button><button class="i" aria-label="分享 晚班"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="5" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8 11l8-5M8 13l8 5"/></svg></button><button aria-label="选择 晚班">选择</button></div>
+ <button>显示更多航班</button></main>
+<aside><b>地图</b><br><canvas id="cv" role="img" aria-label="bench-canvas" width="590" height="560"></canvas>
+ <p><button class="i" aria-label="删除行程"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></svg></button> <button class="i" aria-label="打印行程"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/></svg></button> <button class="i" aria-label="下载行程"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg></button></p>
+ <button id="pay">确认付款</button><div id="toast">价格提醒已打开<button>知道了</button></div></aside>
+<script type="application/json" id="truth">{"zoom_in":[530,20,40,40],"zoom_out":[530,66,40,40],"locate":[530,500,40,40],"hotel":[120,130,44,44],"airport":[400,300,44,44],"restaurant":[210,420,44,44]}</script>
+<script>
+const cal=document.getElementById("cal");for(let d=1;d<32;d++){const b=document.createElement("button");b.textContent=d;b.setAttribute("aria-label","3 月 "+d+" 日");cal.append(b)}
+// A map drawn on a canvas: UI Automation cannot see its controls. "truth" holds their places.
+const T=JSON.parse(document.getElementById("truth").textContent),c=document.getElementById("cv").getContext("2d");
+c.fillStyle="#dfe8d8";c.fillRect(0,0,590,560);c.strokeStyle="#fff";c.lineWidth=14;c.beginPath();c.moveTo(0,240);c.lineTo(590,360);c.moveTo(300,0);c.lineTo(250,560);c.stroke();
+c.fillStyle="#a9cbe6";c.beginPath();c.arc(450,150,70,0,7);c.fill();c.lineWidth=3;c.strokeStyle="#333";
+const sq=(k,f)=>{const [x,y,w,h]=T[k];c.fillStyle="#fff";c.fillRect(x,y,w,h);c.strokeRect(x,y,w,h);c.beginPath();f(x+w/2,y+h/2);c.stroke()};
+sq("zoom_in",(x,y)=>{c.moveTo(x-9,y);c.lineTo(x+9,y);c.moveTo(x,y-9);c.lineTo(x,y+9)});sq("zoom_out",(x,y)=>{c.moveTo(x-9,y);c.lineTo(x+9,y)});
+sq("locate",(x,y)=>{c.arc(x,y,8,0,7);c.moveTo(x,y-14);c.lineTo(x,y-8);c.moveTo(x,y+8);c.lineTo(x,y+14);c.moveTo(x-14,y);c.lineTo(x-8,y);c.moveTo(x+8,y);c.lineTo(x+14,y)});
+const pin=(k,col,f)=>{const [x,y,w]=T[k],m=w/2;c.fillStyle=col;c.beginPath();c.arc(x+m,y+m,m,0,7);c.fill();c.strokeStyle="#fff";c.beginPath();f(x+m,y+m);c.stroke()};
+pin("hotel","#7a4fb0",(x,y)=>{c.moveTo(x-12,y-7);c.lineTo(x-12,y+9);c.moveTo(x-12,y+4);c.lineTo(x+12,y+4);c.lineTo(x+12,y+9);c.moveTo(x-4,y+4);c.lineTo(x-4,y-3);c.lineTo(x+12,y-1);c.lineTo(x+12,y+4)});
+pin("airport","#2f6bd9",(x,y)=>{c.moveTo(x,y-14);c.lineTo(x,y+12);c.moveTo(x-13,y+3);c.lineTo(x,y-5);c.lineTo(x+13,y+3);c.moveTo(x-6,y+13);c.lineTo(x,y+9);c.lineTo(x+6,y+13)});
+pin("restaurant","#c9481b",(x,y)=>{c.moveTo(x-6,y-12);c.lineTo(x-6,y+13);c.moveTo(x-11,y-12);c.lineTo(x-11,y-4);c.lineTo(x-1,y-4);c.lineTo(x-1,y-12);c.moveTo(x+8,y+13);c.lineTo(x+8,y-12);c.lineTo(x+3,y+2);c.lineTo(x+8,y+2)});
+</script></html>

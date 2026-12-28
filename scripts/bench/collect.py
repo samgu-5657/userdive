@@ -1,6 +1,6 @@
 """Collect scenes for the element-location benchmark (milestone M2): a screenshot plus its UI Automation elements.
 
-    .venv\\Scripts\\python.exe scripts\\bench\\collect.py [--scenes browser vscode explorer notepad]
+    .venv\\Scripts\\python.exe scripts\\bench\\collect.py [--scenes browser meeting travel vscode explorer notepad]
 
 REAL windows are opened and closed (keep your hands off; Ctrl+Alt+Shift+S stops). Browser and VS Code run
 with a throw-away profile, Explorer shows a temp folder, Notepad a temp file (close Notepad first).
@@ -13,6 +13,7 @@ import argparse
 import dataclasses
 import functools
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -32,6 +33,7 @@ from executor.own_tab import OwnTab  # noqa: E402
 from test_live_launch import ISOLATED_ARGS, remove_profile, wait_for  # noqa: E402
 
 OUT = ROOT / "logs" / "bench"
+PAGES = Path(__file__).with_name("pages")                    # each page.html is a scene of that name
 CANVAS = {"canvas_play": [30, 30, 120, 44, "#2f7d4f", "播放"], "canvas_pause": [180, 30, 120, 44, "#8a5a00", "暂停"],
           "canvas_export": [330, 30, 150, 44, "#2b5fb3", "导出图片"], "canvas_zoom_in": [560, 30, 44, 44, "#555555", "+"],
           "canvas_zoom_out": [620, 30, 44, 44, "#555555", "-"], "canvas_undo": [30, 120, 120, 44, "#6a3fa0", "撤销"],
@@ -87,11 +89,16 @@ def store(ctl, name: str, hwnd: int, hide=lambda els: [], extra=lambda els: {}) 
     print(f"{name}: {len(keep)} elements, {len(hidden)} areas painted over, extra targets {len(truth)}", flush=True)
 
 
-def canvas_truth(els) -> dict:
+def page_truth(html: str) -> dict:
+    """Places drawn on the page's canvas, from its <script id="truth">: {key: [x, y, w, h]} in canvas pixels."""
+    return json.loads(re.search(r'id="truth">(.*?)</script>', html, re.S).group(1))
+
+
+def canvas_truth(canvas: dict, els) -> dict:
     box = next((e["rect"] for e in els if e["name"] == "bench-canvas"), None)
     if box is None:
         raise Failed("the canvas was not found in UI Automation")
-    return {k: [box[0] + x, box[1] + y, box[0] + x + w, box[1] + y + h] for k, (x, y, w, h, *_) in CANVAS.items()}
+    return {k: [box[0] + x, box[1] + y, box[0] + x + w, box[1] + y + h] for k, (x, y, w, h, *_) in canvas.items()}
 
 
 def isolated(ctl, app: str, arg: str, mark: str, folder: Path):
@@ -107,9 +114,18 @@ def isolated(ctl, app: str, arg: str, mark: str, folder: Path):
 
 
 def browser(ctl) -> None:
+    source = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
+    web_page(ctl, "browser", source.replace("__CANVAS__", json.dumps(CANVAS, ensure_ascii=False)), CANVAS)
+
+
+def own_page(ctl, name: str) -> None:
+    source = (PAGES / f"{name}.html").read_text(encoding="utf-8")
+    web_page(ctl, name, source, page_truth(source))
+
+
+def web_page(ctl, name: str, source: str, canvas: dict) -> None:
     title = f"LCA bench {uuid.uuid4().hex}"
-    html = (Path(__file__).with_name("page.html").read_text(encoding="utf-8").replace("__TITLE__", title)
-            .replace("__CANVAS__", json.dumps(CANVAS, ensure_ascii=False))).encode()
+    html = source.replace("__TITLE__", title).encode()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -132,7 +148,7 @@ def browser(ctl) -> None:
             {"action": "uia_snapshot", "parameters": {"hwnd": hwnd}}).data.get("elements", []))
         if not wait_for(has_page, 15, 0.5):
             raise Failed("the page is not visible to UI Automation")
-        store(ctl, "browser", hwnd, extra=canvas_truth)
+        store(ctl, name, hwnd, extra=functools.partial(canvas_truth, canvas))
         ok(ctl.close_window(hwnd), "close")
     finally:
         srv.shutdown()
@@ -215,7 +231,8 @@ def notepad(ctl) -> None:
         shutil.rmtree(fd, ignore_errors=True)
 
 
-SCENES = {"browser": browser, "vscode": vscode, "explorer": explorer, "notepad": notepad}
+SCENES = {"browser": browser, "vscode": vscode, "explorer": explorer, "notepad": notepad,
+          **{p.stem: functools.partial(own_page, name=p.stem) for p in sorted(PAGES.glob("*.html"))}}
 
 
 def main() -> int:

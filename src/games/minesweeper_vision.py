@@ -142,7 +142,12 @@ _THEME_BY_NAME = {t.name: t for t in _THEMES}
 def _rgb_dist_sq(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Squared Euclidean RGB distance (avoids expensive sqrt)."""
     diff = a - b
-    return np.sum(diff * diff, axis=-1)
+    return np.einsum("...i,...i->...", diff, diff)
+
+
+def _mean_colour(patch: np.ndarray) -> np.ndarray:
+    """Mean colour of a small patch; much less overhead than ndarray.mean, which counts with 256 cells to read."""
+    return np.add.reduce(patch, axis=(0, 1)) / np.float32(patch.shape[0] * patch.shape[1])
 
 
 def _rgb_dist(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -247,11 +252,12 @@ def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
     # Fast corner-sample background estimation (4 single corner patches, mean of 2x2).
     c_off = max(2, min(sh, sw) // 8)
     c_sz = 2
-    p0 = cell[c_off : c_off + c_sz, c_off : c_off + c_sz].mean(axis=(0, 1))
-    p1 = cell[c_off : c_off + c_sz, sw - c_off - c_sz : sw - c_off].mean(axis=(0, 1))
-    p2 = cell[sh - c_off - c_sz : sh - c_off, c_off : c_off + c_sz].mean(axis=(0, 1))
-    p3 = cell[sh - c_off - c_sz : sh - c_off, sw - c_off - c_sz : sw - c_off].mean(axis=(0, 1))
-    bg_med = np.median(np.vstack((p0, p1, p2, p3)), axis=0)
+    p0 = _mean_colour(cell[c_off : c_off + c_sz, c_off : c_off + c_sz])
+    p1 = _mean_colour(cell[c_off : c_off + c_sz, sw - c_off - c_sz : sw - c_off])
+    p2 = _mean_colour(cell[sh - c_off - c_sz : sh - c_off, c_off : c_off + c_sz])
+    p3 = _mean_colour(cell[sh - c_off - c_sz : sh - c_off, sw - c_off - c_sz : sw - c_off])
+    ordered = np.sort(np.array((p0, p1, p2, p3)), axis=0)
+    bg_med = (ordered[1] + ordered[2]) / 2                                     # the median of four
 
     # Fast exploded mine check using bg_med before scanning full inner area.
     if _dist_scalar(bg_med, theme.exploded_bg) < 35.0:
@@ -270,10 +276,10 @@ def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
 
     # Check bevel signature (top/left = hidden_hi, bottom/right = hidden_lo).
     pad = max(3, min(sh, sw) // 6)
-    top_med = cell[0:2, pad : sw - pad].mean(axis=(0, 1))
-    left_med = cell[pad : sh - pad, 0:2].mean(axis=(0, 1))
-    bot_med = cell[sh - 2 : sh, pad : sw - pad].mean(axis=(0, 1))
-    right_med = cell[pad : sh - pad, sw - 2 : sw].mean(axis=(0, 1))
+    top_med = _mean_colour(cell[0:2, pad : sw - pad])
+    left_med = _mean_colour(cell[pad : sh - pad, 0:2])
+    bot_med = _mean_colour(cell[sh - 2 : sh, pad : sw - pad])
+    right_med = _mean_colour(cell[pad : sh - pad, sw - 2 : sw])
 
     hi_err = 0.5 * (_dist_scalar(top_med, theme.hidden_hi) + _dist_scalar(left_med, theme.hidden_hi))
     lo_err = 0.5 * (_dist_scalar(bot_med, theme.hidden_lo) + _dist_scalar(right_med, theme.hidden_lo))
@@ -348,17 +354,13 @@ def _classify_cell(cell: np.ndarray, theme: _ThemeColors) -> CellValue:
     if core_pixels.shape[0] < 3:
         core_pixels = fg_pixels
 
-    best_digit: int | None = None
-    best_dist_sq = math.inf
-    for digit, color in theme.number_colors.items():
-        score = float(np.median(_rgb_dist_sq(core_pixels, color)))
-        if score < best_dist_sq:
-            best_dist_sq = score
-            best_digit = digit
-
-    if best_digit is None or best_dist_sq > 48.0 * 48.0:
+    digits = tuple(theme.number_colors)
+    colors = np.array([theme.number_colors[d] for d in digits])
+    scores = np.median(_rgb_dist_sq(core_pixels[:, None, :], colors), axis=0)          # all digits at once
+    best = int(np.argmin(scores))
+    if not scores[best] <= 48.0 * 48.0:
         return None
-    return best_digit
+    return digits[best]
 
 
 def read_board(image: Image.Image, rows: int, cols: int) -> Board:

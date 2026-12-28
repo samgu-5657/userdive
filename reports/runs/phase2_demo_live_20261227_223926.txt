@@ -1,0 +1,18 @@
+mode=LIVE  emergency stop: ctrl+alt+shift+s  hotkeys registered: ['ctrl+alt+shift+s', 'ctrl+alt+shift+p'] errors: {}
+[OK ] launch_application notepad        352.9 ms
+      active tab is ours; other tabs in this window: 5
+[OK ] activate_application                0.4 ms
+[OK ] get_active_window                   0.0 ms
+      UIA control: Document class=RichEditD2DPT rect=(269, 343, 2177, 1289) patterns=['Value', 'Text', 'Scroll', 'LegacyIAccessible']
+[OK ] uia_set_value (read back)          20.0 ms
+[OK ] move_to document                    0.4 ms
+[OK ] click document                      8.7 ms
+[ERR] slow drag, stopped on purpose     805.3 ms  emergency_stop executor stopped: demo auto-stop
+[ERR] move_to after the stop              0.0 ms  emergency_stop executor stopped: demo auto-stop
+      stopped as expected, nothing held; reset by the demo that triggered it
+[OK ] hotkey ctrl+s (file verified)      21.6 ms
+      saved file: '你好，Local Computer Agent!\nPhase 2 demo 第二行：中文，标点。123 ABC\n'
+[OK ] close our tab (others checked)     38.0 ms
+      closed only our tab; 5 other tab(s) unchanged, window left open
+RESULT: all steps succeeded
+exit 0

@@ -6,7 +6,7 @@
 - **模型不直接操作电脑。** 模型只给出决策，Agent 校验后由执行器调用 Windows API 执行。
 - **默认不动手。** 执行器默认是 dry-run（只报告"会做什么"），真实操作必须显式开启。
 
-> 项目处于开发中，目前完成了模型客户端和执行器的大部分功能，还没有自主 Agent 循环和语音。详细进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> 项目处于开发中，目前完成了模型客户端和执行器，还没有自主 Agent 循环和语音。详细进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## 目录
 
@@ -30,7 +30,7 @@
 |---|---|---|
 | Phase 0.5 | UI-TARS 坐标校准 | 基本完成：确认坐标格式，4 个区域实测命中；中央、右中区域和裁剪图未实测 |
 | Phase 1 | 本地模型客户端 `model_client` | 完成：59 个单元测试 + 11 个真实服务测试通过 |
-| Phase 2 | Windows 动作执行器 `executor` / `uia` | 进行中：核心功能和 Notepad 端到端实机测试通过，演示脚本已改写、未真实运行 |
+| Phase 2 | Windows 动作执行器 `executor` / `uia` | 验收通过（2026-12-27）；部分功能仍有未实测的场景，见 [ROADMAP](docs/ROADMAP.md#phase-2-功能清单) |
 | Phase 2.5 | 用户接管检测与执行器安全 | 基础接管验证已完成，仍有[边界场景未测](#接管检测尚未验证的场景) |
 | Phase 3 | 本地实时语音识别 | 未开始 |
 | Phase 4 | 视觉模型接入（截图识别、定位） | 未开始 |
@@ -214,7 +214,7 @@ ctl.close()
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\phase2_demo.py          # dry-run，只打印将要执行的动作
-.\.venv\Scripts\python.exe scripts\phase2_demo.py --live --auto-stop   # 真实执行并演示紧急停止（改写后尚未实际运行）
+.\.venv\Scripts\python.exe scripts\phase2_demo.py --live --auto-stop   # 真实执行并演示紧急停止
 ```
 
 ## 测试
@@ -253,7 +253,8 @@ ctl.close()
 |---|---|---|
 | 单元测试 | 166/166 通过（2026-12-27 增加到 184 个，全部通过，未单独存报告） | `pytest_mock_phase25_20261225_201110.txt` |
 | 模拟输入实机测试 | 48 通过、1 跳过（Notepad）、0 失败 | `phase25_round1_summary_20261225_205006_986.txt` |
-| Notepad 端到端（2026-12-27 单独运行） | 1/1 通过 | `phase2_live_actions_20261227_222748.json` |
+| Notepad 端到端（2026-12-27 单独运行 2 次） | 每次 1/1 通过 | `phase2_live_actions_20261227_222748.json`、`phase2_live_actions_20261227_224012.json` |
+| 演示脚本 `--live --auto-stop`（2026-12-27） | 全部步骤通过 | `phase2_demo_live_20261227_223926.txt` |
 | 物理输入人工测试 | 7/7 通过 | `phase25_manual_takeover_20261225_221709.json` |
 
 历史结果（Phase 2，执行器重构之前）：实机安全机制 12/12、回归 15 通过 1 跳过；首次实机测试 15/16（Notepad 失败）。真实模型测试 11/11 通过（Phase 1，之后未重跑）。
@@ -306,7 +307,7 @@ UI-TARS-1.5 基于 Qwen2.5-VL，**输出的是发送给模型的那张缩放后�
 
 - **Windows 11 记事本中不能依赖模拟按键输入文字。** 中文输入法（键盘布局 0x0804）会改写 Unicode 模拟输入，之后的 Ctrl+S 也被吞掉。普通 Win32 输入框中同样的文字完全正确。用 UI Automation 写入可以绕开，Ctrl+S 也正常。
 - **Notepad 测试与用户的标签共用窗口**：记事本会恢复上次会话的标签（可能有未保存内容）。测试中途失败时会停止输入并保留窗口，可能留下一个 `lca_phase2_` 开头的标签，需要手动关闭。
-- `scripts/phase2_demo.py` 已改为与 Notepad 测试共用标签保护（`executor/own_tab.py`），只经过单元测试和 dry-run，`--live` 尚未真实运行。运行前需要先关闭记事本。
+- `scripts/phase2_demo.py --live` 与 Notepad 测试共用标签保护（`executor/own_tab.py`），运行前需要先关闭记事本。
 - **剪贴板粘贴输入已实现但未实测**，默认关闭。它存在恢复剪贴板失败、与用户复制操作冲突的风险。
 - 接管检测只验证了基础场景，见[尚未验证的场景](#接管检测尚未验证的场景)。
 - 每个 Agent 鼠标事件都会清零钩子的移动累计。按代码推算，拖动期间非常匀速的慢移动可能检测不到。人工测试的慢速拖动（整段平均 68 px/s）检出了，但没有控制匀速。

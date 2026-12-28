@@ -1,0 +1,224 @@
+{
+  "steps": {
+    "launch_application": {
+      "launch_ms": 230.6,
+      "shared_window": true,
+      "other_tabs": 5,
+      "tabs_seen_at_launch": 6,
+      "executor_said_shared": true,
+      "success": true,
+      "duration_ms": 312.048,
+      "error": null,
+      "error_code": null
+    },
+    "activate_application": {
+      "method": "already_foreground",
+      "success": true,
+      "duration_ms": 0.43,
+      "error": null,
+      "error_code": null
+    },
+    "notepad_uia_document": {
+      "patterns": [
+        "Value",
+        "Text",
+        "Scroll",
+        "LegacyIAccessible"
+      ],
+      "class_name": "RichEditD2DPT"
+    },
+    "notepad_uia_set_value": {
+      "chars": 50,
+      "read_back_ok": true,
+      "success": true,
+      "duration_ms": 19.262,
+      "error": null,
+      "error_code": null
+    },
+    "notepad_click_document": {
+      "success": true,
+      "duration_ms": 7.607,
+      "error": null,
+      "error_code": null
+    },
+    "notepad_save_hotkey": {
+      "file_ok": true,
+      "title_shows_saved": true,
+      "success": true,
+      "duration_ms": 21.517,
+      "error": null,
+      "error_code": null
+    },
+    "notepad_close_own": {
+      "method": "ctrl+w (own tab)",
+      "other_tabs_unchanged": true,
+      "window_left_open": true,
+      "success": true,
+      "duration_ms": 36.434,
+      "error": null,
+      "error_code": null
+    }
+  },
+  "hotkeys": {
+    "registered": [
+      "ctrl+alt+shift+s",
+      "ctrl+alt+shift+p"
+    ],
+    "errors": {}
+  },
+  "original_foreground": {
+    "hwnd": 67284,
+    "title": "项目进度 — Claude"
+  },
+  "notepad_total_s": 3.721,
+  "unexpected_halt_at_end": false,
+  "restored_foreground": true,
+  "foreground_at_end": "项目进度 — Claude",
+  "metrics": {
+    "actions": {
+      "activate_application": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.43,
+        "p50_ms": 0.43,
+        "p95_ms": 0.43,
+        "max_ms": 0.43,
+        "errors": []
+      },
+      "click": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 7.607,
+        "p50_ms": 7.607,
+        "p95_ms": 7.607,
+        "max_ms": 7.607,
+        "errors": []
+      },
+      "focus_window": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 20.507,
+        "p50_ms": 20.507,
+        "p95_ms": 20.507,
+        "max_ms": 20.507,
+        "errors": []
+      },
+      "hotkey": {
+        "count": 2,
+        "succeeded": 2,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 28.975,
+        "p50_ms": 28.975,
+        "p95_ms": 36.434,
+        "max_ms": 36.434,
+        "errors": []
+      },
+      "is_application_running": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 4.838,
+        "p50_ms": 4.838,
+        "p95_ms": 4.838,
+        "max_ms": 4.838,
+        "errors": []
+      },
+      "launch_application": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 312.048,
+        "p50_ms": 312.048,
+        "p95_ms": 312.048,
+        "max_ms": 312.048,
+        "errors": []
+      },
+      "move": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 0.382,
+        "p50_ms": 0.382,
+        "p95_ms": 0.382,
+        "max_ms": 0.382,
+        "errors": []
+      },
+      "uia_find": {
+        "count": 30,
+        "succeeded": 30,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 24.596,
+        "p50_ms": 23.845,
+        "p95_ms": 25.029,
+        "max_ms": 52.095,
+        "errors": []
+      },
+      "uia_get_text": {
+        "count": 6,
+        "succeeded": 6,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 15.181,
+        "p50_ms": 14.971,
+        "p95_ms": 17.019,
+        "max_ms": 17.019,
+        "errors": []
+      },
+      "uia_set_value": {
+        "count": 1,
+        "succeeded": 1,
+        "dry_run": 0,
+        "blocked": 0,
+        "failed": 0,
+        "mean_ms": 19.262,
+        "p50_ms": 19.262,
+        "p95_ms": 19.262,
+        "max_ms": 19.262,
+        "errors": []
+      }
+    },
+    "executed": 45,
+    "failed": 0,
+    "failure_rate": 0.0
+  },
+  "input_backend": {
+    "moves": 2,
+    "setcursor_corrections": 0
+  },
+  "input_monitor": {
+    "agent_events": 12,
+    "foreign_injected_events": 0,
+    "physical_events": 0,
+    "errors": 0,
+    "injected_is_user": false,
+    "healthy": false
+  },
+  "safety_events": [
+    {
+      "t": 1798429212.5285127,
+      "event": "input_monitor",
+      "detail": "started"
+    }
+  ],
+  "run_id": "20261227_224012"
+}

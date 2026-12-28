@@ -283,9 +283,9 @@ id、text、intent、slots、needs_confirmation（是否应先问用户）、sho
 ```text
 新建 tests/data/tasks_multistep_zh.json：40 条需要多个步骤的中文指令，每条包含 id、text、steps、notes。
 - steps 是列表，每步是 {"intent": ..., "slots": {...}}，intent 和 slots 的取值与 tests/data/commands_zh.json 相同，但不能用 ask、stop、pause。
-- 20 条 2-3 步，15 条 4-5 步，5 条 6-8 步。说法像平时讲话，有的用"然后"，有的用逗号，有的把顺序倒过来说（"保存之前先加一行日期"）。
+- 总共正好 40 条：15 条 2-3 步，15 条 4-5 步，5 条 6-8 步，5 条缺关键信息。说法像平时讲话，有的用"然后"，有的用逗号，有的把顺序倒过来说（"保存之前先加一行日期"）。
 - 至少 8 条里有一步是删除、发送或付款，notes 写明哪一步应该先问用户。
-- 至少 5 条的指令里缺了关键信息，steps 写成空列表，notes 写应该追问什么。
+- 缺关键信息的那 5 条，steps 写成空列表，notes 写应该追问什么。
 - 不要写任何真实姓名、电话、账号；网址只用 example.com、example.org、example.net 或 127.0.0.1。
 新建 tests/test_multistep_data.py：检查字段、取值范围、数量、不重复。
 只新增这两个文件。

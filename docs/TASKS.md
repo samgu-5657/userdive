@@ -54,7 +54,7 @@
 | C-6 | 🔧 语音识别接入，连续对话，"停止"直达执行器（合成语音已通过，待真实麦克风测试） | C | M4 |
 | U-3 | 用真实麦克风试语音 | U | M4 |
 | C-7 | ✅ 任务拆解、失败后换办法（故障 7/7，长任务 25/25 做到；VS Code 项目检查实机 1/1） | C | M5 |
-| A-12 | 安装脚本和使用说明 | A | M6 |
+| A-12 | 安装脚本和使用说明（说明见"第四批"） | A | M6 |
 | C-8 | 🔧 执行器独立进程、8 小时稳定性测试 | C | M6 |
 | C-9 | 显卡直接采集画面，60 帧/秒 | C | G1 |
 | C-10 | 小而快的目标检测模型：选型、训练、接入 | C | G2 |
@@ -502,4 +502,69 @@ README 写上 normal 对 easy、hard 对 normal 各 100 局的胜率，都应高
 测试至少包括：投影和反投影一致；正对着头时一定打中头；头边缘内外各一点的判断；身体 3 枪；开枪间隔；
 超时算没击倒；同样的种子和操作结果相同；"放回中央"不算移动；失去焦点就停止锁定（用假的界面对象测试）。
 简单玩家函数每步最多转 6 度，README 写上它在三档速度下（静止和移动）各 30 个假人的击倒率。
+```
+
+## 第四批任务说明：安装和使用说明（2026-12-28）
+
+### A-12 安装脚本和使用说明
+
+```text
+让一个没用过这个项目的人，在一台干净的 Windows 11 电脑上能装好并用起来。只新增下面这些文件，不改已有文件：
+- install.cmd            双击运行，调用 scripts/install.ps1，最后 pause
+- scripts/install.ps1    安装过程，中文提示
+- scripts/check_setup.py 检查装好没有，逻辑和输出分开，方便测试
+- docs/USER_GUIDE.md     给普通用户的中文说明
+- tests/test_install.py  测试
+
+【install.ps1 按顺序做】
+1. 检查是不是 Windows 11、64 位；不是就说明，并停下。
+2. 用 py -3.12 --version 检查 Python 3.12。没有就给出官网地址 https://www.python.org/downloads/ ，请用户自己安装，
+   然后停下。不要替用户安装 Python。
+3. 如果没有 .venv 就建一个；已经有就直接用，不要删除重建。
+4. 用 .venv 里的 python -m pip install -r requirements.txt。失败时说清楚，停下。
+5. 运行 check_setup.py，列出还缺什么。
+6. 问用户要不要在桌面放一个指向 start.cmd 的快捷方式，默认不放。
+- 重复运行必须安全。不需要管理员权限。不修改系统设置、注册表、PATH 或执行策略。
+- 不自动下载模型：只列出缺的文件、大小、下载网址和该放的位置，由用户自己下载。
+- 脚本用 UTF-8 with BOM 保存（Windows PowerShell 5.1 要求）。路径里有空格或中文也要能用。
+
+【check_setup.py】
+- 用法：.venv\Scripts\python.exe scripts\check_setup.py [--rocm 文件夹] [--model 文件] [--speech 文件夹] [--json]
+- 默认位置和 scripts/start_muse_server.ps1、scripts/voice.py 里的一致：
+  桌面\rocm、桌面\Muse-Glimmer-1.5-30B-NVFP4.gguf、桌面\rocm\speech。
+- 逐项检查，每项给出：名称、通过 / 缺少 / 有问题、怎么解决。检查这些：
+  Python 是 3.12；requirements.txt 里的包都能找到（用 importlib.metadata，不要导入）；
+  rocm 文件夹里有 llama-server.exe；
+  下面 4 个模型文件存在，前两个还要大小完全一致：
+    Muse-Glimmer-1.5-30B-NVFP4.gguf                16358746144 字节
+    mmproj-Muse-Glimmer-1.5-30B-INT4.gguf           1664293760 字节（放在 rocm 文件夹里）
+    speech\sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05\（文件夹）
+    speech\sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20\（文件夹）
+  所在磁盘剩余空间（少于 25 GB 就提醒）。
+- 只缺语音模型时，要说明"打字可以用，语音不能用"。
+- 只读取文件信息：不启动任何程序，不联网，不打开麦克风，不修改文件。
+- 全部通过时退出码 0，否则 1。
+- 下载网址：
+  Muse 主模型：https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+  Muse 视觉文件：https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+  X-ASR（134 MB，下载后解压）：https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+  关键词模型（33 MB，下载后解压）：https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models
+  llama-server 需要带 ROCm、支持 AMD 显卡的 Windows 版本：https://github.com/ggml-org/llama.cpp/releases
+
+【USER_GUIDE.md】先读 README.md 的"怎么打开和使用""安全机制""隐私说明""已知问题"，内容必须和它们一致：
+- 需要什么电脑：Windows 11、20 GB 显存的 AMD 显卡、约 25 GB 磁盘。说明只在一台 RX 7900 XT 上测过。
+- 一步一步安装，再到第一次用打字让它打开记事本，第一次用语音。
+- 它会做什么、不会做什么；各种颜色的状态条是什么意思；怎样让它停下（说"停止"、动鼠标、Ctrl+Alt+Shift+S）。
+- 隐私：全在本机，录音不保存；识别出的文字和模型请求会记在 logs 文件夹里，说明怎么删。
+- 常见问题至少 8 个：显存不够、模型启动失败、按了快捷键没反应、听不清、一直说"你接管了"、找不到按钮、
+  怎样换说话键（现在还不能换）、怎么卸载（删掉项目文件夹、模型和桌面快捷方式）。
+- 不写没有做到的功能。不确定的地方写"未测"，并在汇报里告诉我。
+
+【测试】
+- check_setup.py：用临时文件夹造出各种情况（全都有、缺一个、大小不对、只缺语音、路径带空格和中文）。
+  大文件不要真的写满，用 truncate 造稀疏文件，或把"取文件大小"的函数替换掉。
+- install.ps1：用 PowerShell 的解析器检查没有语法错误，检查文件带 BOM，检查里面没有 Invoke-WebRequest、curl、
+  Start-BitsTransfer、Set-ExecutionPolicy、reg add、setx 和删除 .venv 的命令。没有 PowerShell 的环境跳过这一项。
+- 测试不联网，不真的安装东西，不依赖这台电脑上有没有模型。
+- 你自己可以在另一个临时文件夹里实际运行一次 install.ps1，在汇报里写明结果。不要运行 start.cmd 或 voice.py。
 ```

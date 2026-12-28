@@ -23,7 +23,8 @@ def font(size):
 
 
 class Window:
-    """Draws the game the way its real window does (see practice/minesweeper/app.py) and takes clicks."""
+    """Draws the game the way its real window does and takes clicks. Tk's rectangles include their last pixel, so the
+    right and lower grid line of a cell lies on the first pixel of the next one: checked against the real window."""
 
     def __init__(self, seed, theme=ThemeName.CLASSIC, size=CellSize.MEDIUM, difficulty=Difficulty.BEGINNER):
         self.g, self.p, self.s = MinesweeperGame.from_difficulty(difficulty, seed=seed), THEMES[theme], CELL_SIZE_PX[size]
@@ -47,7 +48,7 @@ class Window:
                     q = s * 0.24
                     d.ellipse((x + s / 2 - q, y + s / 2 - q, x + s / 2 + q, y + s / 2 + q), fill=p.mine_color)
                 else:
-                    d.rectangle(box, fill=p.revealed_bg, outline=p.grid_line)
+                    d.rectangle((x, y, x + s, y + s), fill=p.revealed_bg, outline=p.grid_line)
                     if v:
                         d.text((x + s / 2, y + s / 2), str(v), fill=p.number_colors[v], font=font(max(10, s // 2)), anchor="mm")
         if self.smudge:

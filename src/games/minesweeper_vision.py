@@ -199,10 +199,13 @@ def _detect_theme(arr: np.ndarray, rows: int, cols: int) -> _ThemeColors | None:
 def _estimate_shift(arr: np.ndarray, rows: int, cols: int, theme: _ThemeColors) -> tuple[int, int]:
     """Small global offset (dx, dy) in {-2..2} at which every cell's border lines lie where they belong.
 
-    The first line of a cell is a highlight or a grid line, the last one a shadow or a grid line. Judging by colour
-    instead of by edge strength matters: an aligned picture must never be shifted, or hidden cells read as empty.
+    The first line of a cell is a highlight or a grid line. The last one is a shadow or, in an open cell, plain
+    background: Tk draws the closing grid line on the first pixel of the next cell. Judging by colour instead of by
+    edge strength matters: an aligned picture must never be shifted, or hidden cells read as empty.
     """
     h, w, _ = arr.shape
+    firsts = (theme.hidden_hi, theme.grid_line)
+    lasts = (theme.hidden_lo, theme.grid_line, theme.revealed_bg, theme.mine_bg, theme.exploded_bg)
 
     def misfit(lines: np.ndarray, shades: tuple[np.ndarray, ...]) -> float:
         return float(np.mean(np.minimum.reduce([_rgb_dist_sq(lines, c) for c in shades])))
@@ -213,7 +216,7 @@ def _estimate_shift(arr: np.ndarray, rows: int, cols: int, theme: _ThemeColors) 
             first = np.rint(np.arange(count) * step).astype(np.int32) + d
             last = np.rint((np.arange(count) + 1) * step).astype(np.int32) - 1 + d
             first, last = first[(first >= 0) & (first < size)], last[(last >= 0) & (last < size)]
-            score = misfit(take(first), (theme.hidden_hi, theme.grid_line)) + misfit(take(last), (theme.hidden_lo, theme.grid_line))
+            score = misfit(take(first), firsts) + misfit(take(last), lasts)
             if score < found[0] * 0.98:                    # clearly better, so 0 wins a tie
                 found = (score, d)
         return found[1]

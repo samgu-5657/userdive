@@ -1,0 +1,26 @@
+{
+ "run_id": "20261228_073046",
+ "difficulty": "beginner",
+ "games": 3,
+ "won": 0,
+ "lost_without_guess": 0,
+ "cells_read": 243,
+ "cells_wrong": 0,
+ "rows": [
+  {
+   "seed": 1000,
+   "theme": "classic",
+   "size": "medium",
+   "outcome": "stopped",
+   "true_status": "playing",
+   "why": "点了格子，但它没有变化",
+   "clicks": 3,
+   "guesses": 0,
+   "lost_on_guess": false,
+   "risk_taken": 0.0,
+   "seconds": 1.77,
+   "cells_read": 243,
+   "cells_wrong": 0
+  }
+ ]
+}

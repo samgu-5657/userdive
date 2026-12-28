@@ -340,7 +340,7 @@ def test_a_field_is_read_back_until_the_browser_has_taken_the_text(desk, monkeyp
 @pytest.mark.parametrize("target,note", [("新的记事本文件", True), ("记事本", True), ("新建的文件里", True), ("笔记", True), ("备注", False), ("文件名", False),
                                          ("笔记标题输入框", False)])
 def test_the_note_is_not_looked_for_on_a_page(desk, target, note):
-    d, written = desk([el(target, 300, "Edit")]), []
+    d, written = desk([el(target.removesuffix("输入框"), 300, "Edit")]), []
     d.hands.note = NS(hwnd=1, text="", set_text=written.append)
     assert d.hands._type_text({"text": "x", "target": target}).status == "done"
     assert (written == ["x"]) is note and (d.values == {}) is note

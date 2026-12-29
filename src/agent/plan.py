@@ -14,13 +14,13 @@ from urllib.parse import urlsplit
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
-ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
 SLOTS = {"folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
-REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction"}
+REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction", "tell": "text"}
 # The first slot of each kind: a step may be written short, ["open_url", "example.com"]. Half the words, half the wait.
 FIRST = {"open_app": "app", "open_url": "url", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
-         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "delete": "target", "send": "recipient",
+         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "delete": "target", "send": "recipient",
          "pay": "recipient"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
@@ -49,6 +49,7 @@ class Step:
                 "type_text": f"写入文字（{len(s.get('text', ''))} 个字）", "save": f"保存{s.get('file', '')}",
                 "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
                 "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
+                "tell": "告诉你结果",
                 "check_project": f"检查项目 {s.get('folder')}",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
@@ -77,6 +78,8 @@ Kinds of steps ("intent") and their slots:
   or target "标签页" for the note just made. No slots: the current window
 - check_project: folder (its name). Opens it in VS Code, looks for problems and sums it up, all in one step, changing
   nothing. {copied} then stands for the summary
+- tell: text (says it to the user; {copied} after a copy_text). When the user asks what something on the screen says,
+  or wants it read out: copy_text, then tell. Never answer from your own knowledge
 - delete: file or target
 - send: recipient, text, file, target
 - pay: recipient, amount, target

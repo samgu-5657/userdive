@@ -83,6 +83,7 @@ class Hands:
         self.spare = spare                   # used when folder cannot be made (drive gone, no permission)
         self.settle_s, self.wait_s = settle_s, wait_s
         self.copied: list[str] = []          # texts copied in this task, in memory only
+        self.told: list[str] = []            # what the user asked to be told, in memory only
         self.window: int | None = None       # the window the task works in
         self.used: dict[str, int] = {}       # the window last worked with, per application
         self.note: OwnTab | None = None
@@ -286,6 +287,13 @@ class Hands:
         if not self._wait(lambda: self._value(at) == text.strip(), 3.0, 0.1):
             return Outcome("unsure", f"已写入{quoted(target)}，但读回的内容不一样")
         return Outcome("done", f"已写入{quoted(target)}，读回一致")
+
+    def _tell(self, s) -> Outcome:
+        text = self._filled(s["text"])
+        if not text:
+            return failed("要告诉你的内容还没有找到")
+        self.told.append(text)
+        return Outcome("done", text if len(text) <= 500 else text[:500] + "…")
 
     def _type_text(self, s) -> Outcome:
         text = self._filled(s["text"])

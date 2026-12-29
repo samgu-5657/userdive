@@ -4,6 +4,7 @@ Takes no focus, lets clicks through, and is left out of screenshots, so the assi
 """
 from __future__ import annotations
 
+import ctypes
 import sys
 import tkinter as tk
 from typing import Any
@@ -31,7 +32,6 @@ def hide_from_screenshots(hwnd: int, user32: Any | None = None) -> bool:
     if user32 is None:
         if sys.platform != "win32":
             return False
-        import ctypes
         user32 = ctypes.windll.user32
     return bool(user32.SetWindowDisplayAffinity(user32.GetAncestor(hwnd, GA_ROOT) or hwnd, WDA_EXCLUDEFROMCAPTURE))
 
@@ -39,8 +39,9 @@ def hide_from_screenshots(hwnd: int, user32: Any | None = None) -> bool:
 class VoiceBar:
     """Create and update it in one thread, the one that calls refresh()."""
 
-    def __init__(self, width: int = 820, height: int = 52, above_bottom: int = 64):
-        self.window = w = tk.Tk()
+    def __init__(self, width: int = 820, height: int = 52, above_bottom: int = 64, master: tk.Misc | None = None):
+        front = sys.platform == "win32" and ctypes.windll.user32.GetForegroundWindow()
+        self.window = w = tk.Toplevel(master) if master else tk.Tk()
         w.title("LCA 语音状态")
         w.overrideredirect(True)
         w.attributes("-topmost", True, "-alpha", 0.94)
@@ -56,6 +57,8 @@ class VoiceBar:
         w.update()
         apply_click_through_no_activate(w.winfo_id())
         self.hidden_from_screenshots = hide_from_screenshots(w.winfo_id())
+        if front and master:
+            ctypes.windll.user32.SetForegroundWindow(front)
 
     def show(self, kind: str, text: str) -> None:
         if kind == "mic":

@@ -552,3 +552,80 @@ def test_without_a_window_named_the_topmost_one_is_meant_but_never_the_assistant
     r.hands.window, windows[:] = None, above
     before = clicks(r.env)
     assert r.hands._click({"target": "开灯按钮"}).status == "failed" and clicks(r.env) == before
+
+
+# ------------------------------------------------------------------ pause, go on, tell
+def interrupted(r, at: str, how):
+    """Interrupt the task when that step begins."""
+    r.agent.on_status = lambda step, state: how(r.ctl.safety) if at in step and not r.hit else None
+    r.hit = []
+    old = r.agent.on_status
+
+    def status(step, state):
+        old(step, state)
+        if at in step:
+            r.hit.append(step)
+    r.agent.on_status = status
+
+
+PLAN = (("click", {"target": "刷新"}), ("click", {"target": "帮助"}))
+
+
+@pytest.mark.parametrize("how", [lambda s: s.pause("button"), lambda s: s.takeover("physical mouse")])
+def test_a_paused_task_goes_on_where_it_stopped(rig, how):
+    r = rig(["刷新", "帮助"], steps(*PLAN))
+    interrupted(r, "第 2/2 步", how)
+    out = r.agent.run("点刷新再点帮助")
+    first = clicks(r.env)
+    assert out.status == "stopped" and first and r.agent.rest.at == 1
+    r.ctl.safety.resume()
+    r.page.elements = r.page.elements[:2]
+    out = r.agent.resume()
+    assert out.status == "done" and clicks(r.env) > first and [s for s, _, _ in out.log] == ["点击“刷新”", "点击“帮助”"]
+    assert r.agent.rest is None and r.agent.resume().status == "refused" and len(r.model.asked) == 1
+
+
+def test_a_stopped_task_does_not_go_on(rig):
+    r = rig(["刷新", "帮助"], steps(*PLAN))
+    interrupted(r, "第 2/2 步", lambda s: s.emergency_stop("button"))
+    assert r.agent.run("点刷新再点帮助").status == "stopped" and r.agent.rest is None
+
+
+def test_a_new_command_replaces_the_rest(rig):
+    r = rig(["刷新", "帮助"], steps(*PLAN), steps(("click", {"target": "刷新"})))
+    interrupted(r, "第 1/2 步", lambda s: s.pause("button"))
+    r.agent.run("点刷新再点帮助")
+    assert r.agent.rest.at == 0
+    r.ctl.safety.resume()
+    assert r.agent.run("点刷新").status == "done" and r.agent.rest is None
+
+
+def test_a_step_that_may_have_been_done_is_not_done_twice(rig, monkeypatch):
+    from agent.hands import Outcome
+    r = rig(["刷新", "帮助"], steps(*PLAN))
+
+    def do(step):
+        r.ctl.safety.pause("button")
+        return Outcome("unsure", "已点击“刷新”，但没有看到界面变化")
+    monkeypatch.setattr(r.hands, "do", do)
+    r.agent.run("点刷新再点帮助")
+    assert r.agent.rest.at == 1 and len(r.agent.rest.log) == 1
+    monkeypatch.setattr(r.hands, "do", lambda step: (r.ctl.safety.pause("button"), Outcome("failed", "已点击“帮助”，但界面提示“错误”"))[1])
+    r.ctl.safety.resume()
+    r.agent.resume()
+    assert r.agent.rest is None                                      # it was pressed: whether again is for the user to say
+
+
+def test_what_was_found_is_told(rig):
+    r = rig(["刷新"], steps(("copy_text", {"target": "会议时间"}), ("tell", {"text": "{copied}"})))
+    r.hands._copy_text = lambda s: (r.hands.copied.append("下午三点"), hands_module.Outcome("done", "已抄下“会议时间”（4 个字）"))[1]
+    out = r.agent.run("会议几点")
+    assert out.status == "done" and out.told == "下午三点" and "下午三点" in out.message
+    with pytest.raises(PlanError):
+        parse_plan(json.dumps(steps(("tell", {"text": "{copied}"}))))
+
+
+def test_typed_commands_use_their_own_reading_of_the_sentence(rig):
+    r = rig(["刷新"])
+    r.agent.typed = Interpreter(FakeModel({"ask": "点哪个？"}))
+    assert r.agent.run("点一下那个", typed=True).message == "点哪个？" and not r.model.asked

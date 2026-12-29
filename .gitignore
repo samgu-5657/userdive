@@ -8,6 +8,10 @@ dist/
 venv/
 .pytest_cache/
 
+# What the user chose in the home window: paths and preferences of this computer
+config/local.json
+config/local.tmp
+
 # Logs: every model request/response is logged here, keep them local
 logs/
 

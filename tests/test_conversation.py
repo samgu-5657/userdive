@@ -305,3 +305,116 @@ def test_a_stop_is_measured_from_the_end_of_the_word(talk):
     until(lambda: talk.c.halts and talk.c.halts[0].ended_s is not None)
     halt, = talk.c.halts
     assert halt.words == "停止" and 0.25 < halt.after_s < 0.6 and halt.ended_s < 1
+
+
+# ------------------------------------------------------------------ buttons, typed commands, reading aloud
+def paused_agent(talk):
+    """An agent that keeps the rest of a paused task."""
+    a = SimpleNamespace(rest=None, resumed=0)
+
+    def run(text, typed=False):
+        talk.done.append((text, typed))
+        while not talk.gate.is_set() and talk.safety.state is SafetyState.RUNNING:
+            time.sleep(0.002)
+        if talk.safety.state in (SafetyState.PAUSED, SafetyState.TAKEOVER):
+            a.rest = "rest"
+        return TaskResult("done" if talk.safety.state is SafetyState.RUNNING else "stopped", "完成")
+
+    def resume():
+        a.rest = None
+        a.resumed += 1
+        return TaskResult("done", "剩下的也做完了")
+    a.run, a.resume = run, resume
+    talk.c.agent = a
+    return a
+
+
+def test_typed_commands_need_no_microphone(talk):
+    a = paused_agent(talk)
+    waited = []
+    talk.c._hands_off = lambda: waited.append(1)
+    talk.c.submit("  打开浏览器 ")
+    until(lambda: talk.results() == ["完成"])
+    assert talk.done == [("打开浏览器", True)] and waited == [1] and not talk.c.listening and a.rest is None
+    talk.c.submit("   ")
+    talk.c.submit("继续")
+    assert any("没有停在一半的任务" in x for _, x in talk.shown) and len(talk.done) == 1
+
+
+@pytest.mark.parametrize("halt", [lambda t: t.c.pause(), lambda t: t.safety.takeover("physical mouse"), lambda t: t.c.submit("暂停")])
+def test_pause_and_go_on_with_buttons(talk, halt):
+    a = paused_agent(talk)
+    talk.gate.clear()
+    talk.c.submit("第一件")
+    until(lambda: talk.c.busy and talk.done)
+    halt(talk)
+    talk.idle()
+    until(lambda: talk.c.can_go_on)
+    talk.c.go_on()
+    until(lambda: "剩下的也做完了" in talk.results())
+    assert a.resumed == 1 and talk.safety.state is SafetyState.RUNNING and not talk.c.can_go_on
+    assert talk.c.halts == []                                        # buttons do not count as stops by voice
+
+
+def test_stop_ends_a_paused_task_for_good(talk):
+    a = paused_agent(talk)
+    talk.gate.clear()
+    talk.c.submit("第一件")
+    until(lambda: talk.c.busy and talk.done)
+    talk.c.pause()
+    until(lambda: talk.c.can_go_on)
+    talk.c.stop()
+    assert not talk.c.can_go_on and any("不做了" in x for _, x in talk.shown)
+    talk.c.go_on()
+    time.sleep(0.05)
+    assert a.resumed == 0
+    talk.c.stop()
+    assert any("现在没有正在做的事" in x for _, x in talk.shown)
+
+
+def test_go_on_said_aloud_takes_up_the_paused_task(talk):
+    a = paused_agent(talk)
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.c.submit("第一件")
+    until(lambda: talk.c.busy and talk.done)
+    talk.say("暂停", kind="keyword")
+    talk.idle()
+    until(lambda: talk.c.can_go_on)
+    talk.say()                                                       # the end of the word "暂停"
+    talk.say("暂停")
+    talk.say("继续")
+    until(lambda: a.resumed == 1)
+
+
+def test_its_own_voice_is_not_taken_for_a_command(talk):
+    until_when = [time.monotonic() + 3600]
+    talk.c._heard_itself = lambda at: at < until_when[0]
+    talk.c.toggle()
+    until(lambda: talk.c.ears.resets == 1)                           # opening the microphone starts afresh
+    before = 1
+    talk.c.ears.script = [[Heard("sentence", "关闭浏览器")]]
+    talk.source.take(np.zeros((800, 1), np.float32))
+    talk.source.take(np.zeros((800, 1), np.float32))
+    until(lambda: talk.c._sound.empty())
+    time.sleep(0.03)
+    assert talk.done == [] and talk.c.ears.script and talk.c.ears.resets == before + 1
+    until_when[0] = 0
+    talk.source.take(np.zeros((800, 1), np.float32))
+    until(lambda: talk.done == ["关闭浏览器"])
+
+
+@pytest.mark.parametrize("text", ["再读一遍", "把结果读出来", "结果念给我听", "请再念一遍吧"])
+def test_reading_the_result_again_is_no_task(talk, text):
+    talk.c.toggle()
+    talk.say(text)
+    talk.c.submit(text)
+    until(lambda: talk.shown.count(("again", "")) == 2)
+    assert talk.done == []
+
+
+def test_the_answer_itself_is_reported(talk):
+    talk.answers["几点开会"] = TaskResult("done", "完成：已抄下时间；三点", told="三点")
+    talk.c.toggle()
+    talk.say("几点开会")
+    until(lambda: ("told", "三点") in talk.shown and talk.results())

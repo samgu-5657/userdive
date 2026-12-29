@@ -19,7 +19,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from agent import Agent, Approver, Hands, Interpreter, Reader, TaskResult  # noqa: E402
+from agent import Agent, Approver, Hands, Interpreter, Reader  # noqa: E402
+from app.session import PlanOnly  # noqa: E402
 from executor.safety import HotkeyListener  # noqa: E402
 from executor.separate import SeparateExecutor  # noqa: E402
 from locator import Chooser, Locator, VisionGrounder, VisionOptions  # noqa: E402
@@ -39,24 +40,6 @@ def ask_user(what: str, window: str, why: str) -> bool:
     from ui.confirm_dialog import ConfirmDialog
     from ui.logic import ConfirmRequest
     return ConfirmDialog(ConfirmRequest(what, window or "（没有标题）", why)).show().approved
-
-
-class PlanOnly:
-    """Stands in for the agent without --live: shows the plan and touches nothing."""
-
-    def __init__(self, agent: Agent):
-        self.agent = agent
-
-    def think_ahead(self, text: str) -> None:
-        self.agent.think_ahead(text)
-
-    def run(self, text: str) -> TaskResult:
-        plan = self.agent.understand(text)
-        if isinstance(plan, TaskResult):
-            return plan
-        if plan.kind != "steps":
-            return TaskResult("ask" if plan.kind == "ask" else "refused", plan.message)
-        return TaskResult("done", "计划（没有执行）：" + "，然后".join(s.describe() for s in plan.steps))
 
 
 def main() -> int:

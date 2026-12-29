@@ -23,9 +23,11 @@ from .normalize import normalize
 from .recorder import DEFAULT_SAMPLE_RATE_OUT, StreamingResampler
 
 GO_ON = re.compile(r"^(?:请|你|那|好|可以|行|了|吧|\s|[，,。])*(?:继续|接着做|接着来|恢复)(?:吧|了|做|任务|执行|听|\s|[，,。!！])*$")
+AGAIN = re.compile(r"^(?:请|把|你|那|好|再|把?(?:刚才的)?结果|\s|[，,。])*(?:再(?:读|念)(?:一遍|一次|一下)|结果(?:读|念)(?:一下|一遍|出来|给我听))(?:吧|\s|[，,。!！])*$")
 MAX_WAITING = 3
 AHEAD_S = 0.6                            # so long a silence: start understanding, before the sentence has surely ended.
                                          # Sooner, the last word is often still missing and the early start was in vain
+RESUME = "\0resume"                     # stands for "the rest of the paused task" among the sentences
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
 
 
@@ -42,8 +44,14 @@ def clean(raw: str) -> str:
 
 
 class Conversation:
-    def __init__(self, agent, ctl, ears, source, sample_rate: int, *, show: Callable[[str, str], None] = lambda kind, text: None):
-        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted"""
+    def __init__(self, agent, ctl, ears, source, sample_rate: int, *, show: Callable[[str, str], None] = lambda kind, text: None,
+                 hands_off: Callable[[], None] = lambda: None,
+                 heard_itself: Callable[[float], bool] = lambda at: False):
+        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted
+        hands_off: waits until the user has let go of mouse and keyboard, after a button or a typed command.
+        heard_itself(time): the computer was reading something aloud then; that sound is thrown away."""
+        self._heard_itself, self._deaf = heard_itself, False
+        self._hands_off = hands_off
         self.agent, self.ctl, self.ears, self.source, self.show = agent, ctl, ears, source, show
         self._rate = sample_rate
         self._sound: queue.SimpleQueue = queue.SimpleQueue()
@@ -79,6 +87,61 @@ class Conversation:
     def stopped(self) -> bool:
         """The task that ended last, or is ending, was stopped by voice."""
         return self._stopped
+
+    @property
+    def can_go_on(self) -> bool:
+        """Something is left of a paused task."""
+        return not self.busy and getattr(self.agent, "rest", None) is not None
+
+    # ------------------------------------------------------------ buttons and typed commands
+    def submit(self, text: str) -> None:
+        """A typed command. It is clearly meant for us, so it also ends a wait for "go on"."""
+        text = text.strip()
+        if not text:
+            return
+        kind = quick_command(text)
+        if kind:
+            self.pause() if kind == "pause" else self.stop()
+        elif GO_ON.match(text):
+            self.go_on()
+        elif AGAIN.match(text):
+            self.show("again", "")
+        else:
+            self._need_go_on, self._go_on = False, True
+            self.show("said", text)
+            self._put(text, True)
+
+    def pause(self) -> None:
+        if self.busy and not self._stopped and self.ctl.safety.state is SafetyState.RUNNING:
+            self._halt("pause", "暂停", spoken=False)
+
+    def stop(self) -> None:
+        """Ends the task for good, also one that is only paused."""
+        if self.busy:
+            if not self._stopped:
+                self._halt("stop", "停止", spoken=False)
+        elif not self._forget_rest():
+            self.show("waiting", "现在没有正在做的事")
+
+    def go_on(self) -> None:
+        self._need_go_on, self._go_on = False, True
+        if self.can_go_on:
+            self._put(RESUME, True)
+        else:
+            self.show("waiting", "没有停在一半的任务，请说新的指令")
+
+    def _forget_rest(self) -> bool:
+        if not self.can_go_on:
+            return False
+        self.agent.rest = None
+        self.show("waiting", "好，剩下的不做了")
+        return True
+
+    def _put(self, text: str, typed: bool) -> None:
+        try:
+            self._todo.put_nowait((text, typed))
+        except queue.Full:
+            self.show("waiting", f"等着做的已经有 {MAX_WAITING} 件，没有记下“{text}”")
 
     def toggle(self) -> bool:
         """The talk key. Returns whether the microphone is on now."""
@@ -136,6 +199,13 @@ class Conversation:
                 continue
             if n != self._round or not len(samples):
                 continue
+            if self._heard_itself(self._came_at):
+                if not self._deaf:
+                    self.ears.reset()
+                    self._partial, self._quiet_s = "", 0.0
+                self._deaf = True
+                continue
+            self._deaf = False
             self._measure(samples)
             for heard in self.ears.feed(samples):
                 if n != self._round:                       # the key was pressed meanwhile
@@ -156,7 +226,7 @@ class Conversation:
         text, self._partial = clean(self._partial), ""         # once for these words
         ahead = getattr(self.agent, "think_ahead", None)
         if ahead and text and not (self.busy or self._need_go_on or self._question or self._skip) and self._todo.empty() \
-                and not quick_command(text) and not GO_ON.match(text):
+                and not quick_command(text) and not GO_ON.match(text) and not AGAIN.match(text):
             ahead(text)
 
     def _on(self, heard) -> None:
@@ -174,7 +244,7 @@ class Conversation:
         elif heard.kind == "sentence":
             self._sentence(heard.text)
 
-    def _halt(self, kind: str, words: str) -> None:
+    def _halt(self, kind: str, words: str, spoken: bool = True) -> None:
         if self._stopped:                                  # both listeners and every partial text report it
             return
         self._stopped = True
@@ -183,7 +253,8 @@ class Conversation:
         else:
             self.ctl.safety.pause(OWN_WORDS)
         self._halted_at = time.monotonic()
-        self.halts.append(Halt(words, self._quiet_s + max(0.0, self._halted_at - self._came_at)))
+        if spoken:
+            self.halts.append(Halt(words, self._quiet_s + max(0.0, self._halted_at - self._came_at)))
         self._drop_waiting()
         self.show("halted", words)
 
@@ -193,20 +264,21 @@ class Conversation:
             return
         if quick_command(text):          # nothing is running: this ends an open question at most
             self._question = None
-            self.show("waiting", f"听到“{text}”，现在没有正在做的事")
+            if not self._forget_rest():
+                self.show("waiting", f"听到“{text}”，现在没有正在做的事")
             return
         if GO_ON.match(text):
-            self._need_go_on, self._go_on = False, True
             self.show("said", text)
+            self.go_on()
+            return
+        if AGAIN.match(text):
+            self.show("again", "")
             return
         if self._need_go_on:
             self.show("waiting", f"没有执行“{text}”。你接管过，说“继续”我再接着听指令")
             return
         self.show("said", text)
-        try:
-            self._todo.put_nowait(text)
-        except queue.Full:
-            self.show("waiting", f"等着做的已经有 {MAX_WAITING} 件，没有记下“{text}”")
+        self._put(text, False)
 
     # ------------------------------------------------------------ doing
     def _ready(self) -> bool:
@@ -225,14 +297,20 @@ class Conversation:
 
     def _work(self) -> None:
         while True:
-            text = self._todo.get()
-            if text is None or self._closing:
+            item = self._todo.get()
+            if item is None or self._closing:
                 return
-            if self._need_go_on or not self._listening:
+            text, typed = item
+            if self._need_go_on or not (self._listening or typed):
                 continue
+            again = text == RESUME
+            if again:
+                text, self._question = "继续刚才的任务", None
             if self._question:
                 text, self._question = f"{self._question}（补充：{text}）", None
             self._stopped = False
+            if typed:
+                self._hands_off()
             if not self._ready():
                 self._need_go_on = True
                 self.show("waiting", f"没有执行“{text}”。你按过停止或暂停键，说“继续”我再接着听指令")
@@ -240,7 +318,7 @@ class Conversation:
             self._busy.set()
             self.show("doing", text)
             try:
-                r = self.agent.run(text)
+                r = self.agent.resume() if again else self.agent.run(text, typed=True) if typed else self.agent.run(text)
             except Exception as e:  # noqa: BLE001 - one failed task must not end the conversation
                 self.show("result", f"出错了，已停下：{type(e).__name__}")
                 self.ctl.emergency_stop("task crashed")
@@ -248,7 +326,7 @@ class Conversation:
                 continue
             finally:
                 self._busy.clear()
-                if self._stopped and self.halts:
+                if self._stopped and self.halts and self.halts[-1].ended_s is None:
                     self.halts[-1].ended_s = time.monotonic() - self._halted_at
             if r.status == "ask":
                 self._question = text
@@ -257,6 +335,8 @@ class Conversation:
             if self.ctl.safety.state is not SafetyState.RUNNING and not self._stopped and not finished:
                 self._need_go_on = True                    # hands on the mouse, or a hotkey: the user is in charge
                 self._drop_waiting()
+            if getattr(r, "told", ""):
+                self.show("told", r.told)
             self.show("result", r.message)
             if self._need_go_on:
-                self.show("waiting", "你接管了。说“继续”，我再接着听指令")
+                self.show("waiting", "你接管了。说“继续”，我接着做剩下的" if self.can_go_on else "你接管了。说“继续”，我再接着听指令")

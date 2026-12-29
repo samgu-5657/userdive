@@ -162,16 +162,17 @@ finally {
     $ErrorActionPreference = $oldEap
 }
 
-# Step 6: Ask whether to create a Desktop shortcut to start.cmd (default: No).
+# Step 6: Ask whether to create a Desktop shortcut to the home window (default: No).
 Write-Step "6" "桌面快捷方式（可选）"
-$startCmd = Join-Path -Path $ProjectRoot -ChildPath "start.cmd"
-if (-not (Test-Path -LiteralPath $startCmd)) {
-    Write-Host "提示：没有找到 start.cmd，跳过创建快捷方式。"
+$homeScript = Join-Path -Path $ProjectRoot -ChildPath "scripts\home.py"
+$pythonw = Join-Path -Path $venvDir -ChildPath "Scripts\pythonw.exe"
+if (-not (Test-Path -LiteralPath $homeScript) -or -not (Test-Path -LiteralPath $pythonw)) {
+    Write-Host "提示：没有找到 scripts\home.py 或 pythonw.exe，跳过创建快捷方式。"
 }
 else {
     $answer = ""
     try {
-        $rawAnswer = Read-Host "要不要在桌面放一个指向 start.cmd 的快捷方式？输入 y 创建，直接回车跳过 [默认：不放]"
+        $rawAnswer = Read-Host "要不要在桌面放一个「桌面助手」快捷方式？输入 y 创建，直接回车跳过 [默认：不放]"
         if ($null -ne $rawAnswer) {
             $answer = $rawAnswer.Trim()
         }
@@ -182,13 +183,18 @@ else {
     if ($answer -match "^(?i)(y|yes|是)$") {
         try {
             $desktopDir = [Environment]::GetFolderPath("Desktop")
-            $shortcutPath = Join-Path -Path $desktopDir -ChildPath "Local Computer Agent.lnk"
+            $shortcutPath = Join-Path -Path $desktopDir -ChildPath "桌面助手.lnk"
             $shell = New-Object -ComObject WScript.Shell
-            $shortcut = $shell.CreateShortcut($shortcutPath)
-            $shortcut.TargetPath = $startCmd
+            # Saved under a plain name first: this old interface cannot write Chinese names on every Windows.
+            $plainPath = Join-Path -Path $env:TEMP -ChildPath "lca_home.lnk"
+            $shortcut = $shell.CreateShortcut($plainPath)
+            $shortcut.TargetPath = $pythonw
+            $shortcut.Arguments = "scripts\home.py"
+            $shortcut.IconLocation = (Join-Path -Path $ProjectRoot -ChildPath "src\ui\ball.ico")
             $shortcut.WorkingDirectory = $ProjectRoot
             $shortcut.Description = "Local Computer Agent"
             $shortcut.Save()
+            Move-Item -LiteralPath $plainPath -Destination $shortcutPath -Force
             Write-Host "已在桌面创建快捷方式：$shortcutPath"
         }
         catch {
@@ -196,13 +202,13 @@ else {
         }
     }
     else {
-        Write-Host "未创建桌面快捷方式。以后可以直接双击项目目录里的 start.cmd。"
+        Write-Host "未创建桌面快捷方式。以后可以双击项目目录里的 start.cmd（文字菜单），或再运行一次 install.cmd。"
     }
 }
 
 Write-Host ""
 if ($checkExit -eq 0) {
-    Write-Host "=== 安装检查全部通过，可以双击 start.cmd 开始使用。==="
+    Write-Host "=== 安装检查全部通过，可以开始使用：双击桌面上的「桌面助手」，或项目里的 start.cmd。==="
 }
 else {
     Write-Host "=== 基础环境步骤已完成，但还有缺少或待处理的文件（见上面第 5 步）。==="

@@ -84,7 +84,6 @@ public class Pictures
         var (desk, _) = Demo();
         var window = Frame(desk, night);
         window.Show();
-        desk.ChooseCommand.Execute("type");
         foreach (var text in (string[])["打开记事本，写上明天下午三点开会，然后保存", "给我讲个笑话"])
         {
             desk.Draft = text;

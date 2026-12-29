@@ -81,4 +81,4 @@ dotnet run --project frontend/tests/Userdive.Tests
 dotnet run --project frontend/src/Userdive.Desktop
 ```
 
-> 上面这条会打开真正的助手，选“用说的”或“用打字的”后能操作电脑。编程助手不要运行它；要看界面请用测试画的图片，或加 `-- --check`，它只打开窗口自检，不启动模型，也没有执行器。
+> 上面这条会打开真正的助手，点“打开澪汐”或直接写一句，就能操作电脑。编程助手不要运行它；要看界面请用测试画的图片，或加 `-- --check`，它只打开窗口自检，不启动模型，也没有执行器。

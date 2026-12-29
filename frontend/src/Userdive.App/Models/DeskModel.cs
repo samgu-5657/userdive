@@ -35,7 +35,7 @@ public sealed partial class DeskModel : ObservableObject
     public partial Page Page { get; set; }
 
     [ObservableProperty] public partial string Draft { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsVoice), nameof(IsType), nameof(IsPlan))]
+    [ObservableProperty]
     public partial string Mode { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "正在叫醒后台…";
     [ObservableProperty] public partial string Look { get; set; } = "thinking";
@@ -44,7 +44,7 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanHalt), nameof(PauseWord))] public partial bool IsBusy { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanHalt), nameof(PauseWord))] public partial bool CanGoOn { get; set; }
     [ObservableProperty] public partial bool HasTalk { get; set; }
-    [ObservableProperty] public partial bool CanAct { get; set; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HerTip))] public partial bool CanAct { get; set; } = true;
     [ObservableProperty] public partial string Fatal { get; set; } = "";
     [ObservableProperty] public partial string DataFolder { get; set; } = "";
 
@@ -68,7 +68,7 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string EarHow { get; set; } = "";
     [ObservableProperty] public partial bool HasMemories { get; set; }
 
-    [ObservableProperty] public partial bool IsBallOpen { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HerWord), nameof(HerTip))] public partial bool IsBallOpen { get; set; }
     [ObservableProperty] public partial int BallSize { get; set; } = 66;
     [ObservableProperty] public partial int Loud { get; set; }
     [ObservableProperty] public partial bool BallLetsThrough { get; set; }
@@ -93,9 +93,8 @@ public sealed partial class DeskModel : ObservableObject
     public bool IsSettings => Page == Page.Settings;
     public bool IsGuide => Page == Page.Guide;
     public string PageWord => Page switch { Page.Models => "模型", Page.Memory => "记忆", Page.Settings => "设置", Page.Guide => "指南", _ => "主页" };
-    public bool IsVoice => Mode == "voice";
-    public bool IsType => Mode == "type";
-    public bool IsPlan => Mode == "plan";
+    public string HerWord => IsBallOpen ? "收起澪汐" : "打开澪汐";
+    public string HerTip => !CanAct ? "悬浮的澪汐只支持 Windows，这里可以直接打字" : IsBallOpen ? "让她从桌面上回来" : "她会来到桌面上。点她一下，就可以开始说话";
     public bool CanHalt => IsBusy || CanGoOn;
     public string PauseWord => CanGoOn ? "继续" : "暂停";
     public bool IsModelReady => ModelState is "ready" or "foreign";
@@ -124,7 +123,11 @@ public sealed partial class DeskModel : ObservableObject
         if (page == Page.Guide) _backend.Order("refresh_models");
     }
 
-    [RelayCommand] private void Choose(string mode) => _backend.Order("choose", mode);
+    /// <summary>The large pearl. She comes to the desktop ready to be spoken to, or goes home again.</summary>
+    [RelayCommand] private void OpenHer()
+    {
+        if (IsBallOpen) _backend.Order("ball"); else _backend.Order("choose", "voice");
+    }
 
     [RelayCommand] private void Send()
     {

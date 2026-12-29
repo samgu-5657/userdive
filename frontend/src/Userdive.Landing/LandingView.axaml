@@ -86,7 +86,7 @@
         <StackPanel Classes="part wide" x:Name="Play">
           <TextBlock Classes="big" Text="不用下载，先玩一下" />
           <TextBlock Classes="lead" MaxWidth="720" HorizontalAlignment="Left"
-                     Text="下面不是截图，就是软件真正的窗口，后台换成了只会背几句话的演示版。选“用打字的”，点一句示例，再按发送。" />
+                     Text="下面不是截图，就是软件真正的窗口，后台换成了只会背几句话的演示版。点一句示例，再按发送；点“打开澪汐”，看看她在桌面上的样子。" />
           <Border Classes="float" CornerRadius="30" Padding="16">
             <Viewbox Stretch="Uniform">
               <v:MainView Width="1080" Height="680" DataContext="{Binding Demo}" />

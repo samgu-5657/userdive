@@ -80,13 +80,13 @@ public sealed class DemoBackend : IBackend
                 Write("hint", _mode switch
                 {
                     "voice" => "澪汐来了：点她一下开始说话，再点一下结束。",
-                    "type" => "可以打字了。这里是演示，不会操作任何电脑。",
+                    "type" => "这里是演示，不会操作任何电脑。",
                     _ => "只看计划：无论写什么，都不会操作电脑。",
                 });
                 Ball();
                 break;
             case "typed":
-                if (_mode == "") _mode = "plan";
+                if (_mode == "") _mode = "type";
                 _ = Work((string)args[0]);
                 return;
             case "mic":
@@ -170,13 +170,13 @@ public sealed class DemoBackend : IBackend
 
     private void State()
     {
-        var text = _mode == "" ? "先选一种方式" : _look switch
+        var text = _look switch
         {
             "listening" => "在听，请说话",
             "thinking" => "正在理解指令",
             "acting" => "正在做，请先别碰鼠标键盘",
             "paused" => "停在一半。点“继续”接着做",
-            _ => _mode == "plan" ? "只看计划：不会操作电脑" : "说一句，或写一句",
+            _ => _mode == "" ? "想说话就点她，想打字直接写" : "说一句，或写一句",
         };
         Say(Json(w =>
         {

@@ -138,6 +138,21 @@ public class DeskTests
         window.Close();
     }
 
+    [Fact]
+    public void One_button_calls_her_to_the_desktop_and_sends_her_home()
+    {
+        var (desk, back) = New();
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        Assert.Equal("打开澪汐", desk.HerWord);
+        desk.OpenHerCommand.Execute(null);
+        back.Say("""{"event":"state","mode":"voice","text":"","can_mic":true,"ball":true}""");
+        Assert.Equal("收起澪汐", desk.HerWord);
+        desk.OpenHerCommand.Execute(null);
+        Assert.Equal(["""{"do":"choose","args":["voice"]}""", """{"do":"ball","args":[]}"""], back.Orders);
+        back.Say("""{"event":"state","mode":"voice","text":"","can_mic":true,"ball":false}""");
+        Assert.Equal("打开澪汐", desk.HerWord);                                  // and she comes again
+    }
+
     [AvaloniaFact]
     public void Typing_and_enter_sends_and_empties_the_line()
     {

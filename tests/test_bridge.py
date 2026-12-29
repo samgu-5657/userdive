@@ -64,7 +64,7 @@ def test_a_front_end_is_greeted_changes_a_setting_and_leaves(front, tmp_path):
     hello = front.until("hello")
     assert hello["can_act"] is False and hello["platform"] == sys.platform and hello["settings"]["ball"] == "中"
     guide = front.until("guide")
-    assert "上面" not in front.seen[1]["text"]
+    assert "上面" not in front.seen[1]["text"] and "只看计划" not in front.seen[1]["text"]
     assert [s["id"] for s in guide["steps"]][:3] == ["server", "model", "eyes"] and not any(s["done"] for s in guide["steps"])
     front.order("change", "ball", "大")
     assert front.until("setting")["value"] == "大"
@@ -169,10 +169,24 @@ def test_voice_opens_the_ball_and_presses_keep_their_meaning(desk):
     assert desk.settings.ball_at == [30, 40]
 
 
-def test_typing_without_a_choice_only_plans(desk):
+def test_what_is_written_is_done_without_choosing_anything(desk):
+    desk.order({"do": "typed", "args": ["打开浏览器"]})
+    desk.until(lambda: desk.session and desk.session.said)
+    assert desk.mode == "type" and desk.session.live is True and desk.session.said == ["打开浏览器"] and desk.ball is None
+
+
+def test_where_nothing_can_be_done_writing_only_plans(desk):
+    desk.can_act = False
     desk.order({"do": "typed", "args": ["打开浏览器"]})
     desk.until(lambda: desk.session and desk.session.said)
     assert desk.mode == "plan" and desk.session.live is False and desk.session.said == ["打开浏览器"]
+
+
+def test_no_word_speaks_of_buttons_that_are_not_there(desk, bridge):
+    from app.check import Check
+    good = Check(understood=7, commands=7, found=4, looked=4, plan_s=1, look_s=1)
+    for words in ("选上面一种方式开始。第一次用，可以先点“只看计划”试试。", "先在上面选一种方式", "可以打字了。它做事时请别碰鼠标键盘。", good.summary()):
+        assert not any(old in bridge.views.placed(words) for old in ("只看计划", "选", "用打字", "上面")), words
 
 
 def test_a_confirmation_needs_a_yes_in_time(desk, bridge):

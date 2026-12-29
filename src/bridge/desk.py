@@ -107,12 +107,12 @@ class RemoteDesk(main.Desk):
         super().choose(mode)
 
     def typed(self, text: str) -> bool:
-        """Without a way chosen, the careful one is used: it only shows the plan."""
+        """What is written is done, without choosing anything first. Where nothing can be done, the plan is shown."""
         text = text[:LONGEST_COMMAND]
         if self.session or self._busy or not text.strip():
             return super().typed(text)
         self._held = text
-        self.choose("plan")
+        self.choose("type" if self.can_act else "plan")
         return True
 
     def _arrive(self, mode: str) -> None:

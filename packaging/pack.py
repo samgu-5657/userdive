@@ -18,12 +18,14 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 from pathlib import Path
 
 from changelog import ROOT, version_of_the_program
 
 HERE, OUT = ROOT / "packaging", ROOT / "frontend" / "artifacts"
+ICON = HERE / "icon" / "lingxi"                # .ico, .icns and .png, made by icon.py
 NAMES = {"win-x64": "windows-x64.msi", "linux-x64": "linux-x86_64.AppImage", "osx-arm64": "macos-arm64.dmg", "osx-x64": "macos-x64.dmg"}
 NOT_NEEDED = ("ensurepip", "idlelib", "turtledemo", "lib2to3", "test")          # of Python's own library
 
@@ -31,6 +33,20 @@ NOT_NEEDED = ("ensurepip", "idlelib", "turtledemo", "lib2to3", "test")          
 def run(*command: object, **more) -> None:
     print("+", *command, flush=True)
     subprocess.run([str(c) for c in command], check=True, **more)
+
+
+def patiently(*command: object, times: int = 4, pause: float = 6) -> None:
+    """For a program that now and then fails for no fault of ours: hdiutil, while macOS still looks through the new files."""
+    for left in reversed(range(times)):
+        print("+", *command, flush=True)
+        done = subprocess.run([str(c) for c in command], capture_output=True, text=True)
+        if done.returncode == 0:
+            return
+        said = (done.stderr or done.stdout).strip()
+        if not left:
+            raise SystemExit(f"{command[0]} failed {times} times: {said}")
+        print(f"{command[0]}: {said}; once more in {pause:g} s", flush=True)
+        time.sleep(pause)
 
 
 def python_of(target: str, cache: Path) -> Path:
@@ -99,9 +115,10 @@ def program(target: str, to: Path) -> None:
 def msi(folder: Path, file: Path, version: str) -> None:
     extra = folder.parent / "extra"
     extra.mkdir()
-    run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", HERE / "windows" / "shortcut.ps1", "-To", extra / "Userdive.lnk")
+    run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", HERE / "windows" / "shortcut.ps1", "-To", extra / "Userdive.lnk",
+        *(["-OwnIcon"] if ICON.with_suffix(".ico").exists() else []))
     run(os.environ.get("USERDIVE_WIX", "wix"), "build", HERE / "windows" / "Userdive.wxs", "-arch", "x64", "-d", f"Version={version}",
-        "-bindpath", f"app={folder}", "-bindpath", f"extra={extra}", "-o", file)
+        "-bindpath", f"app={folder}", "-bindpath", f"extra={extra}", "-o", file, *(["-d", f"Icon={ICON.with_suffix('.ico')}"] if ICON.with_suffix(".ico").exists() else []))
     file.with_suffix(".wixpdb").unlink(missing_ok=True)
 
 
@@ -112,7 +129,8 @@ def appimage(folder: Path, file: Path) -> None:
     shutil.copy2(HERE / "linux" / "AppRun", root)
     (root / "AppRun").chmod(0o755)
     shutil.copy2(HERE / "linux" / "userdive.desktop", root)
-    icon = Path(os.environ["APPIMAGE_ICON"])                                     # the system's own icon for a program, until there is a logo
+    ours = ICON.with_suffix(".png")
+    icon = ours if ours.exists() else Path(os.environ["APPIMAGE_ICON"])          # without a logo: the system's own icon for a program
     shutil.copy2(icon, root / f"application-x-executable{icon.suffix}")
     (root / ".DirIcon").symlink_to(f"application-x-executable{icon.suffix}")
     run(os.environ.get("APPIMAGETOOL", "appimagetool"), "--no-appstream", root, file, env={**os.environ, "ARCH": "x86_64"})
@@ -121,7 +139,7 @@ def appimage(folder: Path, file: Path) -> None:
 
 def dmg(folder: Path, file: Path, version: str) -> None:
     image = folder.parent / "image"
-    app = image / "Userdive.app" / "Contents"
+    app = image / "澪汐.app" / "Contents"
     (app / "Resources").mkdir(parents=True)
     (folder / "backend").rename(app / "Resources" / "backend")
     for name in ("LICENSE.txt", "THIRD-PARTY.md"):
@@ -130,6 +148,9 @@ def dmg(folder: Path, file: Path, version: str) -> None:
     with open(HERE / "macos" / "Info.plist", "rb") as f:
         info = plistlib.load(f)
     info["CFBundleShortVersionString"] = info["CFBundleVersion"] = version
+    if ICON.with_suffix(".icns").exists():
+        shutil.copy2(ICON.with_suffix(".icns"), app / "Resources" / "lingxi.icns")
+        info["CFBundleIconFile"] = "lingxi.icns"
     with open(app / "Info.plist", "wb") as f:
         plistlib.dump(info, f)
     # Signed by nobody ("-"): Apple silicon starts nothing that has no signature at all. Everything beside the program counts as code.
@@ -143,7 +164,7 @@ def dmg(folder: Path, file: Path, version: str) -> None:
     run("codesign", "--force", "--sign", "-", app.parent)
     run("codesign", "--verify", "--strict", app.parent)
     (image / "Applications").symlink_to("/Applications")
-    run("hdiutil", "create", "-volname", "Userdive", "-srcfolder", image, "-ov", "-format", "UDZO", file)
+    patiently("hdiutil", "create", "-volname", "澪汐", "-srcfolder", image, "-ov", "-format", "UDZO", file)
 
 
 def main() -> int:
@@ -153,7 +174,7 @@ def main() -> int:
     a = p.parse_args()
     version, work = version_of_the_program(), OUT / a.target
     shutil.rmtree(work, ignore_errors=True)                                      # only ever this script's own output
-    folder, file = work / "Userdive", OUT / f"Userdive-{version}-{NAMES[a.target]}"
+    folder, file = work / "Userdive", OUT / f"Lingxi-{version}-{NAMES[a.target]}"
     program(a.target, folder)
     back_end(a.target, folder / "backend")
     if a.only_folder:

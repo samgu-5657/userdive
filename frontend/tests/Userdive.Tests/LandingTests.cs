@@ -24,7 +24,7 @@ public class LandingTests
     public void The_page_can_be_drawn(string name, int width, bool night)
     {
         var view = new LandingView { DataContext = Model("windows", night ? null : Sample) };
-        view.SetValue(App.Controls.Sprite.IsCalmProperty, true);
+        view.SetValue(App.Controls.Figure.IsCalmProperty, true);
         var window = new Window { Width = width, Height = 5600, Content = view, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
         window.Show();
         Pictures.Shoot(window, name);
@@ -66,6 +66,14 @@ public class LandingTests
             var missing = Release.Read("CHANGELOG.md")!.EnumerateRunes().Where(r => r.Value > 32 && !font.CharacterToGlyphMap.ContainsGlyph(r.Value)).Distinct().ToList();
             Assert.Empty(missing);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Noto Sans SC", FontWeight.Normal), InlineData("Noto Sans SC", FontWeight.Bold), InlineData("Smiley Sans Oblique", FontWeight.Normal)]
+    public void Every_font_of_the_page_can_write_her_name(string family, FontWeight weight)
+    {
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface($"avares://Userdive.App/Assets/Fonts#{family}", weight: weight), out var font));
+        Assert.All("澪汐".EnumerateRunes(), r => Assert.True(font.CharacterToGlyphMap.ContainsGlyph(r.Value), $"{r} is missing"));
     }
 
     [Fact]

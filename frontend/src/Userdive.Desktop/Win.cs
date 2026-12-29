@@ -39,10 +39,11 @@ internal static partial class Win
         if (joined) AttachThreadInput(ours, theirs, false);
     }
 
-    /// <summary>Until there is a logo: the icon this Windows shows for its own installer. Read here, not shipped with us.</summary>
-    public static unsafe void BorrowIcon(nint window)
+    /// <summary>The icon of the program; if it was built without one, that of the installer of this Windows. Read here, not shipped with us.</summary>
+    public static unsafe void ShowIcon(nint window)
     {
-        var file = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+        var own = Environment.ProcessPath ?? "";
+        var file = PrivateExtractIconsW(own, 0, 0, 0, null, null, 0, 0) is > 0 and < uint.MaxValue ? own : Path.Combine(Environment.SystemDirectory, "msiexec.exe");
         foreach (var (kind, size) in ((int, int)[])[(0, 32), (1, 256)])           // small, big
         {
             nint icon = 0;
@@ -64,6 +65,9 @@ internal static partial class Win
     public static nint At(int x, int y) => GetAncestor(WindowFromPoint(new Spot { X = x, Y = y }), 2);
     public static nint Front() => GetForegroundWindow();
 
+    /// <summary>Where the mouse is, so that she can look at it. Read only.</summary>
+    public static Avalonia.PixelPoint? Mouse() => GetCursorPos(out var at) ? new Avalonia.PixelPoint(at.X, at.Y) : null;
+
     private static nint Get(nint window) => GetWindowLongPtrW(window, ExStyle);
     private static void Set(nint window, nint style) => SetWindowLongPtrW(window, ExStyle, style);
 
@@ -84,5 +88,6 @@ internal static partial class Win
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial nint FindWindowW(string? kind, string title);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindow(nint window, int how);
     [LibraryImport("user32")] private static partial nint WindowFromPoint(Spot at);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetCursorPos(out Spot at);
     [LibraryImport("user32")] private static partial nint GetAncestor(nint window, uint which);
 }

@@ -5,7 +5,10 @@
     <RootNamespace>Userdive.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- No ApplicationIcon: Windows' own installer icon stands in for a logo and is read from the user's Windows, never shipped. -->
+  </PropertyGroup>
+  <!-- Made by packaging/icon.py. Without it, Windows' own installer icon stands in; that one is read from the user's Windows, never shipped. -->
+  <PropertyGroup Condition="Exists('../../../packaging/icon/lingxi.ico')">
+    <ApplicationIcon>../../../packaging/icon/lingxi.ico</ApplicationIcon>
   </PropertyGroup>
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>

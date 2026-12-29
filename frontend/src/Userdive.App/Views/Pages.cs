@@ -32,10 +32,6 @@ public partial class MainView : UserControl
             Calm(desk.Settings.IsCalm);
             Show(desk.Page);
         };
-        PointerMoved += (_, e) =>
-        {
-            if (_pages.GetValueOrDefault(Page.Home) is HomePage { IsEffectivelyVisible: true } home) home.Watch(e);
-        };
     }
 
     /// <summary>Room for the buttons of the window at the right end of the bar, or at the left end of the page.</summary>
@@ -58,7 +54,7 @@ public partial class MainView : UserControl
 
     private void Calm(bool calm)
     {
-        SetValue(Sprite.IsCalmProperty, calm);
+        SetValue(Figure.IsCalmProperty, calm);
         _shown.PageTransition = calm ? null : new CompositePageTransition
         {
             PageTransitions =
@@ -74,11 +70,14 @@ public partial class HomePage : UserControl
 {
     private readonly ScrollViewer _scroll;
     private DeskModel? _desk;
+    private IDisposable? _hush;
+    private int _line;
 
     public HomePage()
     {
         AvaloniaXamlLoader.Load(this);
         _scroll = this.FindControl<ScrollViewer>("Scroll")!;
+        this.FindControl<Figure>("Big")!.PointerPressed += Touched;
         DataContextChanged += (_, _) =>
         {
             if (_desk is not null)
@@ -93,10 +92,31 @@ public partial class HomePage : UserControl
         };
     }
 
-    public void Watch(PointerEventArgs e)
+    private static readonly string[] Lines =
+        ["嗯？我在呢。", "有什么要我做的吗？", "头发要被你弄乱啦。", "今天也辛苦了。", "别戳啦，会痒。", "你说，我听着呢。"];
+
+    /// <summary>Touched, she hops and says something. It is only play: nothing is sent to the back end.</summary>
+    private void Touched(object? sender, PointerPressedEventArgs e)
     {
-        var big = this.FindControl<Sprite>("Big")!;
-        if (big.IsEffectivelyVisible) big.Watch(e.GetPosition(big));
+        var big = this.FindControl<Figure>("Big")!;
+        if (big.IsCalm) return;
+        var says = this.FindControl<Border>("Says")!;
+        this.FindControl<TextBlock>("Line")!.Text = Lines[_line];
+        big.Poke(_line is 2 or 4 ? "halted" : _line == 1 ? "ask" : "speaking");
+        _line = (_line + 1) % Lines.Length;
+        says.Opacity = 1;
+        _hush?.Dispose();
+        _hush = DispatcherTimer.RunOnce(() => says.Opacity = 0, TimeSpan.FromSeconds(2.4));
+    }
+
+    /// <summary>She stands at the right; what is said keeps to the left of her. In a narrow window she takes less room.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        var room = Math.Clamp(e.NewSize.Width * 0.43, 240, 520);
+        this.FindControl<Figure>("Big")!.Width = room;
+        this.FindControl<Panel>("Left")!.Margin = new Thickness(0, 0, room - 60, 0);
+        this.FindControl<Border>("Says")!.Margin = new Thickness(0, 10, room * 0.66, 0);
     }
 
     private void Asked(string what)

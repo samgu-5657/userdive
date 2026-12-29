@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { throw 'only for build machines' }
 $report, $log = "$temp\check.txt", "$temp\install.log"
 $exe = "$env:LOCALAPPDATA\Programs\Userdive\Userdive.exe"
-$link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\桌面助手.lnk"
+$link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\澪汐.lnk"
 
 function Show-Trouble([string]$text) { $text -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 8 | ForEach-Object { "::error::$_" } }
 

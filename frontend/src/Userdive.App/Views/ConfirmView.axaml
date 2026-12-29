@@ -6,7 +6,7 @@
              x:DataType="m:Question" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource TextFont}">
   <StackPanel Margin="26,20,26,22" Spacing="14">
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-      <c:Sprite Width="92" Height="92" Look="ask" />
+      <c:Figure Width="112" Height="112" Look="ask" />
       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
         <TextBlock Classes="title" FontSize="28" Text="这一步，要做吗？" />
         <TextBlock x:Name="Left" Classes="soft" />

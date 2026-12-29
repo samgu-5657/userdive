@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Userdive.App.Controls;
 using Userdive.App.Models;
 
 namespace Userdive.Desktop;
@@ -57,19 +58,20 @@ internal sealed class DesktopApp(bool checking) : Application
     {
         base.OnFrameworkInitializationCompleted();
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime life) return;
+        if (OperatingSystem.IsWindows()) Figure.Mouse = Win.Mouse;           // elsewhere she looks at it over our own windows
         var places = Places.Find();
         if (checking) places = places with { Data = Path.Combine(Path.GetTempPath(), $"userdive-check-{Environment.ProcessId}") };
         var taste = Taste.Load(Path.Combine(places.Data, "config", "front.json"));
 
         _backend = new PythonBackend(places, checking);
         var desk = _desk = new DeskModel(_backend, a => Dispatcher.UIThread.Post(a), taste.GuideSeen);
-        (desk.Settings.IsNight, desk.Settings.IsCalm) = (taste.Night, taste.Calm);
+        (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit) = (taste.Night, taste.Calm, Wardrobe.Find(taste.Outfit));
         RequestedThemeVariant = taste.Night ? ThemeVariant.Dark : ThemeVariant.Light;
         desk.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is not (nameof(SettingsModel.IsNight) or nameof(SettingsModel.IsCalm))) return;
+            if (e.PropertyName is not (nameof(SettingsModel.IsNight) or nameof(SettingsModel.IsCalm) or nameof(SettingsModel.Outfit))) return;
             RequestedThemeVariant = desk.Settings.IsNight ? ThemeVariant.Dark : ThemeVariant.Light;
-            (taste.Night, taste.Calm) = (desk.Settings.IsNight, desk.Settings.IsCalm);
+            (taste.Night, taste.Calm, taste.Outfit) = (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit?.Id ?? taste.Outfit);
             taste.Save();
         };
         desk.GuideWasSeen += () => { taste.GuideSeen = true; taste.Save(); };

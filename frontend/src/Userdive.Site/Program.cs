@@ -37,7 +37,7 @@ internal sealed class SiteApp : Application
             var view = new LandingView { DataContext = model };
             if (Program.WantsCalm())
             {
-                view.SetValue(Sprite.IsCalmProperty, true);
+                view.SetValue(Figure.IsCalmProperty, true);
                 model.Demo.Settings.IsCalm = true;
             }
             view.Loaded += (_, _) => Program.Ready();

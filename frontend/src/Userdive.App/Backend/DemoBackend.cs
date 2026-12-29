@@ -73,7 +73,7 @@ public sealed class DemoBackend : IBackend
                 (_ball, _mic, _look) = (_mode == "voice", false, "off");
                 Write("hint", _mode switch
                 {
-                    "voice" => "已打开小精灵：点一下开始说话，再点一下结束。",
+                    "voice" => "澪汐来了：点她一下开始说话，再点一下结束。",
                     "type" => "可以打字了。这里是演示，不会操作任何电脑。",
                     _ => "只看计划：无论写什么，都不会操作电脑。",
                 });

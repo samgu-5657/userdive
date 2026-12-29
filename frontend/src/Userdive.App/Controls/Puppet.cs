@@ -53,7 +53,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             foreach (var (layer, box) in _rig.Layers)
             {
                 Draw(canvas, "parts/" + layer, new Rect(box.Left, box.Top, box.Width, box.Height), 1, layer);
-                if (layer == "head") Faces(canvas);
+                if (layer == "face") Faces(canvas);
             }
             if (fades)
             {
@@ -74,6 +74,60 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         bool had = Has(before), has = Has(look);
         if (part < 1 && had) Draw(canvas, before, worn.FaceRect, has ? 1 : 1 - part);
         if (has) Draw(canvas, look, worn.FaceRect, part);
+        if (pose.Blink > 0)
+        {
+            Lids(canvas);
+            if (_rig is null) Draw(canvas, "fringe", worn.FaceRect, 1);                      // in layers the fringe lies in front anyway
+        }
+    }
+
+    private SKPoint OnScreen(SKPoint to)
+    {
+        double scale = place.Width / cut.Width, foot = place.Bottom, x = place.X + (to.X - cut.X) * scale, y = place.Y + (to.Y - cut.Y) * scale;
+        // a hop: up in the air, and wider while she lands
+        if (pose.Hop > 0) y -= pose.Hop * place.Height;
+        else if (pose.Hop < 0) (x, y) = (place.Center.X + (x - place.Center.X) * (1 - pose.Hop * 0.5), foot - (foot - y) * (1 + pose.Hop));
+        return new SKPoint((float)x, (float)y);
+    }
+
+    /// <summary>The lids are drawn, not bent out of the picture: skin comes down over each eye with the lashes at its edge, and nothing else moves.</summary>
+    private void Lids(SKCanvas canvas)
+    {
+        if (!worn.Eyes.TryGetValue(look, out var eyes)) return;
+        const float half = 21.5f, step = 2.15f;
+        var (skin, lash) = Wardrobe.Lid(worn);
+        var tilt = MathF.Atan2((float)(eyes.Right.Y - eyes.Left.Y), (float)(eyes.Right.X - eyes.Left.X));
+        var (sin, cos) = MathF.SinCos(tilt);
+        var size = (float)(place.Width / cut.Width);
+        foreach (var (eye, outer) in new[] { (eyes.Left, -1), (eyes.Right, 1) })
+        {
+            SKPoint At(float x, float y) => OnScreen(Bend(new((float)eye.X + x * cos - y * sin, (float)eye.Y + x * sin + y * cos), look));
+            float Upper(float x) => -16.5f + 11 * (x / half) * (x / half);
+            float Lower(float x) => 11.5f - 7 * (x / half) * (x / half);
+            float Edge(float x) => Upper(x) + (Lower(x) - Upper(x)) * pose.Blink;
+            using var lid = new SKPath();
+            using var line = new SKPath();
+            for (var x = -half; x <= half + 0.01f; x += step) if (x == -half) lid.MoveTo(At(x, Upper(x) - 2.5f)); else lid.LineTo(At(x, Upper(x) - 2.5f));
+            for (var x = half; x >= -half - 0.01f; x -= step) lid.LineTo(At(x, Edge(x) + 0.8f));
+            lid.Close();
+            // thick in the middle, fine at the inner end, and a small lash beyond the outer one
+            for (var x = -half; x <= half + 0.01f; x += step) if (x == -half) line.MoveTo(At(x, Edge(x))); else line.LineTo(At(x, Edge(x)));
+            line.LineTo(outer > 0 ? At(half + 3.5f, Edge(half) - 3) : At(half - 1, Edge(half) + 0.8f));
+            for (var x = half; x >= -half - 0.01f; x -= step)
+            {
+                var thick = (1 - x / half * (x / half)) * 2.7f + (x * outer > 0 ? 0.9f : 0.1f);
+                line.LineTo(At(x, Edge(x) + thick));
+            }
+            if (outer < 0) line.LineTo(At(-half - 3.5f, Edge(half) - 3));
+            line.Close();
+            using var paint = new SKPaint { Color = skin, IsAntialias = true };
+            using var soft = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, MathF.Max(0.3f, 0.9f * size));
+            paint.MaskFilter = soft;
+            canvas.DrawPath(lid, paint);
+            paint.MaskFilter = null;
+            paint.Color = lash;
+            canvas.DrawPath(line, paint);
+        }
     }
 
     private static bool Has(string mood) => Array.IndexOf(Wardrobe.Moods, mood) >= 0;
@@ -81,23 +135,18 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
     private void Draw(SKCanvas canvas, string name, Rect area, float opacity, string layer = "head")
     {
         var picture = Wardrobe.Picture(worn, name);
-        var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X, pose.Blink > 0), Lines(area.Y, area.Bottom, worn.FaceAt.Y, pose.Blink > 0));
+        var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X), Lines(area.Y, area.Bottom, worn.FaceAt.Y));
         int w = xs.Count, h = ys.Count;
         var (points, texture, colors) = (new SKPoint[w * h], new SKPoint[w * h], new SKColor[w * h]);
         var whole = name == "figure";
         var (dx, dy) = whole ? (0f, 0f) : ((float)area.X, (float)area.Y);
-        double scale = place.Width / cut.Width, foot = place.Bottom;
         for (var j = 0; j < h; j++)
         for (var i = 0; i < w; i++)
         {
             var at = new SKPoint(xs[i], ys[j]);
-            var to = Bend(at, whole || layer != "head" || name == "parts/head" ? "off" : name, layer);
-            double x = place.X + (to.X - cut.X) * scale, y = place.Y + (to.Y - cut.Y) * scale;
-            // a hop: up in the air, and wider while she lands
-            if (pose.Hop > 0) y -= pose.Hop * place.Height;
-            else if (pose.Hop < 0) (x, y) = (place.Center.X + (x - place.Center.X) * (1 - pose.Hop * 0.5), foot - (foot - y) * (1 + pose.Hop));
+            var to = Bend(at, whole || layer is not ("head" or "face") || name == "parts/face" ? "off" : name, layer);
             var n = j * w + i;
-            points[n] = new SKPoint((float)x, (float)y);
+            points[n] = OnScreen(to);
             texture[n] = new SKPoint(at.X - dx, at.Y - dy);
             var down = (at.Y - cut.Y) / cut.Height;
             var strength = opacity * (fades && _rig is null ? Math.Clamp((1 - down) / 0.26, 0, 1) : 1);
@@ -118,13 +167,13 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
     }
 
     /// <summary>The lines of the net: every 7 pixels near the face, every 22 elsewhere.</summary>
-    private static List<float> Lines(double from, double to, double face, bool fine)
+    private static List<float> Lines(double from, double to, double face)
     {
         var lines = new List<float> { (float)from };
         while (lines[^1] < to - 0.01)
         {
             var near = Math.Abs(lines[^1] - face) < 96;
-            var next = lines[^1] + (!near ? 22f : fine && Math.Abs(lines[^1] - face) < 68 ? 3f : 7f);
+            var next = lines[^1] + (!near ? 22f : 7f);
             if (!near && lines[^1] < face && next > face - 92) next = (float)Math.Max(lines[^1] + 1, face - 92);
             lines.Add((float)Math.Min(next, to));
         }
@@ -140,7 +189,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
     /// <summary>Where a point of the picture goes. face: whose eyes lie there. All numbers are pixels of the picture.</summary>
     internal SKPoint Bend(SKPoint p, string face = "off", string layer = "head")
     {
-        if (_rig is not null && layer != "head") return _rig.Move(layer, p, pose);
+        if (_rig is not null && layer is not ("head" or "face")) return _rig.Move(layer, p, pose);
         var (f, t, life) = (worn.FaceAt, pose.Time, pose.Life);
         float fx = (float)f.X, fy = (float)f.Y, x = p.X, y = p.Y;
         float ox = p.X - fx, oy = p.Y - fy;
@@ -151,14 +200,6 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             foreach (var eye in (ReadOnlySpan<Point>)[eyes.Left, eyes.Right])
             {
                 float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y;
-                if (pose.Blink > 0)
-                {
-                    // The lid comes down: the lashes keep their shape, the open eye below them closes, the skin just above them stretches.
-                    const float low = 11, open = -8, lashes = -17, skin = -30;
-                    const float way = (low - open) * 0.97f;
-                    var down = ey >= low ? 0 : ey >= open ? (low - ey) * 0.97f : ey >= lashes ? way : ey > skin ? way * (ey - skin) / (lashes - skin) : 0;
-                    y += down * pose.Blink * Soft(MathF.Abs(ex), 19, 31);
-                }
                 var iris = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.7f), 11, 22);
                 x += pose.Look.X * 2.6f * iris;
                 y += pose.Look.Y * 1.5f * iris;
@@ -170,7 +211,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             y += (my + 5) * pose.Talk * 0.4f * Soft(MathF.Sqrt(mx * mx * 0.6f + my * my), 5, 22);
         }
 
-        if (_rig is not null) return _rig.Move("head", new SKPoint(x, y), pose);
+        if (_rig is not null) return _rig.Move("face", new SKPoint(x, y), pose);
 
         // She turns: what is near goes with the look, what is far behind goes the other way, and the feet stay where they are.
         // The head as a whole hardly leaves its place, so it is not pulled off the body.

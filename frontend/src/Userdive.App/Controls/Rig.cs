@@ -18,7 +18,7 @@ internal sealed class Rig
     {
         ["tide"] = new Rig
         {
-            Layers = [("hair", new(8, 68, 822, 958)), ("sleeve_r", new(444, 261, 716, 650)), ("sleeve_l", new(137, 277, 398, 625)), ("body", new(41, 194, 820, 1202)), ("head", new(283, 22, 515, 265)), ("arm", new(198, 192, 355, 429))],
+            Layers = [("hair", new(8, 68, 822, 958)), ("sleeve_r", new(444, 261, 716, 650)), ("sleeve_l", new(137, 277, 398, 625)), ("body", new(41, 194, 820, 1202)), ("face", new(340, 123, 486, 248)), ("front", new(291, 22, 515, 257)), ("arm", new(198, 192, 355, 429))],
             Hips = new(400, 600), Neck = new(418, 256), HeadMiddle = new(408, 168), HeadSize = new(104, 104),
             LeftShoulder = new(318, 300), Elbow = new(230, 396), Wrist = new(292, 284), RightShoulder = new(494, 288), RightWrist = new(646, 528), Bow = new(389, 326),
         },
@@ -40,7 +40,7 @@ internal sealed class Rig
 
     public SKPoint Move(string layer, SKPoint p, Pose o) => layer switch
     {
-        "body" => Body(p, o), "arm" => Arm(p, o), "sleeve_l" => LeftSleeve(p, o), "sleeve_r" => RightSleeve(p, o), "hair" => Hair(p, o), _ => Head(p, o),
+        "body" => Body(p, o), "arm" => Arm(p, o), "sleeve_l" => LeftSleeve(p, o), "sleeve_r" => RightSleeve(p, o), "hair" => Hair(p, o), "front" => Fringe(p, o), _ => Face(p, o),
     };
 
     private SKPoint Body(SKPoint p, Pose o)
@@ -77,12 +77,30 @@ internal sealed class Rig
         return q + On(Neck, o) + new SKPoint(o.Look.X * 3, o.Look.Y * 2.5f);
     }
 
-    private SKPoint Head(SKPoint p, Pose o)
+    /// <summary>How far the head as a whole goes aside when she turns; whatever grows on it goes along.</summary>
+    private static SKPoint Aside(Pose o) => new(o.Look.X * 5, o.Look.Y * 3);
+
+    // The head is a ball: its outline hardly moves, and what is on its front slides over it, so that the far side grows narrow.
+    private float Front(SKPoint p, float from, float to)
     {
-        // It is a ball: the outline stays, and what is on its front slides over it, the side she turns away from grows narrow.
-        float u = (p.X - HeadMiddle.X) / HeadSize.X, v = (p.Y - HeadMiddle.Y) / HeadSize.Y, r = u * u + v * v;
-        var front = Ease(r, 1.06f, 0.27f);                                                  // flat as far as the eyes and the mouth reach: both eyes stay alike
-        var q = new SKPoint(p.X + o.Look.X * 17 * front, p.Y + o.Look.Y * 11 * front);
+        float u = (p.X - HeadMiddle.X) / HeadSize.X, v = (p.Y - HeadMiddle.Y) / HeadSize.Y;
+        return Ease(u * u + v * v, from, to);
+    }
+
+    private SKPoint Face(SKPoint p, Pose o)
+    {
+        var front = Front(p, 1.06f, 0.27f);                                                 // flat as far as eyes and mouth reach: both eyes stay alike
+        return Skull(p + Aside(o) + new SKPoint(o.Look.X * 11 * front, o.Look.Y * 8 * front), o);
+    }
+
+    /// <summary>The fringe and the shell lie in front of the face and go a little further than it.</summary>
+    private SKPoint Fringe(SKPoint p, Pose o)
+    {
+        var front = Front(p, 1.5f, 0.1f);
+        var q = p + Aside(o) + new SKPoint(o.Look.X * 13 * front, o.Look.Y * 9 * front);
+        // the ends of the strands swing, the crown does not
+        var ends = Ease(p.Y, 120, 250) * Ease(p.X, 380, 320);
+        q.X += (MathF.Sin(o.Time * 1.6f + p.Y * 0.02f) * 1.8f * o.Life + o.Lag.X * 7) * ends;
         // the lock on her crown springs
         var lock_ = Ease(p.Y, 72, 30);
         q.X += (MathF.Sin(o.Time * 2.3f) * 3 * o.Life + o.Lag.X * 20) * lock_;
@@ -95,12 +113,11 @@ internal sealed class Rig
         var (t, life) = (o.Time, o.Life);
         // at the root it is carried by the head, further down it is only pulled along
         var free = Ease(p.Y, 150, 700);
-        var root = Skull(p, o) - p;
+        var root = Skull(p + Aside(o), o) - p;
         var body = On(new SKPoint(400, Math.Clamp(p.Y, 300, 800)), o);
         var side = 2.1f * Ease(p.X, 300, 520);                                             // left and right do not swing in step
         var q = p + new SKPoint(root.X * (1 - free) + body.X * free, root.Y * (1 - free) + body.Y * free);
-        q.X -= o.Look.X * 4 * Ease(p.Y, 420, 170);                                         // behind the head: the other way
-        var far = 0.25f + 0.75f * free;
+        var far = Ease(p.Y, 170, 420) * (0.3f + 0.7f * free);                               // where it grows on the head it does not swing at all
         q.X += ((MathF.Sin(t * 1.3f - p.Y * 0.012f + side) * 8 + MathF.Sin(t * 2.2f - p.Y * 0.029f + p.X * 0.011f + side) * 3.4f) * life + o.Lag.X * 34) * far;
         q.Y += (MathF.Cos(t * 1.15f + p.X * 0.012f + side) * 5 * life + o.Lag.Y * 14) * far;
         return q;

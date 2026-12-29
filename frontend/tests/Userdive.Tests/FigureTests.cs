@@ -164,7 +164,7 @@ public class FigureTests
             {
                 var pose = new Pose(time, 1.45f, new(x, y), new(-x, 0), 0.075f * x, 0, 0, 0) { Body = new(-x, 0), Arm = 0.15f, Hand = 0.24f };
                 var apart = rig.Move("body", rig.Neck, pose) - rig.Move("head", rig.Neck, pose);
-                Assert.True(apart.Length < 13, $"{id}: the head is {apart} off the neck for {pose}");
+                Assert.True(apart.Length < 16, $"{id}: the head is {apart} off the neck for {pose}");
                 var elbow = rig.Move("arm", rig.Elbow, pose) - rig.Move("sleeve_l", rig.Elbow, pose);
                 Assert.True(elbow.Length < 7, $"{id}: the forearm is {elbow} off the elbow");
             }

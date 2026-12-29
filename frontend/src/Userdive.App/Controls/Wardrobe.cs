@@ -46,6 +46,7 @@ public static class Wardrobe
     private static readonly Dictionary<string, SKImage> Pictures = [];
     private static readonly Lock Reading = new();
     private static readonly Dictionary<string, Relief> Reliefs = [];
+    private static readonly Dictionary<string, (SKColor, SKColor)> Lids = [];
     private static Outfit _worn = All[0];
 
     /// <summary>What she wears now, everywhere.</summary>
@@ -71,6 +72,23 @@ public static class Wardrobe
             using var stream = AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Portrait/{outfit.Id}/depth.png"));
             using var picture = SKBitmap.Decode(stream);
             return Reliefs[outfit.Id] = new Relief(picture);
+        }
+    }
+
+    /// <summary>The colours of skin and lashes, taken from the picture beside the left eye.</summary>
+    internal static (SKColor Skin, SKColor Lash) Lid(Outfit outfit)
+    {
+        lock (Reading)
+        {
+            if (Lids.TryGetValue(outfit.Id, out var known)) return known;
+            using var pixels = Picture(outfit, "figure").PeekPixels();
+            var (eye, other) = outfit.Eyes["off"];
+            int x = (int)(eye.X + other.X) / 2, y = (int)(eye.Y + other.Y) / 2 - 2;
+            var skin = pixels.GetPixelColor(x, y);                                          // between the eyes: neither red cheek nor shade
+            var lash = skin;
+            for (var j = -20; j < -6; j++) for (var i = -8; i < 9; i++)
+                if (pixels.GetPixelColor((int)eye.X + i, (int)eye.Y + j) is var c && c.Red + c.Green + c.Blue < lash.Red + lash.Green + lash.Blue) lash = c;
+            return Lids[outfit.Id] = (skin, lash);
         }
     }
 

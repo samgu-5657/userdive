@@ -9,7 +9,7 @@
     <StackPanel IsVisible="{Binding !HasTalk}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="24,0,24,190">
       <c:Sprite x:Name="Big" Width="190" Height="190" Look="{Binding Look}" Loud="{Binding Loud}" />
       <TextBlock Classes="loud" Text="今天想让我做什么？" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource Ink}" />
-      <TextBlock Classes="soft" Text="我是小潜，住在你的电脑里。看、听、想都在本机，不上网。" HorizontalAlignment="Center" />
+      <TextBlock Classes="soft" Text="我是小潜，住在你的电脑里。看、听、想都在本机，不连云端。" HorizontalAlignment="Center" />
       <ItemsControl ItemsSource="{Binding Ideas}" HorizontalAlignment="Center" Margin="0,12,0,0">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
@@ -58,10 +58,9 @@
     <StackPanel VerticalAlignment="Bottom" MaxWidth="820" Margin="24,0,24,20" Spacing="10">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <c:Sprite Width="62" Height="62" Look="{Binding Look}" Loud="{Binding Loud}" IsVisible="{Binding HasTalk}" Margin="0,0,10,-6" />
-        <Border Grid.Column="1" Classes="float" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="14,7"
-                BoxShadow="none" BackdropEffect="blur(16)">
+        <c:Glass Grid.Column="1" Classes="flat" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="14,7">
           <TextBlock Text="{Binding Status}" FontSize="13" TextTrimming="CharacterEllipsis" />
-        </Border>
+        </c:Glass>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" IsVisible="{Binding CanHalt}">
           <Button Classes="b" Command="{Binding DoCommand}" CommandParameter="pause">
             <StackPanel Orientation="Horizontal" Spacing="7">
@@ -78,7 +77,7 @@
         </StackPanel>
       </Grid>
 
-      <Border Classes="float" Padding="10" BackdropEffect="blur(22)">
+      <c:Glass Padding="10">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <TextBox x:Name="Entry" Classes="bare" Text="{Binding Draft}" PlaceholderText="说一句，或写一句…" MaxLength="2000" MinHeight="44" Padding="12,0">
@@ -118,7 +117,7 @@
             </StackPanel>
           </DockPanel>
         </StackPanel>
-      </Border>
+      </c:Glass>
     </StackPanel>
   </Panel>
 </UserControl>

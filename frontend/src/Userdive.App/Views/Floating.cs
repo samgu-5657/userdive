@@ -79,6 +79,7 @@ public partial class ConfirmView : UserControl
         No.Click += (_, _) => Answer(false);
         Yes.Click += (_, _) => Answer(true);
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Answer(false); };
+        Loaded += (_, _) => No.Focus();         // not earlier: what is not laid out yet cannot take the keyboard
         _clock.Tick += (_, _) => Count(_seconds - 1);
         DataContextChanged += (_, _) => { if (DataContext is Question q) Count(q.Seconds); };
     }
@@ -91,7 +92,6 @@ public partial class ConfirmView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _clock.Start();
-        No.Focus();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

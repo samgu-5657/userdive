@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Headless;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 
 [assembly: AvaloniaTestApplication(typeof(Userdive.Tests.TestApp))]
@@ -12,7 +11,7 @@ public sealed class TestApp : Application
 {
     public override void Initialize()
     {
-        Styles.Add(new StyleInclude(new Uri("avares://Userdive.App/")) { Source = new Uri("avares://Userdive.App/Theme.axaml") });
+        Styles.Add(new Userdive.App.Theme());
         RequestedThemeVariant = ThemeVariant.Light;
     }
 

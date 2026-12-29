@@ -24,6 +24,7 @@ public sealed class Sprite : Control
     private readonly DateTime _born = DateTime.UtcNow;
     private Vector _gaze, _wanted;
     private double _changedAt = -10;
+    private bool _inView = true;
 
     static Sprite()
     {
@@ -34,10 +35,11 @@ public sealed class Sprite : Control
     {
         _timer.Tick += (_, _) =>
         {
-            if (!IsEffectivelyVisible) return;
+            if (!_inView || !IsEffectivelyVisible) return;
             _gaze += (_wanted - _gaze) * 0.25;
             InvalidateVisual();
         };
+        EffectiveViewportChanged += (_, e) => _inView = e.EffectiveViewport.Intersects(new Rect(Bounds.Size));
         Pace();
     }
 

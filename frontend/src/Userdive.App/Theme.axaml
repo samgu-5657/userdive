@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="using:Userdive.App.Controls">
+        xmlns:c="using:Userdive.App.Controls"
+        x:Class="Userdive.App.Theme">
   <!--
     Three colours and nothing else: ground, ink, accent. Everything softer is one of them made transparent.
     At night ground and ink change places. States are told apart by icons, words and the face of the sprite, never by a
@@ -89,6 +90,26 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="28" />
     <Setter Property="BoxShadow" Value="{DynamicResource Float}" />
+  </Style>
+  <Style Selector="c|Glass">
+    <Setter Property="CornerRadius" Value="28" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border x:Name="Shadow" CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Float}" />
+          <!-- Avalonia 12.2 blurs a whole rectangle, whatever clips it: so only the one that fits inside the round corners. -->
+          <Border x:Name="Blur" Margin="8.5" BackdropEffect="blur(20)" />
+          <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource Glass}" BorderBrush="{DynamicResource InkLine}" BorderThickness="1" />
+          <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.flat /template/ Border#Shadow">
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+    <Style Selector="^.flat /template/ Border#Blur">
+      <Setter Property="Margin" Value="5.5" />
+    </Style>
   </Style>
   <Style Selector="Border.capsule">
     <Setter Property="Background" Value="{DynamicResource Tint}" />

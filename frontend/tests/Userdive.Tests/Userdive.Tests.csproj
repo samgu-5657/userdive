@@ -12,5 +12,6 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <ProjectReference Include="../../src/Userdive.App/Userdive.App.csproj" />
+    <ProjectReference Include="../../src/Userdive.Landing/Userdive.Landing.csproj" />
   </ItemGroup>
 </Project>

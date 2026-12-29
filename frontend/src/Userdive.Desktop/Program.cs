@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Userdive.App.Models;
@@ -52,7 +51,7 @@ internal sealed class DesktopApp(bool checking) : Application
     private bool _over;
 
     public override void Initialize() =>
-        Styles.Add(new StyleInclude(new Uri("avares://Userdive.App/")) { Source = new Uri("avares://Userdive.App/Theme.axaml") });
+        Styles.Add(new Userdive.App.Theme());
 
     public override void OnFrameworkInitializationCompleted()
     {

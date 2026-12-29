@@ -104,13 +104,13 @@
                  IsVisible="{Binding DataFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
   </ScrollViewer>
-  <Border Classes="float" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" Padding="16,9" CornerRadius="19" BackdropEffect="blur(16)"
+  <c:Glass VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" Padding="16,9" CornerRadius="19"
           IsVisible="{Binding Settings.Line, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
     <StackPanel Orientation="Horizontal" Spacing="8">
       <c:Icon Kind="check" Size="17" IsVisible="{Binding Settings.IsLineGood}" />
       <c:Icon Kind="alert" Size="17" IsVisible="{Binding !Settings.IsLineGood}" />
       <TextBlock Text="{Binding Settings.Line}" FontSize="13" VerticalAlignment="Center" />
     </StackPanel>
-  </Border>
+  </c:Glass>
   </Panel>
 </UserControl>

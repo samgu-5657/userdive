@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The web page, as views: Userdive.Site puts them into a browser, the tests draw them. -->
+  <PropertyGroup>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <ProjectReference Include="../Userdive.App/Userdive.App.csproj" />
+    <EmbeddedResource Include="../../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <!-- Written by packaging/release_info.py when the site is built; without it the page says that there is no release yet. -->
+    <EmbeddedResource Include="release.json" LogicalName="release.json" Condition="Exists('release.json')" />
+  </ItemGroup>
+</Project>

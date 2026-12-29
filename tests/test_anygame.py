@@ -10,7 +10,9 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image, ImageDraw
 
-from games.anygame import AnyGame, Notebook, allowed, difference, load, parse, save, what_happened
+from games.anygame import AnyGame, Notebook, allowed, load, parse, place, save
+from games.eyes import Eyes, difference
+from screen.text import Text
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts" / "bench"))
 from arena import GAMES  # noqa: E402
@@ -20,8 +22,8 @@ class Model:
     def __init__(self, *answers): self.answers, self.asked = list(answers), []
 
     def chat(self, messages, **kw):
-        said = messages[0]["content"]
-        self.asked.append(said if isinstance(said, str) else "".join(p.get("text", "") for p in said))
+        said = [m["content"] for m in messages if m["role"] == "user"]
+        self.asked.append("\n".join(s if isinstance(s, str) else "".join(p.get("text", "") for p in s) for s in said))
         a = self.answers.pop(0)
         return SimpleNamespace(content=a if isinstance(a, str) else json.dumps(a, ensure_ascii=False))
 
@@ -46,7 +48,7 @@ def turn(do, **more): return {"see": "s", "think": "t", "do": do, "memo": "m", "
 
 def player(*answers, book=None, **kw):
     w, m = Counter(), Model(*answers)
-    return AnyGame(m, w, book or Notebook("G", "win"), sleep=lambda s: None, **kw), w, m
+    return AnyGame(m, w, book or Notebook("G", "win", recalled=True), sleep=lambda s: None, **kw), w, m
 
 
 @pytest.mark.parametrize("move,ok", [
@@ -58,18 +60,19 @@ def test_only_a_few_kinds_of_moves_get_through(move, ok):
 
 
 def test_what_a_move_did_is_seen_in_the_picture():
+    happened = Eyes(lambda: None).happened
     a, b = Image.new("RGB", (100, 100), "black"), Image.new("RGB", (100, 100), "black")
-    assert what_happened(a, b) == "nothing changed" and difference(a, a) == (0.0, None)
+    assert happened(a, b) == "nothing changed" and difference(a, a) == (0.0, None)
     ImageDraw.Draw(b).rectangle((50, 0, 59, 9), fill="white")
-    assert what_happened(a, b) == "the picture changed between x 500-600, y 0-100"
-    assert what_happened(a, Image.new("RGB", (100, 100), "white")) == "the whole picture changed"
+    assert happened(a, b) == "the picture changed between x 500-600, y 0-100"
+    assert happened(a, Image.new("RGB", (100, 100), "white")) == "the whole picture changed"
 
 
 def test_the_first_look_fills_the_notebook_once():
     p, _, m = player({"name": "Snake", "goal": "eat", "kind": "live", "controls": ["arrows"], "rules": ["walls kill"]}, book=Notebook())
     b = p.learn("别撞墙")
     assert (b.name, b.goal, b.kind, b.controls) == ("Snake", "eat", "turns", ["arrows"])        # nothing moves here, whatever the model says
-    assert b.rules == ["walls kill", "The user says: 别撞墙"]
+    assert b.rules == ["walls kill"] and p.told == ["别撞墙"]          # what the user says is about this round and not kept
     assert "别撞墙" in m.asked[0] and p.learn() is b and len(m.asked) == 1
 
 
@@ -155,12 +158,12 @@ def test_games_can_be_won():
 def test_when_nothing_gets_better_it_studies_the_whole_record():
     ups = [turn(["key", "up"], see=f"score {i}", last="worse", learned=f"guess {i} about something else") for i in range(6)]
     p, _, m = player(*ups[:5], {"rules": ["up is bad"], "wrong": ["up is good"], "plan": "try down"}, ups[5])
-    p.book.add("rules", "The user says: 小心")
+    p.told.append("小心")
     for _ in range(6):
         p.move()
     study = m.asked[5]
     assert "Think like a scientist" in study and "- saw: score 0 | did [" in study and "then: score 1 | worse" in study
-    assert p.book.rules[:3] == ["The user says: 小心", "up is bad", "WRONG: up is good"] and "try down" in m.asked[6] and len(p.studied_s) == 1
+    assert "- 小心" in study and p.book.rules[:2] == ["up is bad", "WRONG: up is good"] and "try down" in m.asked[6] and len(p.studied_s) == 1
 
 
 def test_a_move_that_helps_puts_the_study_off():
@@ -217,3 +220,73 @@ def test_what_the_figure_or_a_box_stands_on_is_remembered():
     assert p._where_to([["", "@", ""], ["", "door", "#"]], "key") == [[" ", "@", " "], [" ", " ", "#"]]          # taken: nowhere to go
     assert p._where_to([["mark", "", ""], ["$", "@", ""]], "mark") == [[".", " ", " "], ["$", "@", " "]]
     assert p._where_to([["$", "", ""], ["@", "", ""]], "mark")[0][0] == "*"
+
+
+def test_what_the_user_says_about_this_round_always_arrives():
+    known = Notebook("恶魔轮盘", "活到最后", recalled=True, rules=["a guess that led nowhere"])
+    p, _, m = player(turn(["key", "up"]), book=known)
+    p.learn("现在一发实弹，两发空包弹")
+    assert m.asked == [] and p.book.rules == []                       # nothing is asked again, and old guesses without a finished round are gone
+    p.move()
+    assert "现在一发实弹，两发空包弹" in m.asked[0]
+
+
+def test_it_recalls_a_game_by_its_title_once_and_only_if_it_knows_it():
+    known = {"known": True, "goal": "活到最后", "rules": ["choose whom to shoot", "a blank on yourself gives another turn"]}
+    p, _, m = player(known, turn(["key", "up"]), book=Notebook(), title="Buckshot Roulette")
+    p.learn()
+    assert "Buckshot Roulette" in m.asked[0] and p.book.turn == ["choose whom to shoot", "a blank on yourself gives another turn"] and p.learn() is p.book and len(m.asked) == 1
+    p.move()
+    assert "a blank on yourself" in m.asked[1]
+    p, _, m = player({"known": False}, {"name": "x", "goal": "y"}, book=Notebook(), title="Zorblax")
+    assert p.learn().goal == "y" and p.book.turn == [] and p.book.recalled
+
+
+def test_an_answer_for_a_picture_that_is_gone_is_not_carried_out_but_its_notes_are_kept():
+    p, w, m = player(turn(["key", "down"], see="3 shells: 1 red 2 blue", memo="1 live 2 blank"), turn(["key", "up"]))
+    real = p.eyes.outdated
+    left = [w.look()]
+    p.eyes.outdated = lambda picture, again=False: left.pop() if left else real(picture, again)
+    assert p.move() == "moved" and w.did == [["key", "up"]] and "1 live 2 blank" in m.asked[1] and "1 red 2 blue" in m.asked[1]
+
+
+def test_a_thing_without_readable_text_is_pointed_at():
+    p, w, m = player(turn(["click", "庄家"]), {"x": 497, "y": 205}, turn(["click", "the moon"]), {"x": -1, "y": -1})
+    p.move()
+    assert w.did == [["click", 497, 205]] and 'Where in this picture is "庄家"' in m.asked[1] and '["click", "庄家"]' in p.past[-1][1]
+    assert p.move() == "nothing" and len(w.did) == 1 and p.past[-1][2] == "not possible"
+
+
+def test_a_late_effect_still_counts_and_clicks_beside_a_dead_one_do_not():
+    p, w, _ = player(turn(["click", 500, 500]), turn(["click", 510, 495]), turn(["click", 700, 495]))
+    assert p.move() == "nothing" and p.move() == "nothing" and w.did == [["click", 500, 500]]
+    p.move()
+    assert w.did[-1] == ["click", 700, 495]
+    p, w, _ = player(turn(["key", "down"]))
+    p.sleep = lambda s: setattr(w, "n", 1)                             # it only begins after a moment
+    assert p.move() == "moved"
+
+
+def test_it_plays_on_until_it_wins():
+    p, _, _ = player()
+    ends, p.again = iter(["lost", "lost", "won", "lost"]), ["key", "enter"]
+    p.move = lambda: p.results.append(next(ends)) or "over"
+    assert p.play(rounds=50, until_won=True) == "over" and p.results == ["lost", "lost", "won"]
+
+
+def test_what_the_game_said_is_remembered_after_it_is_gone():
+    p, w, m = player(*[turn(["key", "up"])] * 4)
+    said = iter([[Text("2 件物品/人。", 500, 850), Text("OK", 1, 1)]])
+    p.eyes.texts = lambda picture, _=[]: _ or _.extend(next(said, [])) or list(_)
+    p.move()
+    p.eyes.texts = lambda picture: []
+    p.move()
+    p.move()
+    assert "said lately" not in m.asked[0] and '"2 件物品/人。" (1 moves ago)' in m.asked[1] and '"2 件物品/人。" (2 moves ago)' in m.asked[2] and '"OK" (' not in m.asked[1]
+
+
+def test_told_to_win_it_does_not_give_up_at_once():
+    p, _, _ = player()
+    studied, p.move = [], lambda: "nothing"
+    p.study = lambda: studied.append(1)
+    assert p.play(until_won=True) == "nowhere" and len(studied) == 5 and p.play() == "nowhere" and len(studied) == 5

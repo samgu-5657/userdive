@@ -16,6 +16,7 @@ from executor.separate import ExecutorGone, SeparateExecutor
 from games.anygame import AnyGame
 from locator import Chooser, Locator, VisionGrounder, VisionOptions
 from model_client import LocalModelClient
+from screen.text import TextReader
 from speech.conversation import Conversation
 
 from .programs import installed
@@ -95,7 +96,7 @@ class Session:
         self._show, self._acting = show, False
         self.talk = self._keys = None
         self._tmp = tempfile.TemporaryDirectory()
-        self.client = LocalModelClient()
+        self.client, self.texts = LocalModelClient(), TextReader()
         approver = Approver(confirm)
         try:
             programs = {**installed(), **pages()}
@@ -113,7 +114,7 @@ class Session:
                           on_status=self._status)
             agent.interpreter.screen = agent.typed.screen = hands.glance
             hands.remind = remind if live else None
-            hands.gamer = lambda window, book, **more: AnyGame(self.client, window, book, **more)
+            hands.gamer = lambda window, book, **more: AnyGame(self.client, window, book, read=self.texts, **more)
             hands.games = memory.file.parent / "games" if memory else None
             if memory:
                 agent.memory, agent.context.ways = memory, memory.way
@@ -180,4 +181,5 @@ class Session:
             self.talk.close()
         self.ctl.close()
         self.client.close()
+        self.texts.close()
         self._tmp.cleanup()

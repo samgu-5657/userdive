@@ -35,24 +35,28 @@ class Ctl:
     def right_click(self, x, y, **k): return self._done("right", x, y)
     def drag(self, *p, **k): return self._done("drag", *p)
     def press(self, key, **k): return self._done("press", key)
-    def execute(self, a): return self._done("wait", a["parameters"]["ms"])
+    def execute(self, a):
+        p = a["parameters"]
+        return self._done("move", p["x"], p["y"]) if a["action"] == "move" else self._done("wait", p["ms"])
 
 
 def test_points_of_the_picture_become_points_of_the_screen():
     c = Ctl()
-    with WindowGame(c, 7) as g:
+    rested = []
+    with WindowGame(c, 7, sleep=rested.append) as g:
         assert c.safety.allowed_windows == {7} and g.look().size == (400, 300)
         for m in (["click", 500, 500], ["right_click", 0, 1000], ["drag", 0, 0, 1000, 1000], ["key", "up"], ["wait", 0.5]):
             g.do(m)
-    assert c.did == [("click", 300, 200), ("right", 100, 349), ("drag", 100, 50, 499, 349), ("press", "up"), ("wait", 500)] and c.safety.allowed_windows is None
+    assert rested == [0.3, 0.3]                                         # many games only take a click on what the mouse already rests on
+    assert c.did == [("move", 300, 200), ("click", 300, 200), ("move", 100, 349), ("right", 100, 349), ("drag", 100, 50, 499, 349), ("press", "up"), ("wait", 500)] and c.safety.allowed_windows is None
 
 
 def test_in_a_browser_only_the_page_is_the_game():
     c = Ctl()
-    g = WindowGame(c, 7, [100, 150, 500, 350])
+    g = WindowGame(c, 7, [100, 150, 500, 350], sleep=lambda s: None)
     assert g.look().size == (400, 200)
     g.do(["click", 0, 0])
-    assert c.did == [("click", 100, 150)]                               # never the tabs above it
+    assert c.did == [("move", 100, 150), ("click", 100, 150)]                               # never the tabs above it
 
 
 def test_it_ends_when_the_window_or_the_control_is_gone():
@@ -81,8 +85,8 @@ class Gamer:
     def learn(self, hint):
         self.hint, self.book.name, self.book.kind = hint, "扫雷", self.kind
 
-    def play(self, rounds):
-        self.rounds = rounds
+    def play(self, rounds, **more):
+        self.rounds, self.more = rounds, more
         if self.fails:
             raise self.fails
         self.book.add("lessons", "先点角落")
@@ -130,6 +134,36 @@ def test_how_it_ended_is_told_honestly(table):
     r = table(fails=Interrupted("x"))
     r.hands.do(Step("play"))
     assert r.ctl.safety.allowed_windows is None
+
+
+def test_until_it_wins_means_as_many_rounds_as_it_takes(table):
+    r = table()
+    for said, forever in (("打开恶魔轮盘，自己玩，直到赢为止", True), ("玩到赢再停", True), ("自己玩一局", False), ("看看谁会赢", False)):
+        r.hands.do(Step("play", {"text": said}))
+        assert r.made[-1].more.get("until_won", False) is forever and (r.made[-1].rounds == 50) is forever, said
+
+
+def test_a_game_that_is_still_starting_is_waited_for(table, monkeypatch):
+    r = table()
+    views, fronts = iter([None, 5, 5, 1]), iter([0, 0, 1])
+    monkeypatch.setattr(r.hands, "_in_view", lambda: next(views, 1))
+    monkeypatch.setattr(r.hands, "_front", lambda: {"hwnd": next(fronts, 1)})
+    now = [0.0]
+    monkeypatch.setattr("agent.hands.time", SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)))
+    r.hands.just_opened = True
+    assert r.hands._game_window() == 1 and now[0] >= 3
+
+
+def test_words_about_a_known_game_are_about_the_game(table, tmp_path):
+    r = table()
+    played = []
+    r.hands.mind = SimpleNamespace(work=lambda hands, context: played.append("mind") or SimpleNamespace(status="done", message=""))
+    r.hands.context = SimpleNamespace(words="你选一个庄家", news=[])
+    r.hands.do(Step("see", {"text": "x"}))
+    assert played == ["mind"]                                           # not played yet: just a window
+    r.hands.do(Step("play", {"text": "自己玩"}))
+    r.hands.do(Step("see", {"text": "x"}))
+    assert played == ["mind"] and r.made[-1].hint == "你选一个庄家" and len(r.asked) == 1
 
 
 def test_the_plan_knows_playing():

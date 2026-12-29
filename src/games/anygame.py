@@ -1,7 +1,8 @@
 """Play a game nobody wrote a program for: look at the picture, work out what the game wants, try, see what happened, remember.
 
-Only pictures come in and only a few kinds of moves go out, so it does not matter which game it is. What was found out about
-a game (goal, keys, rules, lessons from lost rounds) is kept in a notebook and used the next time.
+Only pictures come in, with the texts read from them, and only a few kinds of moves go out, so it does not matter which game it
+is. The eyes stay on the game while the model thinks (games.eyes). What was found out about a game (goal, keys, rules, lessons
+from lost rounds) is kept in a notebook and used the next time.
 
 For games that wait for the player. A thought takes a few seconds, so games that run on by themselves need fast reflexes
 beside it (games.reflex); here such a game is only recognised.
@@ -14,19 +15,19 @@ import time
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Callable, Protocol
 
-from PIL import Image, ImageChops
+from PIL import Image
 
 from model_client import encode_image, user_message
+from screen.text import Text, alike, news
 
 from . import solvers
+from .eyes import Eyes, new_things, roughly
 
 KEYS = {"up", "down", "left", "right", "space", "enter", "escape", "tab", "backspace", *"abcdefghijklmnopqrstuvwxyz0123456789"}
 MOVES = ("click", "right_click", "drag", "key", "wait")
 COARSE, FINE = 256, 700                      # picture tokens. Measured 2026-12-29: a 2048 board is read without a mistake at 256 (3.6 s; 13.5 s at 2116)
-MOVED = 0.0015                               # share of the picture that must change for "something happened"
 
 
 class World(Protocol):
@@ -43,6 +44,8 @@ class Notebook:
     goal: str = ""
     kind: str = "turns"                      # turns: it waits for the player | live: it runs on by itself
     controls: list[str] = field(default_factory=list)
+    turn: list[str] = field(default_factory=list)            # rules and things, from what the model knows of the game
+    recalled: bool = False                   # it has been asked what it knows of this game
     rules: list[str] = field(default_factory=list)
     lessons: list[str] = field(default_factory=list)
     rounds: int = 0
@@ -54,7 +57,7 @@ class Notebook:
 
     def text(self) -> str:
         parts = [f"Game: {self.name}", f"Goal: {self.goal}"]
-        for title, lines in (("Controls", self.controls), ("Rules found out", self.rules), ("Lessons from before", self.lessons)):
+        for title, lines in (("Rules, from memory; if the screen shows otherwise, the screen is right", self.turn), ("Controls", self.controls), ("Rules found out", self.rules), ("Lessons from before", self.lessons)):
             if lines:
                 parts.append(title + ":\n" + "\n".join(f"- {t}" for t in lines))
         return "\n".join(parts)
@@ -99,6 +102,13 @@ putting marks on a board, so many of their own in a line win: tic-tac-toe, conne
 "need" how many in a line, "falls" true if pieces drop to the bottom), "lamps" (pressing a lamp switches it and its neighbours, all must be off),
 "walk" (a figure on a board of squares is moved with the arrow keys, one square at a time: mazes, pushing boxes, fetching things)."""
 
+KNOWN = """The window of a computer game has the title "%s". What do you know about this game for sure? Leave out what you only guess: an empty list is better than a wrong line.
+Do not say which keys or places to click, that will be seen on the screen. Answer with one JSON object only, every line short:
+{"known":true or false,"goal":"<how to win, in Chinese>","rules":["<the exact rules: what the choices are, what each one leads to, who moves next>"]}"""
+
+WHERE = """Where in this picture is "%s"? Its middle, x and y from 0 to 1000 across and down the picture.
+Answer with one JSON object only: {"x":..,"y":..}, or {"x":-1,"y":-1} if it is not there."""
+
 LEGENDS = {"merge": "the number, 0 for an empty place", "line": '"X" for the player\'s own marks (%s), "O" for the other side\'s, "." for an empty place',
            "lamps": '"1" for a lamp that is on (bright), "0" for one that is off',
            "walk": '"#" what must not be entered (walls, water, lava, enemies), "@" the player\'s figure, "$" a box to be pushed, " " free floor, '
@@ -109,22 +119,31 @@ COPY = """Copy the board in this picture of a game exactly, cell by cell, every 
 Answer with one JSON object without spaces only: {"cols":<columns>,"rows":<rows>,"first":[x,y],"last":[x,y],"over":<true only if the picture says the round is won or lost>,"board":[["","",...],...]}
 "first" and "last": the middle of the first (top left) and of the last (bottom right) cell, x and y from 0 to 1000 across and down the picture."""
 
-TURN = """You play this game from its picture. Points are x,y from 0 to 1000 across and down the picture.
-Moves: ["click",x,y]  ["right_click",x,y]  ["drag",x1,y1,x2,y2]  ["key","up"] (up down left right space enter escape tab, a letter or a digit)  ["wait",1]
+TURN = """You play a game from its picture. Points are x,y from 0 to 1000 across and down the picture.
+Moves: ["click","开始"] a word or a thing in the picture, named by its text or by how it looks ("the red card on the left"); it is found and hit exactly, so prefer this
+["click",x,y] a place without a name  ["right_click",x,y]  ["drag",x1,y1,x2,y2]  ["key","up"] (up down left right space enter escape tab, a letter or a digit)  ["wait",1]
 Answer with one JSON object only, in this order, every text as short as possible:
-{"see":"<the state in one line, exact: score, positions, numbers, whose turn>","last":"better" or "worse" or "same" (what your last move did to the score or the state),"learned":"<what the last result shows about the rules, or empty>",
-"think":"<at most 30 words: the best moves compared, one or two steps ahead>","do":["key","up"],"memo":"<at most 25 words: plan, hidden things seen, guesses still open>","over":false}
+{"see":"<the state in one line, exact: score, positions, numbers, whose turn>","can":"<everything that can be chosen now>","last":"better" or "worse" or "same" (what your last move did to the score or the state),"learned":"<what the last result shows about the rules, or empty>",
+"think":"<at most 30 words: the best moves compared, one or two steps ahead>","do":["click","开始"],"memo":"<at most 25 words: plan, numbers and hidden things to remember, guesses still open>","over":false}
+Things in the scene can be clicked too, not only buttons. Words that stand in the scene itself, such as names, are choices as well, also if they are not listed as texts: click them by their name. In a room or corridor you go on through a door or passage. Texts that appear after you clicked a thing are usually the choices you have now: click one of them.
+What appears after a click on a card, tool or weapon is whom or what to use it on.
+In a menu start a game for one player. Is it the other side's turn, or is something still being shown: wait.
 Compare "see" of your last moves: did the score or state get better or worse? What made it better, do again; a guess that made it worse is wrong.
 If the rules are unknown, test the simplest guess first (biggest, smallest, first, last, same colour), one at a time, and drop it when it fails.
+With hidden things keep count in the memo of what is left (so many of each kind), and take the move with the best odds.
+A description that appears beside a thing tells what it does: remember it in "learned".
 Never touch shops, purchases, advertisements, logins or chats.
+A thing you took that now stands large in front of everything is in your hand: click the empty place where it belongs, or whom it is for.
+What worked once often has to be done again until nothing is left: take every item, put each one down, deal every card.
 Trust results more than guesses. A move that changed nothing is useless: choose another.
-"over": true only if the picture says that the round is won or lost; then "do" is the move that starts a new round.
+"over": true only if the picture says that the round is won or lost; then "do" is the move that starts a new round."""
 
-%s
+NOW = """%s
 
 Your memo from the last move: %s
 Your last moves, oldest first:
-%s
+%s%s
+Texts in this picture: %s
 
 Your next move:"""
 
@@ -139,6 +158,8 @@ STUDY = """You are learning an unknown game by trying. This is the full record, 
 %s
 
 %s
+The picture shows the game as it is now. Its texts: %s
+
 Think like a scientist. List the simple rules that could explain the results (biggest, smallest, first, last, a position, a colour, an order, what a move changes around it ...).
 Check every one of them against EVERY line of the record and throw out those that a single line contradicts. Work out for each line what exactly was chosen.
 Answer at the end with one JSON object only: {"rules":["<rules that fit every line>"],"wrong":["<guesses that the record rules out>"],"plan":"<what to do or test next, short>"}"""
@@ -178,41 +199,37 @@ def allowed(move) -> list | None:
     return [kind, *(int(max(0, min(1000, v))) for v in rest[:need])]
 
 
-def difference(a: Image.Image, b: Image.Image) -> tuple[float, tuple[int, int, int, int] | None]:
-    """(share of the picture that changed, where, in 0 to 1000)"""
-    if a.size != b.size:
-        return 1.0, (0, 0, 1000, 1000)
-    d = ImageChops.difference(a.convert("RGB"), b.convert("RGB")).convert("L").point(lambda v: 255 if v > 24 else 0)
-    box = d.getbbox()
-    if box is None:
-        return 0.0, None
-    share = d.histogram()[255] / (a.width * a.height)
-    return share, (box[0] * 1000 // a.width, box[1] * 1000 // a.height, box[2] * 1000 // a.width, box[3] * 1000 // a.height)
-
-
-def what_happened(before: Image.Image, after: Image.Image) -> str:
-    share, box = difference(before, after)
-    if share < MOVED or box is None:
-        return "nothing changed"
-    if share > 0.4:
-        return "the whole picture changed"
-    return f"the picture changed between x {box[0]}-{box[2]}, y {box[1]}-{box[3]}"
+def place(move, texts: list[Text]):
+    """["click","开始"] becomes ["click",x,y] of that text. Other moves stay as they are."""
+    if isinstance(move, list) and len(move) >= 2 and move[0] in ("click", "right_click") and isinstance(move[1], str):
+        wanted = move[1].strip()
+        hits = [t for t in texts if t.text == wanted] or [t for t in texts if alike(t.text, wanted)] or [t for t in texts if len(wanted) > 1 and wanted.lower() in t.text.lower()]
+        return [move[0], hits[0].x, hits[0].y] if hits else [move[0], *move[2:4]]
+    return move
 
 
 class AnyGame:
     """Plays one game. say(text) tells the user what it thinks; stop() is asked before every move."""
 
-    def __init__(self, client, world: World, book: Notebook | None = None, *, tokens: int = COARSE, say: Callable[[str], None] = lambda text: None,
+    def __init__(self, client, world: World, book: Notebook | None = None, *, title: str = "", read: Callable[[Image.Image], list[Text]] = lambda picture: [], tokens: int = COARSE, say: Callable[[str], None] = lambda text: None,
                  stop: Callable[[], bool] = lambda: False,
                  heard: Callable[[], list[str]] = lambda: [], sleep: Callable[[float], None] = time.sleep, effort: str | None = "low"):
         self.client, self.world, self.book, self.tokens = client, world, book or Notebook(), tokens
         self.say, self.stop, self.heard, self.sleep = say, stop, heard, sleep
+        self.title = title                   # of the window: often the name of a game that the model knows
+        self.eyes = Eyes(world.look, read, sleep)
+        self.before: list[Text] | None = None                    # the texts before the last move
+        self.messages: dict[str, int] = {}   # sentences the game showed: the move at which they were last seen
+        self.changed = False                 # the last click did something
+        self.fresh: list[tuple[int, int]] = []                   # where the last click brought up something
+        self.told: list[str] = []            # what the user says about this round; it is not kept for the next
         self.results: list[str] = []         # won | lost | unclear, one per round
         self.again: list | None = None       # the move that starts a new round
         self.count = 0
         self.memo, self.past = "", deque(maxlen=7)          # past: (what it saw, its move, what the move did)
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
         self.record: deque[str] = deque(maxlen=30)               # every move of this game, for studying
+        self.closer = False                  # the last move did nothing: take a sharper picture
         self.poor = 0                        # moves in a row that made nothing better
         self.dead: set[str] = set()          # moves that changed nothing in the present picture
         self.thinking_s: list[float] = []
@@ -220,11 +237,26 @@ class AnyGame:
         self.doubts = 0                      # times the calculated way did not do what it should
         self.things: dict[tuple[int, int], str] = {}             # walk: what lies where, also while something stands on it
 
-    def _ask(self, prompt: str, picture: Image.Image, start: str, most: int) -> dict | None:
-        image = encode_image(picture, max_tokens=self.tokens, min_tokens=min(200, self.tokens))
+    def _chat(self, messages: list, max_tokens: int, extra: dict | None):
+        """The model's answer. The eyes stay on the game meanwhile, and the thought ends at once when the user wants the mouse back."""
+        if not hasattr(self.client, "stream_chat"):
+            return self.client.chat(messages, max_tokens=max_tokens, extra=extra)
+        stream = self.client.stream_chat(messages, max_tokens=max_tokens, extra=extra)
+        r = self.eyes.open_while(stream.result, self.stop, stream.cancel)
+        if r.error and not r.cancelled:
+            raise RuntimeError(r.error)
+        return r
+
+    def _ask(self, prompt: str, picture: Image.Image, start: str, most: int, rules: str = "", earlier: list[Image.Image] = ()) -> dict | None:
+        """rules: what never changes. As a message of its own the server keeps it, so it is read only once."""
+        tokens = max(self.tokens, FINE) if self.closer or self.book.family not in LEGENDS else self.tokens    # a scene has small things, a board has not
+        image = encode_image(picture, max_tokens=tokens, min_tokens=min(200, tokens))
+        images = [*(encode_image(p, max_tokens=COARSE, min_tokens=200) for p in earlier), image]
         t0 = time.monotonic()
         for again in (False, True):
-            r = self.client.chat([user_message(prompt, [image]), {"role": "assistant", "content": start}], max_tokens=most * (2 if again else 1), extra=self.extra)
+            r = self._chat([*([user_message(rules)] if rules else []), user_message(prompt, images), {"role": "assistant", "content": start}], most * (2 if again else 1), self.extra)
+            if self.stop():
+                return None
             data = parse(r.content if r.content.lstrip().startswith("{") else start + r.content)
             if data:
                 self.thinking_s.append(time.monotonic() - t0)
@@ -232,19 +264,47 @@ class AnyGame:
         return None
 
     def settled(self, at_most_s: float = 3.0) -> Image.Image:
-        """The picture once nothing moves any more: animations have ended."""
-        last, end = self.world.look(), time.monotonic() + at_most_s
-        while time.monotonic() < end:
-            self.sleep(0.12)
-            now = self.world.look()
-            if difference(last, now)[0] < MOVED:
-                return now
-            last = now
-        return last
+        return self.eyes.settled(at_most_s)
+
+    def _thought_through(self, ask: dict, start: str, most: int, effort: str, answer: int) -> dict | None:
+        """An answer after as much thinking as it takes, up to a limit; then it has to say what it has got."""
+        extra, key = {"chat_template_kwargs": {"reasoning_effort": effort}}, start.split(":")[0]
+        said = self._chat([ask], most, extra).content
+        if self.stop():
+            return None
+        data = parse(said[said.rfind(key):]) if key in said else parse(said)
+        if data is None:
+            more = self._chat([ask, {"role": "assistant", "content": f"{said}\n\nConclusion:\n{start}"}], answer, extra).content
+            data = parse(more[more.index(key):] if key in more else start + more)
+        return data
+
+    def recall(self) -> None:
+        """What the model knows of the game with this title. Thought through properly, but only once per game."""
+        b, b0 = self.book, self.title or self.book.name
+        b.recalled = True
+        if not b0:
+            return
+        self.say(f"先想一想《{b0}》怎么玩，只有第一次要想这么久")
+        data = self._thought_through(user_message(KNOWN % b0.replace('"', "'")), '{"known":', 700, "medium", 300) or {}
+        if self.stop():
+            b.recalled = False
+            return
+        if data.get("known") is not True:
+            return
+        b.name, b.goal = b.name or b0, str(data.get("goal", ""))[:300] or b.goal
+        b.controls, b.turn = [], []
+        for line in (data.get("rules") or [])[:10]:              # what it says of items and tactics is half made up: that is learned in the game
+            b.add("turn", line)
 
     def learn(self, hint: str = "") -> Notebook:
         """The first look at an unknown game. hint: what the user says about it."""
-        if self.book.goal:
+        if hint:
+            self.told.append(hint)           # also when the game is known: it is about this round
+        if not self.book.rounds:
+            self.book.rules = []             # guesses from a game that never got anywhere mislead
+        if not self.book.recalled:
+            self.recall()
+        if self.book.goal or self.stop():
             return self.book
         data = self._ask(FIRST % (f'The user says about it: "{hint}".' if hint else ""), self.settled(), '{"name":"', 400) or {}
         b = self.book
@@ -256,8 +316,6 @@ class AnyGame:
         for table in ("controls", "rules"):
             for line in data.get(table) or []:
                 b.add(table, line)
-        if hint:
-            b.add("rules", f"The user says: {hint}")
         self.say(f"这是{b.name}。目标：{b.goal}")
         return b
 
@@ -266,32 +324,46 @@ class AnyGame:
         for _ in range(looks):
             self.sleep(0.25)
             now = self.world.look()
-            moved, last = moved + (difference(last, now)[0] > MOVED), now
+            moved, last = moved + (roughly(last, now)[0] > 0.01), now              # not mere film grain
         return moved >= looks - 1
 
     def _told(self) -> None:
         """What the user says meanwhile counts from the next move on."""
         for text in self.heard():
-            self.book.add("rules", f"The user says: {text}")
-            self.memo = f"{self.memo} The user has just said: {text}"[-400:]
+            self.told = [*self.told[:1], *self.told[1:][-3:], text[:200]]
             self.dead.clear()
 
+    def _known(self) -> str:
+        said = "\n".join(f"- {t}" for t in self.told)
+        return self.book.text() + (f"\nSaid by the user, the last line is the newest (what clearly has nothing to do with the game is talk in the room, ignore it):\n{said}" if said else "")
+
+    def _listed(self, texts: list[Text]) -> str:
+        """The texts with their places, and first what the last click brought up: that is what can be chosen now."""
+        new = [t for t in news(self.before, texts)[0]] if self.before is not None else []
+        places = [p for p in self.fresh if not any(abs(p[0] - t.x) < 60 and abs(p[1] - t.y) < 60 for t in texts)]
+        said = [f'"{t.text}" at {t.x},{t.y}' for t in texts[:40]]
+        marked = [f'"{t.text}" at {t.x},{t.y}' for t in new] + [f"something at {x},{y}" for x, y in places]
+        return ("; ".join(said) or "none could be read") + (
+            f"\nNEW since your last click, so probably what you can choose now: {'; '.join(marked)}. Take one of them; clicking the same thing again only takes them away." if 0 < len(marked) <= 6 else
+            "\nYour last click changed the scene. Look for words and things that were not there before, also large or grey ones standing in the scene: they are what you can choose now." if self.changed else "")
+
     def study(self) -> None:
-        """Nothing gets better: stop trying and think it through, once, over the whole record. Slow, without a picture."""
+        """Nothing gets better: stop trying and think it through, once, over the whole record and the present picture.
+        A scene that goes on by itself gets a short thought, a game that waits a long one."""
         self.poor = 0
         self.say("没有起色，停下来把前面的记录对一遍")
         t0 = time.monotonic()
-        ask, extra = user_message(STUDY % (self.book.text(), "\n".join(self.record))), {"chat_template_kwargs": {"reasoning_effort": "medium"}}
-        r = self.client.chat([ask], max_tokens=1000, extra=extra)
-        if '{"rules"' not in r.content:      # still thinking: now it has to say what it has got
-            start = r.content + '\n\nConclusion:\n{"rules":["'
-            r = self.client.chat([ask, {"role": "assistant", "content": start}], max_tokens=300, extra=extra)
-            r = SimpleNamespace(content=r.content if '{"rules"' in r.content else '{"rules":["' + r.content)
+        picture, quick = self.settled(), self.eyes.restless
+        image = encode_image(picture, max_tokens=max(self.tokens, FINE), min_tokens=min(200, self.tokens))
+        ask = user_message(STUDY % (self._known(), "\n".join(self.record), self._listed(self.eyes.texts(picture))), [image])
+        self.eyes.begin(picture)
+        data = self._thought_through(ask, '{"rules":["', 350 if quick else 700, "low" if quick else "medium", 300)
+        if self.stop():
+            return
         self.studied_s.append(time.monotonic() - t0)
-        data = parse(r.content[r.content.rfind('{"rules"'):] if '{"rules"' in r.content else r.content)
         if not data:
             return
-        self.book.rules = [t for t in self.book.rules if t.startswith("The user says")]              # the old guesses have had their chance
+        self.book.rules = []                 # the old guesses have had their chance
         for line in data.get("rules") or []:
             self.book.add("rules", line)
         for line in (data.get("wrong") or [])[:6]:
@@ -311,37 +383,96 @@ class AnyGame:
             how = self._calculated(before)
             if how:
                 return how
-        lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none yet"
-        if self.dead:
-            lines += "\nThese change nothing in this picture, do not choose them again: " + "; ".join(sorted(self.dead))
-        data = self._ask(TURN % (self.book.text(), self.memo or "none", lines), before, '{"see":"', 300)
-        if data is None:
-            return "stuck"
+        for again in (False, True, True):    # until the picture it thought about is still the picture there is
+            data = self._think(before)
+            if self.stop():
+                return "stopped"
+            if data is None:
+                return "stuck"
+            now = self.eyes.outdated(before, again)
+            if now is None:
+                break
+            before = now                     # the move is out of date, but not what it saw and noted
+            self.memo = f"{str(data.get('memo', ''))[:300]} A moment ago you saw: {str(data.get('see', ''))[:200]}"
+        else:                                # it goes on and on: a move for a picture that is gone would be blind
+            return "nothing"
         self.memo, seen = str(data.get("memo", ""))[:300], str(data.get("see", ""))[:140]
         if self.past and self.record:
             self.record[-1] += f" | then: {seen} | {data.get('last', '')}"
-            self.poor = 0 if data.get("last") == "better" else self.poor + 1
+            went_on = data.get("last") != "worse" and self.book.family not in LEGENDS and not self.past[-1][2].startswith("nothing") and [p[1:] for p in self.past].count(self.past[-1][1:]) < 3
+            self.poor = 0 if data.get("last") == "better" else self.poor + (not went_on)         # a story that goes on needs no study
         if data.get("learned") and self.past:
             self.book.add("rules", data["learned"])
-        move = allowed(data.get("do"))
-        if self.stop():
-            return "stopped"
+        do = data.get("do")
+        move = allowed(self._found(place(do, self.eyes.texts(before)), do, before))
+        there = next((t.text for t in self.eyes.texts(before) if move and "click" in move[0] and abs(move[1] - t.x) < 35 and abs(move[2] - t.y) < 45), None)
+        there = there or (do[1] if move and "click" in move[0] and isinstance(do[1], str) else None)
+        name = json.dumps([move[0], there] if there else move or do, ensure_ascii=False)                 # as the model said it, so that it knows it again
         if data.get("over") is True:
             self.again = move
             self._round_ended(before)
             return "over"
-        if move is None or json.dumps(move) in self.dead:
-            self.past.append((seen, json.dumps(data.get("do"), ensure_ascii=False), "not possible" if move is None else "did nothing before, not tried again"))
+        if move is None or name in self.dead or self._beside_dead(move):
+            self.past.append((seen, name, "not possible" if move is None else "did nothing before, not tried again"))
+            self.closer = True
             return "nothing"
+        known = list(self.eyes.seen)
+        self.eyes.moved()
         self._do(move, str(data.get("think", "")))
-        happened = what_happened(before, self.settled())
-        self.past.append((seen, json.dumps(move), happened))
-        self.record.append(f"- saw: {seen} | did {json.dumps(move)} | {happened}")
-        if happened == "nothing changed" and move[0] != "wait":
-            self.dead.add(json.dumps(move))
+        happened = self.eyes.happened(before, self.settled())
+        if happened.startswith("nothing") and move[0] != "wait":
+            self.sleep(0.9)                  # some things take a moment before they begin
+            happened = self.eyes.happened(before, self.settled())
+        self.closer = happened.startswith("nothing")
+        if move[0] != "wait":                # choices stay while it waits
+            self.changed = "click" in move[0] and not self.closer
+            after = self.eyes.present or before
+            here = "click" in move[0] and not self.closer and roughly(before, after)[0] < 0.1
+            old = [*((t.x, t.y) for t in self.eyes.texts(before)), *self.fresh]                  # there something went away
+            near = lambda p, others: any(abs(p[0] - o[0]) < 60 and abs(p[1] - o[1]) < 60 for o in others)  # noqa: E731
+            self.before, places = (known, [p for p in new_things(before, after) if not near(p, old)]) if here else (None, [])
+            self.fresh = [p for p in places[:5] if not self.eyes.name(after, *p)]
+        self.past.append((seen, name, happened))
+        self.record.append(f"- saw: {seen} | did {name} | {happened}")
+        if move[0] == "wait":
+            self.dead.clear()                # what did nothing a moment ago may work now
+        elif self.closer:
+            self.dead.add(name)
             return "nothing"
         self.dead.clear()
         return "moved"
+
+    def _found(self, move, said, picture: Image.Image):
+        """The place of a thing that was named but whose name could not be read: the model points at it, which it does well."""
+        if not isinstance(move, list) or len(move) != 1 or not isinstance(said[1], str) or not said[1].strip():
+            return move
+        at = self._ask(WHERE % said[1][:80].replace('"', "'"), picture, '{"x":', 24) or {}
+        x, y = at.get("x"), at.get("y")
+        return [move[0], x, y] if isinstance(x, (int, float)) and isinstance(y, (int, float)) and x >= 0 and y >= 0 else move
+
+    def _beside_dead(self, move: list) -> bool:
+        """A click a hair's breadth beside one that did nothing is the same click."""
+        dead = [d for d in map(json.loads, self.dead) if d[0] == move[0] and len(d) == 3 and isinstance(d[1], int)]
+        return "click" in move[0] and any(abs(d[1] - move[1]) < 25 and abs(d[2] - move[2]) < 25 for d in dead)
+
+    def _think(self, picture: Image.Image) -> dict | None:
+        """The model's next move for this picture."""
+        self.eyes.begin(picture)
+        lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none yet"
+        if self.dead:
+            lines += "\nThese change nothing in this picture, do not choose them again: " + "; ".join(sorted(self.dead))
+        here = self.eyes.texts(picture)
+        for t in [*self.eyes.passing, *(t.text for t in here)]:
+            if len(re.findall(r"\w", t)) >= 4:                    # a sentence, not a button
+                old = next((m for m in self.messages if alike(m, t)), t)
+                self.messages.pop(old, None)
+                self.messages[old] = self.count
+        lately = [(t, self.count - n) for t, n in self.messages.items() if self.count - n <= 25 and not any(alike(t, h.text) for h in here)][-8:]
+        shown = "\nWhat the game said lately and does not show now, the newest last (it may still count): " + ", ".join(f'"{t}" ({n} moves ago)' for t, n in lately) if lately else ""
+        earlier = [p for p in self.eyes.moments if roughly(p, picture)[0] > 0.008]
+        if earlier:
+            shown += f"\nThere are {len(earlier) + 1} pictures. The first {len(earlier) if len(earlier) > 1 else 'one'} shows what was there for a moment since your last move: note what matters in the memo. The last one is the game now."
+        return self._ask(NOW % (self._known(), self.memo or "none", lines, shown, self._listed(self.eyes.texts(picture))), picture, '{"see":"', 330, TURN, earlier)
 
     def _do(self, move: list, why: str = "") -> None:
         self.count += 1
@@ -369,9 +500,9 @@ class AnyGame:
                 return "stopped"
             self._do(move)
             after = self.settled()
-            happened = what_happened(before, after)
+            happened = self.eyes.happened(before, after)
             self.past.append(("calculated", json.dumps(move), happened))
-            if happened == "nothing changed":
+            if happened.startswith("nothing"):
                 self.doubts += 1
                 break
             before, done = after, done + 1
@@ -411,7 +542,7 @@ class AnyGame:
 
     def _round_ended(self, picture: Image.Image) -> None:
         lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none"
-        data = self._ask(AFTER % (self.book.text(), lines), picture, '{"result":"', 200) or {}
+        data = self._ask(AFTER % (self._known(), lines), picture, '{"result":"', 200) or {}
         self.book.rounds += 1
         self.results.append(data.get("result") if data.get("result") in ("won", "lost") else "unclear")
         if data.get("lesson"):
@@ -420,20 +551,27 @@ class AnyGame:
         self.past.clear()
         self.dead.clear()
         self.memo, self.poor, self.doubts = "", 0, 0
-        self.things = {}
+        self.things, self.told, self.before, self.fresh, self.messages = {}, [], None, [], {}
 
-    def play(self, moves: int = 200, rounds: int = 1, seconds: float = 1800) -> str:
+    def play(self, moves: int = 200, rounds: int = 1, seconds: float = 1800, until_won: bool = False) -> str:
         """Why it ended: over | stopped | stuck | nowhere (nothing it does changes anything) | long (moves or time used up)."""
-        useless, end = 0, time.monotonic() + seconds
+        useless, stranded, end = 0, 0, time.monotonic() + seconds
         while self.count < moves and time.monotonic() < end:
             how = self.move()
             if how in ("stopped", "stuck"):
                 return how
             useless = useless + 1 if how == "nothing" else 0
             if useless >= 6:
-                return "nowhere"
+                stranded += 1
+                if not until_won or stranded > 5:
+                    return "nowhere"
+                useless = 0                  # it was told to win: everything may be tried anew, after a proper look at what has happened
+                self.dead.clear()
+                self.study()
+            elif how == "moved":
+                stranded = 0
             if how == "over":
-                if len(self.results) >= rounds or not self.again:
+                if len(self.results) >= rounds or not self.again or (until_won and self.results[-1] == "won"):
                     return "over"
                 self._do(self.again)
         return "long"

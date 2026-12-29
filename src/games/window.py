@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 
 from executor.safety import SafetyState
 
@@ -12,6 +13,7 @@ ONLINE = re.compile(
     r"rainbow six|彩虹六号|clash royale|皇室战争|clash of clans|部落冲突|王者荣耀|honor of kings|原神|genshin|星穹铁道|star ?rail|绝区零|zenless|鸣潮|wuthering|"
     r"world of warcraft|魔兽世界|final fantasy xiv|最终幻想14|梦幻西游|永劫无间|naraka|roblox|among us|liar'?s bar|poker ?stars|扑克之星|casino|赌场|bet365|"
     r"chess\.com|lichess|天天象棋|炉石|hearthstone|elden ring|艾尔登法环|destiny 2|escape from tarkov|逃离塔科夫|rust$|dead by daylight|黎明杀机|street fighter|街头霸王|rocket league", re.I)
+REST_S = 0.3                                 # how long the mouse rests on a thing before the click
 BROWSERS = {"msedge.exe", "chrome.exe", "firefox.exe", "brave.exe"}
 
 
@@ -20,9 +22,9 @@ class Interrupted(Exception):
 
 
 class WindowGame:
-    def __init__(self, ctl, hwnd: int, area: list[int] | None = None):
+    def __init__(self, ctl, hwnd: int, area: list[int] | None = None, sleep=time.sleep):
         """area: the part of the window that belongs to the game, on the screen; for a browser its page."""
-        self.ctl, self.hwnd, self.area = ctl, hwnd, area
+        self.ctl, self.hwnd, self.area, self.sleep = ctl, hwnd, area, sleep
         self._at = (0, 0, 1, 1)
 
     def __enter__(self) -> "WindowGame":
@@ -59,6 +61,11 @@ class WindowGame:
         left, top, w, h = self._at
         at = lambda x, y: (left + min(w - 1, x * w // 1000), top + min(h - 1, y * h // 1000))  # noqa: E731
         kind = move[0]
+        if kind in ("click", "right_click"):
+            # Many games only take a click on what the mouse already rests on: they look where it is once per frame.
+            x, y = at(*move[1:3])
+            self.ctl.execute({"action": "move", "parameters": {"x": x, "y": y, "allow_repeat": True}})
+            self.sleep(REST_S)
         if kind == "key":
             r = self.ctl.press(move[1], allow_repeat=True)
         elif kind == "click":

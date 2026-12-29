@@ -101,6 +101,7 @@ class Hands:
         self.mind = None                     # goes on by looking at the screen (agent.mind.Mind)
         self.context = None                  # what it knows besides the screen (agent.mind.Context)
         self.whole: Callable[[int], list[dict]] | None = None        # reads a window with what is scrolled out of sight
+        self.just_opened = False             # the step before this one opened a program
         self.arrived = ""                    # title of the page where it ended
         self.progress: Callable[[str], None] = lambda text: None
         self.gamer = None                    # (window, notebook, **callbacks) -> games.anygame.AnyGame
@@ -198,7 +199,9 @@ class Hands:
         fn = getattr(self, f"_{step.intent}", None)
         if fn is None:
             return failed(f"我还不会“{step.describe()}”，没有执行")
-        return fn(step.slots)
+        out = fn(step.slots)
+        self.just_opened = step.intent == "open_app"
+        return out
 
     def _open_app(self, s) -> Outcome:
         app = self._app_id(s["app"])
@@ -297,8 +300,8 @@ class Hands:
         """Play the game in front until the round is over, the user stops it, or it gets nowhere."""
         from games.anygame import load, save
         from games.window import BROWSERS, ONLINE, Interrupted, WindowGame
-        hwnd = self._in_view()
-        if self.gamer is None or hwnd is None:
+        hwnd = self._game_window() if self.gamer else None
+        if hwnd is None:
             return failed("没有看到要玩的游戏，请先把它打开")
         w = next((w for w in (self._read("list_windows") or {}).get("windows", []) if w["hwnd"] == hwnd), {})
         title, process = w.get("title", ""), (w.get("process_name") or "").lower()
@@ -324,17 +327,21 @@ class Hands:
         many = re.search(r"(\d+|[两二三四五六七八九十])\s*[局盘把次]", said)
         rounds = 50 if re.search(r"一直|不停", said) else 1 if not many else int(many[1]) if many[1].isdigit() else "一二三四五六七八九十".find(many[1].replace("两", "二")) + 1
 
+        until_won = bool(re.search(r"(直到|到|为止).{0,6}(赢|胜|通关)|(赢|胜|通关).{0,4}(为止|再停)", said))
+        if until_won:
+            rounds = 50
+
         def heard() -> list[str]:
             news = self.context.news if self.context else ()
             return [news.popleft() for _ in range(len(news))]
         game = None
         try:
             with WindowGame(self.ctl, hwnd, area) as window:
-                game = self.gamer(window, book, say=self.progress, heard=heard, stop=lambda: self.ctl.safety.state is not SafetyState.RUNNING)
+                game = self.gamer(window, book, title=name, say=self.progress, heard=heard, stop=lambda: self.ctl.safety.state is not SafetyState.RUNNING)
                 game.learn(said)
                 if book.kind == "live":
                     return failed(f"《{book.name}》自己会一直动，我每一步要想几秒，现在还跟不上", retry=False)
-                how = game.play(rounds=rounds)
+                how = game.play(rounds=rounds, **({"moves": 3000, "seconds": 6 * 3600, "until_won": True} if until_won else {}))
         except Interrupted as e:
             return failed(f"{str(e).removeprefix('已')}，玩了 {game.count if game else 0} 步", retry=False)
         finally:
@@ -346,6 +353,31 @@ class Hands:
             return failed(f"停下了，玩了 {game.count} 步", retry=False)
         why = {"stuck": "想不出下一步", "nowhere": "怎么点、怎么按都没有反应"}.get(how, "玩了很久，还没有分出结果")
         return Outcome("unsure" if game.count else "failed", f"玩了 {game.count} 步，{why}" + (f"（{ended}）" if ended else ""))
+
+    def _game_window(self, at_most_s: float = 25.0) -> int | None:
+        """The window to play in. A game that was just started first shows other windows, or none: wait until one stays in front."""
+        last, since, end = None, time.monotonic(), time.monotonic() + (at_most_s if self.just_opened else 0)
+        while True:
+            hwnd = self._in_view()
+            if hwnd != last:
+                last, since = hwnd, time.monotonic()
+            here = hwnd is not None and self._front().get("hwnd") == hwnd
+            if not self.just_opened or (here and time.monotonic() - since >= 3.0) or time.monotonic() >= end or self.ctl.safety.state is not SafetyState.RUNNING:
+                return hwnd
+            time.sleep(0.3)
+
+    def _is_known_game(self) -> bool:
+        """The window in front is a game that was played before, and Windows can read nothing in it: words are about the game then."""
+        from games.anygame import load
+        from games.window import BROWSERS
+        hwnd = self._in_view()
+        if self.gamer is None or hwnd is None:
+            return False
+        w = next((w for w in (self._read("list_windows") or {}).get("windows", []) if w["hwnd"] == hwnd), {})
+        if (w.get("process_name") or "").lower() in BROWSERS or not load(self.games or self.folder / "games", w.get("title") or w.get("process_name") or "").agreed:
+            return False
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        return len({e["name"] for e in els if e["name"] and e["name"] != w.get("title") and e["control_type"] not in ("Window", "TitleBar", "Button", "MenuBar", "MenuItem")}) < 3
 
     def set_control(self, element: dict, wanted: str) -> Outcome:
         """Bring a switch or slider to a state, whatever it is now, and read it back."""
@@ -602,6 +634,8 @@ class Hands:
     def _see(self, s) -> Outcome:
         if self.mind is None or self.context is None:
             return failed("现在没有能看着屏幕做事的模型，没有执行")
+        if self._is_known_game():
+            return self._play({"text": self.context.words})
         self.arrived = ""
         return self.mind.work(self, self.context)
 

@@ -94,6 +94,12 @@ public class Pictures
         desk.IsBusy = true;
         desk.Look = "acting";
         Shoot(window, night ? "Talk-night" : "Talk");
+        for (var i = 0; i < 6; i++)
+        {
+            desk.Draft = $"这是第 {i + 1} 句，写得长一点，看看对话多的时候会不会和下面的按钮叠在一起";
+            desk.SendCommand.Execute(null);
+        }
+        Shoot(window, night ? "Talk-long-night" : "Talk-long");
         window.Close();
     }
 

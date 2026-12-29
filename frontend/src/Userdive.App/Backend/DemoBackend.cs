@@ -170,7 +170,7 @@ public sealed class DemoBackend : IBackend
 
     private void State()
     {
-        var text = _mode == "" ? "先在下面选一种方式" : _look switch
+        var text = _mode == "" ? "先选一种方式" : _look switch
         {
             "listening" => "在听，请说话",
             "thinking" => "正在理解指令",

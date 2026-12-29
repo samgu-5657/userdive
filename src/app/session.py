@@ -122,7 +122,7 @@ class Session:
             try:
                 from speech.ears import Ears
                 from speech.microphone import Microphone
-                ears, source = Ears(Path(settings.speech_folder), Path(self._tmp.name) / "words.txt"), Microphone()
+                ears, source = Ears(Path(settings.speech_folder), Path(self._tmp.name) / "words.txt", chosen=settings.speech_model), Microphone()
             except (OSError, StopIteration):
                 self.voice_problem = "没有找到语音模型，现在只能打字"
             except Exception as e:  # noqa: BLE001 - no microphone, a driver problem: typing still works

@@ -32,13 +32,17 @@ class Heard:
 
 
 class Ears:
-    def __init__(self, models: Path, keywords_file: Path, *, threads: int = 2):
+    def __init__(self, models: Path, keywords_file: Path, *, threads: int = 2, chosen: str = ""):
+        """chosen: the folder of the recogniser the user prefers. Raises StopIteration if a model is missing."""
         import sherpa_onnx                # only needed for real listening
-        asr = next(p for p in models.iterdir() if p.is_dir() and "x-asr" in p.name)
+
+        from .models import find, in_use, load
+        asr = in_use(find(models), chosen)
+        if asr is None:
+            raise StopIteration
         kws = next(p for p in models.iterdir() if p.is_dir() and "kws" in p.name)
-        self._asr = sherpa_onnx.OnlineRecognizer.from_transducer(
-            str(asr / "tokens.txt"), str(asr / "encoder.int8.onnx"), str(asr / "decoder.onnx"), str(asr / "joiner.int8.onnx"),
-            num_threads=threads, enable_endpoint_detection=True, rule1_min_trailing_silence=2.4,
+        self._asr = load(
+            asr.path, threads=threads, enable_endpoint_detection=True, rule1_min_trailing_silence=2.4,
             rule2_min_trailing_silence=PAUSE_S, rule3_min_utterance_length=20.0)
         keywords_file.write_text(STOP_WORDS, encoding="utf-8")
         n = "epoch-13-avg-2-chunk-8-left-64"

@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Callable
 
 import app.main as main
 from app import settings as store
 from app.server import ModelServer
+from speech import models as ears
 
 from . import PROTOCOL, ready, views
 from .wire import Wire
@@ -38,6 +40,9 @@ class NoServer(ModelServer):
 class RemoteDesk(main.Desk):
     def __init__(self, wire: Wire, *, can_act: bool, data: Path, **more: Any):
         self.wire, self.can_act, self._held, self._guide = wire, can_act, "", False
+        self._ears: list[ears.EarModel] = []
+        self._new_ears = False               # chosen, but the running session still listens with the old one
+        self._ears_line = ""                 # what came of the last wish to change the speech model
         # Desk builds its windows from these names, which is also where its tests put theirs.
         main.Home, main.Ball, main.VoiceBar, main.ConfirmDialog = views.Home, views.Ball, views.VoiceBar, views.ConfirmDialog
         root = views.Root(wire)
@@ -54,6 +59,7 @@ class RemoteDesk(main.Desk):
             "ball_pressed": (self._press_ball, (str,)), "ball_moved": (self._move_ball, (int, int)),
             "model": (self.model_on_off, ()), "refresh_models": (self.refresh_models, ()), "use_file": (self.use_file, (str,)),
             "set_layers": (self.set_layers, (str,)), "try_model": (self.try_model, ()), "models_folder": (self.open_models_folder, ()),
+            "use_speech": (self.use_speech, (str,)), "speech_folder": (self.open_speech_folder, ()),
             "memory": (self.show_memory, ()), "forget": (self.forget, (str, str)), "forget_all": (self.forget_all, ()),
             "change": (self._change, (str, object)), "answer": (self._answer, (int, bool)), "guide": (self.show_guide, ()),
             "quit": (self.close, ())}
@@ -90,6 +96,9 @@ class RemoteDesk(main.Desk):
         if mode != "plan" and not self.can_act:
             self.home.write("hint", "动手操作目前只支持 Windows。在这台电脑上可以聊天和看计划")
             return
+        if self._new_ears and not self._busy and not self._working():
+            self._new_ears = False
+            self._leave()                    # the session loads its speech models when it is made
         super().choose(mode)
 
     def typed(self, text: str) -> bool:
@@ -139,7 +148,56 @@ class RemoteDesk(main.Desk):
     # ------------------------------------------------------------ shown besides
     def _found(self, files: list) -> None:
         super()._found(files)
+        self._ears = ears.find(Path(self.settings.speech_folder)) if self.can_act else []
+        self.show_speech()
         self.show_guide()
+
+    def show_speech(self) -> None:
+        """The models that listen. They run beside the big one, on the processor, while the way of speaking is chosen."""
+        if not self.can_act:
+            return
+        now, s = ears.in_use(self._ears, self.settings.speech_model), self.session
+        state = "还没有载入，选好用法时才载入" if not s or s.voice_problem else "正在听" if s.talk.listening else "已经载入，点“说话”就用它"
+        rows = [{"title": m.title, "detail": f"{m.size / 1e6:.0f} MB   " + (m.problem or m.path.name), "path": m.path.name, "using": m == now, "usable": m.usable}
+                for m in self._ears if m.kind == "hear"]
+        stop = next((m for m in self._ears if m.kind == "stop" and m.usable), None)
+        using = {"title": now.title, "detail": f"{state}。在处理器上运行，不占显存",
+                 "stop": f"停止词模型：{stop.size / 1e6:.0f} MB，专门听“停止”，固定不换" if stop else "没有找到停止词模型，不能用语音"} if now else None
+        self.home.show_speech(rows, using, self.settings.speech_folder, self._ears_line)
+
+    def use_speech(self, name: str) -> None:
+        """name: a folder in the speech folder. It is loaded once on trial before the present one is given up."""
+        model = next((m for m in self._ears if m.kind == "hear" and m.path.name == name), None)
+        if model is None or not model.usable:
+            return
+        self._ears_line = f"正在试着载入 {model.title}…"
+        self.show_speech()
+
+        def attempt():
+            good = ears.works(model.path)
+            self._later(lambda: self._speech_tried(model, good))
+        threading.Thread(target=attempt, daemon=True, name="try-speech").start()
+
+    def _speech_tried(self, model: ears.EarModel, good: bool) -> None:
+        self._ears_line = f"{model.title} 载入失败，还是用原来的"
+        if good:
+            self.settings.speech_model = model.path.name
+            self._save()
+            self._new_ears, waits = self.session is not None, self._working() or bool(self._busy)
+            self._ears_line = f"已换成 {model.title}" + ("。等它做完，再选一次用法就生效" if self._new_ears and waits else "")
+            if self._new_ears and not waits:
+                self.choose(self.mode)
+        self.show_speech()
+
+    def open_speech_folder(self) -> None:
+        folder = Path(self.settings.speech_folder)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self._ears_line = f"打不开文件夹 {folder}"
+            self.show_speech()
+            return
+        self.wire.send("open_folder", path=str(folder))
 
     def show_guide(self) -> None:
         self.wire.tell("guide", steps=ready.steps(self.settings, self.files, self.using, windows=sys.platform == "win32" and self.can_act,
@@ -147,6 +205,7 @@ class RemoteDesk(main.Desk):
 
     def _show_state(self) -> None:
         super()._show_state()
+        self.show_speech()
         self.wire.tell("face", look=self._look(), busy=bool(self._busy))
 
     def _look(self) -> str:

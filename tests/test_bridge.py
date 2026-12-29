@@ -241,6 +241,9 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
     (tmp_path / "speech" / "sherpa-x-asr").mkdir(parents=True)
     (tmp_path / "llama-server.exe").write_bytes(b"")
     s = Settings(server_folder=str(tmp_path), speech_folder=str(tmp_path / "speech"))
+    assert not next(x for x in bridge.ready.steps(s, [], None, windows=True) if x["id"] == "speech")["done"]      # an empty folder is no model
+    for f in ALL:
+        (tmp_path / "speech" / "sherpa-x-asr" / f).write_bytes(b"")
     done = {x["id"]: x["done"] for x in bridge.ready.steps(s, [], None, windows=True)}
     assert done == {"server": True, "model": False, "eyes": False, "speech": True, "stop": False}
     assert [x["id"] for x in bridge.ready.steps(s, [], None, windows=False)] == ["server", "model", "eyes"]
@@ -257,3 +260,62 @@ def test_a_reminder_brings_the_window_to_the_front(desk):
     desk.remind(datetime.now(), "喝水")
     desk.until(lambda: len(desk.sink.of("window")) > before)
     assert desk.sink.of("window")[-1]["to"] == "show" and desk.sink.of("write")[-1]["text"] == "提醒：喝水" and desk.reminders == []
+
+
+def ear(folder: Path, name: str, *files: str) -> Path:
+    (folder / name).mkdir(parents=True)
+    for f in files:
+        (folder / name / f).write_bytes(b"x" * 2_000_000)
+    return folder / name
+
+
+ALL = ("tokens.txt", "encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx")
+
+
+def test_the_models_that_listen_are_found_and_the_usual_one_is_used(tmp_path):
+    from speech.models import find, in_use, parts
+    ear(tmp_path, "sherpa-onnx-a-streaming", *ALL, "encoder.onnx")
+    ear(tmp_path, "sherpa-onnx-x-asr-480ms", *ALL)
+    ear(tmp_path, "sherpa-onnx-kws-small", *ALL)
+    ear(tmp_path, "sherpa-onnx-rumble-2", "encoder.int8.onnx", "decoder.int8.onnx")
+    (tmp_path / "empty").mkdir()
+    models = {m.path.name: m for m in find(tmp_path)}
+    assert set(models) == {"sherpa-onnx-a-streaming", "sherpa-onnx-x-asr-480ms", "sherpa-onnx-kws-small", "sherpa-onnx-rumble-2"}
+    assert models["sherpa-onnx-kws-small"].kind == "stop" and "说完" in models["sherpa-onnx-rumble-2"].problem
+    assert parts(tmp_path / "sherpa-onnx-a-streaming")["encoder"].name == "encoder.int8.onnx"
+    all_ = list(models.values())
+    assert in_use(all_).title == "X-ASR" and in_use(all_, "sherpa-onnx-a-streaming").title == "a-streaming"
+    assert in_use(all_, "sherpa-onnx-rumble-2").title == "X-ASR" and in_use(all_, "sherpa-onnx-kws-small").title == "X-ASR"     # neither can write
+    assert find(tmp_path / "nowhere") == [] and in_use([]) is None
+
+
+def test_a_model_that_does_not_load_does_not_take_the_program_with_it(tmp_path):
+    from speech.models import works
+    assert works(ear(tmp_path, "broken", *ALL)) is False
+
+
+def test_another_speech_model_is_tried_first_and_used_at_once(desk, monkeypatch, tmp_path):
+    from speech import models as ears
+    d, sink = desk, desk.sink
+    folder = tmp_path / "speech"
+    old, new = ear(folder, "sherpa-onnx-x-asr", *ALL), ear(folder, "sherpa-onnx-new-streaming", *ALL)
+    ear(folder, "sherpa-onnx-rumble-2", "encoder.onnx")
+    d.settings.speech_folder = str(folder)
+    d._found([])
+    shown = sink.of("speech")[-1]
+    assert shown["using"]["title"] == "X-ASR" and [r["usable"] for r in shown["rows"]] == [True, False, True]
+    tried = []
+    monkeypatch.setattr(ears, "works", lambda path: tried.append(path) or path == new)
+    d.order({"do": "choose", "args": ["type"]})
+    d.until(lambda: len(Talk.made) == 1)
+    d.order({"do": "use_speech", "args": ["sherpa-onnx-rumble-2"]})
+    d.order({"do": "use_speech", "args": ["../elsewhere"]})
+    assert tried == []                                                                   # not usable, not in the list
+    d.order({"do": "use_speech", "args": [new.name]})
+    d.until(lambda: len(Talk.made) == 2)                                             # the session is made again and loads it
+    assert d.settings.speech_model == new.name and tried == [new] and sink.of("speech")[-1]["using"]["title"] == "new-streaming"
+    assert "已换成" in sink.of("speech")[-1]["line"]
+    assert json.loads((tmp_path / "config" / "local.json").read_text(encoding="utf-8"))["speech_model"] == new.name
+    d.order({"do": "use_speech", "args": [old.name]})
+    d.until(lambda: "载入失败" in sink.of("speech")[-1]["line"])
+    assert d.settings.speech_model == new.name and len(Talk.made) == 2                   # it stays as it was

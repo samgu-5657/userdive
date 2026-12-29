@@ -25,6 +25,7 @@ public sealed partial class DeskModel : ObservableObject
     public SettingsModel Settings { get; }
     public ObservableCollection<Bubble> Talk { get; } = [];
     public ObservableCollection<ModelRow> Models { get; } = [];
+    public ObservableCollection<ModelRow> Ears { get; } = [];
     public ObservableCollection<MemoryRow> Memories { get; } = [];
     public ObservableCollection<GuideStep> Guide { get; } = [];
     public string[] Ideas { get; } = ["打开记事本，写上明天下午三点开会，然后保存", "把网页上的会议时间抄到记事本里", "改成深色模式"];
@@ -58,6 +59,13 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string ModelLine { get; set; } = "";
     [ObservableProperty] public partial string ModelHow { get; set; } = "";
     [ObservableProperty] public partial bool HasModels { get; set; }
+
+    /// <summary>The models that listen. Only where the back end reports them: on Windows.</summary>
+    [ObservableProperty] public partial bool CanHear { get; set; }
+    [ObservableProperty] public partial string EarTitle { get; set; } = "";
+    [ObservableProperty] public partial string EarDetail { get; set; } = "";
+    [ObservableProperty] public partial string EarLine { get; set; } = "";
+    [ObservableProperty] public partial string EarHow { get; set; } = "";
     [ObservableProperty] public partial bool HasMemories { get; set; }
 
     [ObservableProperty] public partial bool IsBallOpen { get; set; }
@@ -127,6 +135,7 @@ public sealed partial class DeskModel : ObservableObject
 
     [RelayCommand] private void Do(string order) => _backend.Order(order);
     [RelayCommand] private void UseModel(ModelRow row) => _backend.Order("use_file", row.Path);
+    [RelayCommand] private void UseEar(ModelRow row) => _backend.Order("use_speech", row.Path);
     [RelayCommand] private void SetLayers() => _backend.Order("set_layers", Layers);
     [RelayCommand] private void Forget(MemoryRow row) => _backend.Order("forget", row.Table, row.Name);
     [RelayCommand] private void PressBall(string what) => _backend.Order("ball_pressed", what);
@@ -181,6 +190,9 @@ public sealed partial class DeskModel : ObservableObject
                 break;
             case "models":
                 TakeModels(e);
+                break;
+            case "speech":
+                TakeEars(e);
                 break;
             case "model_line":
                 ModelLine = e.Text("text");
@@ -250,6 +262,17 @@ public sealed partial class DeskModel : ObservableObject
         UsingDetail = has ? u.Text("detail") : "";
         Layers = has ? u.Text("layers") : "";
         LayersHint = has ? u.Text("layers_hint") : "";
+    }
+
+    private void TakeEars(JsonElement e)
+    {
+        Fill(Ears, e.List("rows").Select(r => new ModelRow(r.Text("title"), r.Text("detail"), r.Text("path"), r.Yes("using"), r.Yes("usable"))));
+        CanHear = true;
+        var has = e.TryGetProperty("using", out var u) && u.ValueKind == JsonValueKind.Object;
+        EarTitle = has ? u.Text("title") : "还没有听写模型";
+        EarDetail = has ? $"{u.Text("detail")}\n{u.Text("stop")}" : "没有它也能打字。“指南”里有下载地址。";
+        EarLine = e.Text("line");
+        EarHow = $"换听写模型：把下载的压缩包解压，整个文件夹放进 {e.Text("folder")}，点“刷新”，再点它后面的“使用”。要选边说边出字的（名字里常有 streaming）。";
     }
 
     private void TakeGuide(JsonElement e)

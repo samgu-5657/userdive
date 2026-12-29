@@ -22,6 +22,7 @@ class Settings:
     layers: dict[str, int] = field(default_factory=dict)        # model file name -> layers on the graphics card
     server_folder: str = str(DESKTOP / "rocm")
     speech_folder: str = str(DESKTOP / "rocm" / "speech")
+    speech_model: str = ""                   # folder name of the recogniser in use; empty: the usual one
     notes_folder: str = str(Path.home() / "Documents" / "LCA")
     talk_key: str = "ctrl+alt+shift+v"
     start_model: bool = True                 # start the model together with the home window

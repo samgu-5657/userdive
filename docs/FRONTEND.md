@@ -50,6 +50,7 @@ src/bridge/                 Python 这一侧的桥
 | `write` | `kind`（you / result / hint / bad）、`text` |
 | `state`、`face` | 方式、状态文字、麦克风、忙不忙；澪汐的样子 |
 | `model`、`models`、`model_line` | 模型状态；文件列表；“试一试”的一行结果 |
+| `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |
 | `guide` | 还缺哪些文件：`steps[]` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
 | `ball`、`ball_state`、`strip` | 悬浮澪汐和文字条；`through` 为真时鼠标点击要穿过她 |

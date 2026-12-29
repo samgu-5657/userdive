@@ -83,8 +83,24 @@ public class DeskTests
         back.Say("{}");
         back.Say("""{"event":"tomorrow","x":1}""");
         back.Say("""{"event":"models"}""");
+        back.Say("""{"event":"speech"}""");
         back.Say("""{"event":"guide","steps":"none"}""");
         Assert.Equal(Page.Home, desk.Page);
+    }
+
+    [Fact]
+    public void The_models_that_listen_are_shown_and_can_be_changed()
+    {
+        var (desk, back) = New();
+        Assert.False(desk.CanHear);                  // macOS and Linux never report any
+        back.Say("""{"event":"speech","folder":"F","line":"已换成 X","using":{"title":"X","detail":"d","stop":"s"},"rows":[{"title":"X","detail":"1 MB","path":"x","using":true,"usable":true},{"title":"Y","detail":"2 MB","path":"y","using":false,"usable":true}]}""");
+        Assert.True(desk.CanHear);
+        Assert.Equal(("X", "d\ns", "已换成 X"), (desk.EarTitle, desk.EarDetail, desk.EarLine));
+        Assert.Contains("F", desk.EarHow);
+        desk.UseEarCommand.Execute(desk.Ears[1]);
+        Assert.Equal(["""{"do":"use_speech","args":["y"]}"""], back.Orders);
+        back.Say("""{"event":"speech","rows":[],"using":null}""");
+        Assert.Equal("还没有听写模型", desk.EarTitle);
     }
 
     [Fact]

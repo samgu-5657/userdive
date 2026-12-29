@@ -64,6 +64,19 @@ public class Pictures
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_models_that_listen_can_be_drawn()
+    {
+        var (desk, _) = Demo();
+        var window = Frame(desk, false);
+        window.Show();
+        desk.OpenCommand.Execute(Page.Models);
+        window.UpdateLayout();
+        window.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height).ScrollToEnd();
+        Shoot(window, "Models-ears");
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(false), InlineData(true)]
     public void A_conversation_can_be_drawn(bool night)

@@ -98,6 +98,9 @@ class Home:
     def show_models(self, rows: list[dict], using: dict | None, how: str) -> None:
         self.wire.tell("models", rows=rows, using=using, how=how)
 
+    def show_speech(self, rows: list[dict], using: dict | None, folder: str, line: str) -> None:
+        self.wire.tell("speech", rows=rows, using=using, folder=folder, line=line)
+
     def show_memory(self, lines: list[tuple[str, str, str]]) -> None:
         self.wire.send("memory", rows=[{"table": t, "name": n, "text": text} for t, n, text in lines])
 

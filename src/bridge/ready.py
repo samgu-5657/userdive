@@ -6,6 +6,7 @@ from typing import Callable
 
 from app.models import ModelFile, vision_for
 from app.settings import Settings
+from speech.models import find, in_use
 
 LLAMA = "https://github.com/ggml-org/llama.cpp/releases"
 MODEL = "https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF"
@@ -35,7 +36,7 @@ def steps(settings: Settings, files: list[ModelFile], using: ModelFile | None, *
             answering or using is not None, True),
            ("eyes", "视觉文件", "同一个模型的 mmproj 文件。没有它也能聊天，但看不了图", EYES, models, eyes is not None, False)]
     if windows:
-        out += [("speech", "听写模型", "想用说的才需要。解压后把整个文件夹放进去", SPEECH, speech, _folder_with(speech, "x-asr"), False),
+        out += [("speech", "听写模型", "想用说的才需要。解压后把整个文件夹放进去", SPEECH, speech, in_use(find(speech)) is not None, False),
                 ("stop", "停止词模型", "听见“停止”就停下。也要解压整个文件夹", STOP_WORDS, speech, _folder_with(speech, "kws"), False)]
     names = ("id", "title", "words", "link", "where", "done", "needed")
     return [{**dict(zip(names, row)), "where": str(row[4])} for row in out]

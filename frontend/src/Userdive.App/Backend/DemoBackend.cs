@@ -52,6 +52,12 @@ public sealed class DemoBackend : IBackend
              "rows":[{"title":"Muse-Glimmer-1.5-30B","detail":"15.2 GB   能看图","path":"a","using":true,"usable":true},
                      {"title":"Open-Skydive-Reflex-4B","detail":"4.1 GB   能看图","path":"b","using":false,"usable":true}]}
             """);
+        Say("""
+            {"event":"speech","folder":"桌面\\rocm\\speech","line":"",
+             "using":{"title":"X-ASR","detail":"已经载入，点“说话”就用它。在处理器上运行，不占显存","stop":"停止词模型：5 MB，专门听“停止”，固定不换"},
+             "rows":[{"title":"X-ASR","detail":"169 MB   sherpa-onnx-x-asr-480ms-streaming","path":"a","using":true,"usable":true},
+                     {"title":"Rumble","detail":"648 MB   这种模型要等你说完才能写字，现在还不支持","path":"b","using":false,"usable":false}]}
+            """);
         var done = _full ? "true" : "false";
         Say($$"""
             {"event":"guide","steps":[

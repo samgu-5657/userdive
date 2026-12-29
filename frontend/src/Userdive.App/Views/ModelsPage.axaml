@@ -65,6 +65,53 @@
       </ItemsControl>
       <TextBlock Classes="soft" Text="还没有找到模型文件。看看“指南”，里面有下载地址。" IsVisible="{Binding !HasModels}" />
       <TextBlock Classes="soft" Text="{Binding ModelHow}" />
+
+      <StackPanel Spacing="16" Margin="0,18,0,0" IsVisible="{Binding CanHear}">
+        <TextBlock Classes="title" Text="澪汐的耳朵" />
+        <Border Classes="card">
+          <StackPanel Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Kind="mic" Size="19" />
+              <TextBlock Classes="head" FontSize="20" Text="{Binding EarTitle}" />
+            </StackPanel>
+            <TextBlock Classes="soft" Text="{Binding EarDetail}" />
+            <TextBlock Classes="soft" Foreground="{DynamicResource Ink}" Text="{Binding EarLine}"
+                       IsVisible="{Binding EarLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Border>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <Button Classes="b small" Command="{Binding DoCommand}" CommandParameter="speech_folder">
+              <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="folder" Size="15" /><TextBlock Text="打开听写文件夹" VerticalAlignment="Center" /></StackPanel>
+            </Button>
+            <Button Classes="b small" Command="{Binding DoCommand}" CommandParameter="refresh_models">
+              <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="refresh" Size="15" /><TextBlock Text="刷新" VerticalAlignment="Center" /></StackPanel>
+            </Button>
+          </StackPanel>
+          <TextBlock Classes="head" Text="这台电脑上的听写模型" VerticalAlignment="Center" />
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Ears}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:ModelRow">
+              <Border Classes="card" Padding="18,13">
+                <DockPanel>
+                  <Button Classes="b small" DockPanel.Dock="Right" Content="使用" IsVisible="{Binding !IsUsing}" IsEnabled="{Binding IsUsable}"
+                          Command="{Binding $parent[ItemsControl].((m:DeskModel)DataContext).UseEarCommand}" CommandParameter="{Binding}" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsUsing}" VerticalAlignment="Center">
+                    <c:Icon Kind="check" Size="17" /><TextBlock Text="使用中" FontSize="13" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding Title}" FontWeight="Bold" />
+                    <TextBlock Classes="soft" Text="{Binding Detail}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="soft" Text="{Binding EarHow}" />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

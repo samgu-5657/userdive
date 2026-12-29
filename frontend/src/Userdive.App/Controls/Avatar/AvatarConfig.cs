@@ -1,0 +1,128 @@
+using System.Text;
+using System.Text.Json;
+
+namespace Userdive.App.Controls.Avatar;
+
+/// <summary>
+/// Shared avatar customization config consumed by every variant (full, bust, face)
+/// and preserved across 3D (MonoGame/VRM) and Live2D fallback switches.
+/// </summary>
+public sealed class AvatarConfig
+{
+    public const string DefaultOutfitId = "tide";
+    public const string DefaultHairColor = "#7B78D8";
+    public const string DefaultAccentColor = "#5B4BFF";
+    public const string DefaultSkinColor = "#FFF2EC";
+    public const string DefaultEyeColor = "#5C68E2";
+
+    public string OutfitId { get; set; } = DefaultOutfitId;
+    public string HairColorHex { get; set; } = DefaultHairColor;
+    public string AccentColorHex { get; set; } = DefaultAccentColor;
+    public string SkinColorHex { get; set; } = DefaultSkinColor;
+    public string EyeColorHex { get; set; } = DefaultEyeColor;
+    public string FullModelPath { get; set; } = "assets/avatar/full.vrm";
+    public string BustModelPath { get; set; } = "assets/avatar/bust.vrm";
+    public Dictionary<string, string> Parts { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string ModelPathFor(AvatarVariant variant) =>
+        variant == AvatarVariant.Full ? FullModelPath : BustModelPath;
+
+    public AvatarConfig Clone()
+    {
+        var copy = new AvatarConfig
+        {
+            OutfitId = OutfitId,
+            HairColorHex = HairColorHex,
+            AccentColorHex = AccentColorHex,
+            SkinColorHex = SkinColorHex,
+            EyeColorHex = EyeColorHex,
+            FullModelPath = FullModelPath,
+            BustModelPath = BustModelPath,
+        };
+        foreach (var (k, v) in Parts) copy.Parts[k] = v;
+        return copy;
+    }
+
+    public bool Matches(AvatarConfig other)
+    {
+        if (OutfitId != other.OutfitId ||
+            HairColorHex != other.HairColorHex ||
+            AccentColorHex != other.AccentColorHex ||
+            SkinColorHex != other.SkinColorHex ||
+            EyeColorHex != other.EyeColorHex ||
+            FullModelPath != other.FullModelPath ||
+            BustModelPath != other.BustModelPath ||
+            Parts.Count != other.Parts.Count)
+            return false;
+        foreach (var (k, v) in Parts)
+            if (!other.Parts.TryGetValue(k, out var ov) || ov != v) return false;
+        return true;
+    }
+
+    /// <summary>Default palette matching 澪汐's outfit mood (blue-purple, white, soft pink accents).</summary>
+    public static (string Hair, string Accent, string Eye) PaletteForOutfit(string outfitId) => outfitId switch
+    {
+        "spray" => ("#6E8EE6", "#4F6BFF", "#477AE6"),
+        "cloud" => ("#8AA7EE", "#5B6DFF", "#5A89E8"),
+        "star" => ("#6C5BD8", "#5B4BFF", "#6855E8"),
+        "blossom" => ("#C5A7E8", "#7A62F5", "#7B6BE0"),
+        "shell" => ("#9889DF", "#6254F0", "#6971DF"),
+        "snow" => ("#B3BAE8", "#5E6CE0", "#6E7CE0"),
+        _ => (DefaultHairColor, DefaultAccentColor, DefaultEyeColor),
+    };
+
+    /// <summary>Written manually (no reflection) to stay WebAssembly / IsTrimmable safe.</summary>
+    public string ToJson()
+    {
+        using var buffer = new MemoryStream();
+        using (var w = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        {
+            WriteTo(w);
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    public void WriteTo(Utf8JsonWriter w)
+    {
+        w.WriteStartObject();
+        w.WriteString("outfit_id", OutfitId);
+        w.WriteString("hair_color", HairColorHex);
+        w.WriteString("accent_color", AccentColorHex);
+        w.WriteString("skin_color", SkinColorHex);
+        w.WriteString("eye_color", EyeColorHex);
+        w.WriteString("full_model", FullModelPath);
+        w.WriteString("bust_model", BustModelPath);
+        w.WriteStartObject("parts");
+        foreach (var (k, v) in Parts) w.WriteString(k, v);
+        w.WriteEndObject();
+        w.WriteEndObject();
+    }
+
+    public static AvatarConfig FromJson(JsonElement root)
+    {
+        var cfg = new AvatarConfig();
+        if (root.ValueKind != JsonValueKind.Object) return cfg;
+        string Str(string name, string fallback) =>
+            root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : fallback;
+        cfg.OutfitId = Str("outfit_id", DefaultOutfitId);
+        cfg.HairColorHex = Str("hair_color", DefaultHairColor);
+        cfg.AccentColorHex = Str("accent_color", DefaultAccentColor);
+        cfg.SkinColorHex = Str("skin_color", DefaultSkinColor);
+        cfg.EyeColorHex = Str("eye_color", DefaultEyeColor);
+        cfg.FullModelPath = Str("full_model", cfg.FullModelPath);
+        cfg.BustModelPath = Str("bust_model", cfg.BustModelPath);
+        if (root.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in parts.EnumerateObject())
+                if (prop.Value.ValueKind == JsonValueKind.String)
+                    cfg.Parts[prop.Name] = prop.Value.GetString() ?? "";
+        }
+        return cfg;
+    }
+
+    public static AvatarConfig FromJsonString(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return FromJson(doc.RootElement);
+    }
+}

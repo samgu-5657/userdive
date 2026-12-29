@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Userdive.App.Backend;
 using Userdive.App.Controls;
+using Userdive.App.Controls.Avatar;
 
 namespace Userdive.App.Models;
 
@@ -33,7 +34,40 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     [ObservableProperty] public partial bool IsNight { get; set; }
     [ObservableProperty] public partial bool IsCalm { get; set; }
     [ObservableProperty] public partial Outfit Outfit { get; set; } = Wardrobe.Worn;
+    [ObservableProperty] public partial string AvatarModeLabel { get; set; } = AvatarModeNames.DisplayName(AvatarPipeline.Mode);
     public Outfit[] Outfits => Wardrobe.All;
+    public string[] AvatarModes { get; } = ["自动", "3D", "Live2D"];
+    public string AvatarStatus => AvatarPipeline.StatusText;
+
+    public AvatarRenderMode AvatarMode
+    {
+        get => AvatarPipeline.Mode;
+        set
+        {
+            AvatarPipeline.Mode = value;
+            AvatarModeLabel = AvatarModeNames.DisplayName(value);
+            OnPropertyChanged(nameof(AvatarStatus));
+        }
+    }
+
+    partial void OnAvatarModeLabelChanged(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return;
+        var mode = value switch
+        {
+            "3D" => AvatarRenderMode.Prefer3D,
+            "Live2D" => AvatarRenderMode.Live2D,
+            _ => AvatarRenderMode.Auto,
+        };
+        if (AvatarPipeline.Mode != mode)
+        {
+            AvatarPipeline.Mode = mode;
+            OnPropertyChanged(nameof(AvatarMode));
+        }
+        OnPropertyChanged(nameof(AvatarStatus));
+    }
+
+    public void RefreshAvatarStatus() => OnPropertyChanged(nameof(AvatarStatus));
 
     partial void OnOutfitChanged(Outfit value)
     {

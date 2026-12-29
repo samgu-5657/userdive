@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Userdive.App.Controls.Avatar;
 
 namespace Userdive.App.Controls;
 
@@ -85,6 +86,7 @@ public sealed class Figure : Control
     {
         base.OnAttachedToVisualTree(e);
         Wardrobe.Changed += InvalidateVisual;
+        AvatarPipeline.Changed += InvalidateVisual;
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(PointerMovedEvent, Moved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         (_shown, _before) = (Look, Look);
@@ -95,6 +97,7 @@ public sealed class Figure : Control
     {
         base.OnDetachedFromVisualTree(e);
         Wardrobe.Changed -= InvalidateVisual;
+        AvatarPipeline.Changed -= InvalidateVisual;
         _top?.RemoveHandler(PointerMovedEvent, Moved);
         _top = null;
         _timer.Stop();
@@ -229,7 +232,23 @@ public sealed class Figure : Control
         }
         if (Part != "full" && size.Width >= 60) Sign(c, place, t);
 
-        void Puppet(bool fades) => c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
+        void Puppet(bool fades)
+        {
+            if (AvatarPipeline.Use3D)
+            {
+                var scalePx = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+                var pxW = Math.Clamp((int)Math.Round(size.Width * scalePx), 32, 1024);
+                var pxH = Math.Clamp((int)Math.Round(size.Height * scalePx), 32, 1024);
+                var isNight = Ground.R + Ground.G + Ground.B < 256;
+                var req = AvatarPipeline.BuildRequest(Part, Outfit, moves ? _shown : Look, pose, pxW, pxH, Loud, isNight);
+                if (AvatarPipeline.TryRender3D(req, out var frame))
+                {
+                    c.Custom(new Avatar3DDrawOp(place, frame, fades));
+                    return;
+                }
+            }
+            c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
+        }
     }
 
     private void Sound(DrawingContext c, Rect place, double t)

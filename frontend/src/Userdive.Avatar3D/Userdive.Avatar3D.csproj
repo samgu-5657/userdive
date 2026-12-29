@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Offscreen MonoGame (.NET 10) 3D rendering layer for VRM/GLB avatars. Injected into Userdive.Desktop only so Userdive.App stays WebAssembly-safe. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Userdive.Tests" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <ProjectReference Include="../Userdive.App/Userdive.App.csproj" />
+  </ItemGroup>
+</Project>

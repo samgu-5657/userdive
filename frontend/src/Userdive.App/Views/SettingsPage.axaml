@@ -35,6 +35,13 @@
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
           <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="形象渲染管线" />
+            <TextBlock Classes="soft" FontSize="12" Text="{Binding Settings.AvatarStatus}" />
+          </StackPanel>
+          <Panel Grid.Column="1" VerticalAlignment="Center"><ListBox Classes="segments" ItemsSource="{Binding Settings.AvatarModes}" SelectedItem="{Binding Settings.AvatarModeLabel}" AutomationProperties.Name="形象渲染管线" /></Panel>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="安静一点" />
             <TextBlock Classes="soft" FontSize="12" Text="澪汐站着不动，页面也不做动画" />
           </StackPanel>

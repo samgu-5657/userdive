@@ -5,7 +5,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Userdive.App.Controls;
+using Userdive.App.Controls.Avatar;
 using Userdive.App.Models;
+using Userdive.Avatar3D;
 
 namespace Userdive.Desktop;
 
@@ -62,16 +64,28 @@ internal sealed class DesktopApp(bool checking) : Application
         var places = Places.Find();
         if (checking) places = places with { Data = Path.Combine(Path.GetTempPath(), $"userdive-check-{Environment.ProcessId}") };
         var taste = Taste.Load(Path.Combine(places.Data, "config", "front.json"));
+        var avatarRenderer = new MonoGameAvatarRenderer(places.Data);
+        AvatarPipeline.Renderer3D = avatarRenderer;
+        AvatarPipeline.Mode = AvatarModeNames.FromStorage(taste.AvatarMode);
+        if (taste.Avatar is not null) AvatarPipeline.ApplyConfig(taste.Avatar);
 
         _backend = new PythonBackend(places, checking);
         var desk = _desk = new DeskModel(_backend, a => Dispatcher.UIThread.Post(a), taste.GuideSeen);
         (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit) = (taste.Night, taste.Calm, Wardrobe.Find(taste.Outfit));
+        desk.Settings.AvatarMode = AvatarPipeline.Mode;
+        desk.Settings.RefreshAvatarStatus();
         RequestedThemeVariant = taste.Night ? ThemeVariant.Dark : ThemeVariant.Light;
         desk.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is not (nameof(SettingsModel.IsNight) or nameof(SettingsModel.IsCalm) or nameof(SettingsModel.Outfit))) return;
+            if (e.PropertyName is not (nameof(SettingsModel.IsNight) or nameof(SettingsModel.IsCalm) or nameof(SettingsModel.Outfit)
+                or nameof(SettingsModel.AvatarMode) or nameof(SettingsModel.AvatarModeLabel))) return;
             RequestedThemeVariant = desk.Settings.IsNight ? ThemeVariant.Dark : ThemeVariant.Light;
-            (taste.Night, taste.Calm, taste.Outfit) = (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit?.Id ?? taste.Outfit);
+            (taste.Night, taste.Calm, taste.Outfit, taste.AvatarMode, taste.Avatar) = (
+                desk.Settings.IsNight,
+                desk.Settings.IsCalm,
+                desk.Settings.Outfit?.Id ?? taste.Outfit,
+                AvatarModeNames.ToStorage(AvatarPipeline.Mode),
+                AvatarPipeline.Config);
             taste.Save();
         };
         desk.GuideWasSeen += () => { taste.GuideSeen = true; taste.Save(); };
@@ -86,6 +100,7 @@ internal sealed class DesktopApp(bool checking) : Application
             _over = true;
             main.Hide();
             foreach (var window in (Window?[])[_confirm, _ball, _strip]) window?.Close();
+            avatarRenderer.Dispose();
             await _backend.Stop();
             life.Shutdown();
         };

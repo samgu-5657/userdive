@@ -18,5 +18,6 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
     <ProjectReference Include="../Userdive.App/Userdive.App.csproj" />
+    <ProjectReference Include="../Userdive.Avatar3D/Userdive.Avatar3D.csproj" />
   </ItemGroup>
 </Project>

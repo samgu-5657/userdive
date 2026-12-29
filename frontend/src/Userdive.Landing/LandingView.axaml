@@ -1,0 +1,240 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Userdive.App.Controls"
+             xmlns:v="using:Userdive.App.Views"
+             xmlns:l="using:Userdive.Landing"
+             x:Class="Userdive.Landing.LandingView"
+             x:DataType="l:LandingModel"
+             Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}"
+             FontFamily="avares://Userdive.App/Assets/Fonts#Noto Sans SC">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.big">
+      <Setter Property="FontFamily" Value="{StaticResource LoudFont}" />
+      <Setter Property="FontSize" Value="54" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="TextBlock.lead">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="LineHeight" Value="31" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+    </Style>
+    <Style Selector="StackPanel.part">
+      <Setter Property="MaxWidth" Value="1120" />
+      <Setter Property="Margin" Value="28,0" />
+      <Setter Property="Spacing" Value="22" />
+    </Style>
+    <Style Selector="Button.huge">
+      <Setter Property="MinHeight" Value="56" />
+      <Setter Property="CornerRadius" Value="28" />
+      <Setter Property="Padding" Value="30,0" />
+      <Setter Property="FontSize" Value="18" />
+    </Style>
+    <Style Selector="StackPanel.mood">
+      <Setter Property="Width" Value="250" />
+      <Setter Property="Margin" Value="0,8" />
+      <Style Selector="^ c|Sprite"><Setter Property="Width" Value="164" /><Setter Property="Height" Value="164" /></Style>
+    </Style>
+    <!-- a narrow page -->
+    <Style Selector="l|LandingView.narrow">
+      <Style Selector="^ TextBlock.big"><Setter Property="FontSize" Value="38" /></Style>
+      <Style Selector="^ TextBlock.lead"><Setter Property="FontSize" Value="16" /><Setter Property="LineHeight" Value="28" /></Style>
+      <Style Selector="^ StackPanel.part"><Setter Property="Margin" Value="18,0" /></Style>
+      <Style Selector="^ StackPanel.links"><Setter Property="IsVisible" Value="False" /></Style>
+      <!-- the window of a desktop program is of no use on a telephone -->
+      <Style Selector="^ :is(Control).wide"><Setter Property="IsVisible" Value="False" /></Style>
+      <Style Selector="^ StackPanel.mood"><Setter Property="Width" Value="168" /></Style>
+      <Style Selector="^ StackPanel.mood c|Sprite"><Setter Property="Width" Value="126" /><Setter Property="Height" Value="126" /></Style>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <ScrollViewer x:Name="Whole" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="120" Margin="0,0,0,60">
+
+        <!-- the first look -->
+        <l:Pair x:Name="Hero" MaxWidth="1120" MinHeight="640" Margin="28,96,28,0" LeftShare="0.54">
+          <StackPanel Spacing="24" VerticalAlignment="Center">
+            <TextBlock x:Name="Headline" Classes="big" FontSize="88" LineHeight="98" Text="说一句，&#x0a;电脑就去做。" />
+            <TextBlock Classes="lead" MaxWidth="480" HorizontalAlignment="Left"
+                       Text="小潜住在你的电脑里：听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型跑在你自己的显卡上，不连云端。" />
+            <WrapPanel ItemSpacing="12" LineSpacing="12">
+              <Button Classes="b main huge" Click="Get">
+                <StackPanel Orientation="Horizontal" Spacing="10"><c:Icon Kind="down" Size="20" /><TextBlock Text="{Binding DownloadWord}" VerticalAlignment="Center" /></StackPanel>
+              </Button>
+              <Button Classes="b huge wide" Content="先在网页里玩玩" Click="Go" Tag="Play" />
+            </WrapPanel>
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+            <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Center" Margin="150,0,0,0" BoxShadow="none">
+              <TextBlock Text="{Binding Mood.Words}" FontSize="15" />
+            </Border>
+            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="200" Command="{Binding NextMoodCommand}" AutomationProperties.Name="戳一戳小潜">
+              <Button.Styles>
+                <Style Selector="Button.b:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.b:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="Transparent" />
+                </Style>
+              </Button.Styles>
+              <c:Sprite x:Name="Star" Width="400" Height="400" Look="{Binding Mood.Look}" Loud="3" />
+            </Button>
+            <TextBlock Classes="soft" Text="戳一戳，它会换个心情" HorizontalAlignment="Center" />
+          </StackPanel>
+        </l:Pair>
+
+        <!-- the real window -->
+        <StackPanel Classes="part wide" x:Name="Play">
+          <TextBlock Classes="big" Text="不用下载，先玩一下" />
+          <TextBlock Classes="lead" MaxWidth="720" HorizontalAlignment="Left"
+                     Text="下面不是截图，就是它真正的窗口，后台换成了只会背几句话的演示版。选“用打字的”，点一句示例，再按发送。" />
+          <Border Classes="float" CornerRadius="30" Padding="16">
+            <Viewbox Stretch="Uniform">
+              <v:MainView Width="1080" Height="680" DataContext="{Binding Demo}" />
+            </Viewbox>
+          </Border>
+        </StackPanel>
+
+        <!-- moods -->
+        <StackPanel Classes="part">
+          <TextBlock Classes="big" Text="看脸就知道它在干嘛" />
+          <TextBlock Classes="lead" MaxWidth="720" HorizontalAlignment="Left" Text="整套界面只有三种颜色。状态不靠红绿灯，靠表情、手势和一个小图标，一眼就懂，色弱也分得清。" />
+          <ItemsControl ItemsSource="{Binding Moods}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemsAlignment="Center" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="l:Mood">
+                <StackPanel Classes="mood" Spacing="4">
+                  <c:Sprite Look="{Binding Look}" Loud="3" />
+                  <TextBlock Classes="loud" FontSize="24" Text="{Binding Name}" HorizontalAlignment="Center" />
+                  <TextBlock Classes="soft" Text="{Binding Words}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- why one can trust it: the one loud surface of the page -->
+        <Border Background="{DynamicResource Accent}" Padding="0,84">
+          <StackPanel Classes="part">
+            <TextBlock Classes="big" Text="它很听话，尤其是“停”" Foreground="{DynamicResource OnAccent}" />
+            <l:Pair LeftShare="0.5" ColumnGap="56">
+              <StackPanel Spacing="26">
+                <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="动一下鼠标，它就松手" Foreground="{DynamicResource OnAccent}" />
+                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="碰鼠标、按键盘、说“停止”，或按 Ctrl+Alt+Shift+S。说“继续”，它从停下的那一步接着做。" /></StackPanel>
+                <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="要紧的按钮，先问你" Foreground="{DynamicResource OnAccent}" />
+                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="发送、提交、下载会先弹框。30 秒没回答，就当作不同意。“允许”“授权”这类按钮它从来不碰。" /></StackPanel>
+              </StackPanel>
+              <StackPanel Spacing="26">
+                <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="声音听完就丢" Foreground="{DynamicResource OnAccent}" />
+                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="听写在本机完成，录音不写进硬盘。你说的话会记在本机日志里，删掉那个文件夹就没了。" /></StackPanel>
+                <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="代码全部公开" Foreground="{DynamicResource OnAccent}" />
+                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="Apache-2.0 许可。安全规则、测试记录、没测过的地方，都写在仓库里。" /></StackPanel>
+              </StackPanel>
+            </l:Pair>
+          </StackPanel>
+        </Border>
+
+        <!-- downloads -->
+        <StackPanel Classes="part" x:Name="Files">
+          <TextBlock Classes="big" Text="带它回家" />
+          <TextBlock Classes="lead" Text="{Binding VersionWord}" />
+          <ItemsControl ItemsSource="{Binding Offers}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="l:Offer">
+                <Border Classes="card" Padding="26,22">
+                  <l:Pair LeftShare="0.6" ColumnGap="24">
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Classes="loud" FontSize="32" Text="{Binding Title}" />
+                        <Border Background="{DynamicResource Accent}" CornerRadius="12" Padding="11,3" VerticalAlignment="Center" IsVisible="{Binding IsYours}">
+                          <TextBlock Text="你在用的" FontSize="13" Foreground="{DynamicResource OnAccent}" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Can}" FontSize="16" TextWrapping="Wrap" />
+                      <TextBlock Classes="soft" Text="{Binding First}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="8">
+                      <ItemsControl ItemsSource="{Binding Files}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="l:Download">
+                            <Button Classes="b main" Click="OpenLink" Tag="{Binding Address}" HorizontalAlignment="Stretch">
+                              <StackPanel Orientation="Horizontal" Spacing="9">
+                                <c:Icon Kind="down" Size="16" /><TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Megabytes}" FontSize="13" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="soft" Text="{Binding Kind, StringFormat='{}{0} 正在路上'}" IsVisible="{Binding !HasFiles}" />
+                    </StackPanel>
+                  </l:Pair>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="lead" FontSize="16"
+                     Text="安装包里有运行需要的一切，不用另装 .NET 或 Python。模型要自己下载，打开后的“指南”会一步步带你放好。动手操作只在一台 Windows 11、20 GB 显存的 AMD 显卡上测过。" />
+        </StackPanel>
+
+        <!-- news -->
+        <StackPanel Classes="part">
+          <TextBlock Classes="big" Text="最近长了什么本事" />
+          <ItemsControl ItemsSource="{Binding Versions}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="34" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="l:Version">
+                <l:Pair LeftShare="0.22" ColumnGap="24">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="loud" FontSize="30" Text="{Binding Title}" />
+                    <TextBlock Classes="soft" Text="{Binding Date}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Changes}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="9" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="l:Change">
+                        <Grid ColumnDefinitions="56,*">
+                          <Border Background="{DynamicResource Tint}" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding Kind}" FontSize="12" />
+                          </Border>
+                          <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="15" LineHeight="25" TextWrapping="Wrap" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </l:Pair>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- the end -->
+        <StackPanel Classes="part" Spacing="12">
+          <c:Sprite Width="120" Height="120" Look="gone" />
+          <TextBlock Classes="soft" HorizontalAlignment="Center" TextAlignment="Center"
+                     Text="这个网页和桌面程序用同一套 Avalonia 界面写成，在你的浏览器里以 WebAssembly 运行，不收集任何信息。" />
+          <WrapPanel HorizontalAlignment="Center" ItemSpacing="8">
+            <Button Classes="b small" Content="源代码" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive" />
+            <Button Classes="b small" Content="使用说明" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive/blob/main/docs/USER_GUIDE.md" />
+            <Button Classes="b small" Content="报告问题" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive/issues" />
+          </WrapPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- floats above everything -->
+    <c:Glass VerticalAlignment="Top" HorizontalAlignment="Center" Margin="16,16,16,0" Padding="8,6" CornerRadius="28">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <c:Sprite Width="40" Height="40" IsCalm="True" Look="off" />
+        <TextBlock Classes="loud" Text="桌面助手" FontSize="20" VerticalAlignment="Center" Margin="2,0,14,0" />
+        <StackPanel Classes="links" Orientation="Horizontal" Spacing="4">
+          <Button Classes="b small ghost" Content="试玩" Click="Go" Tag="Play" />
+          <Button Classes="b small ghost" Content="下载" Click="Go" Tag="Files" />
+          <Button Classes="b small ghost" Content="GitHub" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive" />
+        </StackPanel>
+        <Button Classes="b small ghost" Click="Turn" AutomationProperties.Name="白天 / 夜晚"><c:Icon x:Name="NightIcon" Kind="moon" Size="18" /></Button>
+      </StackPanel>
+    </c:Glass>
+  </Panel>
+</UserControl>

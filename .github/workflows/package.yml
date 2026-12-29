@@ -1,0 +1,143 @@
+# The front end's tests and the installers for every system. Runs for every pull request and for main;
+# release.yml calls it for a version. Every installer is really installed and started once before it is kept.
+name: Packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  frontend:
+    name: Front end tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: frontend/global.json
+      - name: Test and draw every page
+        run: bash ../packaging/say.sh dotnet run --project tests/Userdive.Tests
+        working-directory: frontend              # where global.json says which SDK
+        env:
+          USERDIVE_PICTURES: ${{ github.workspace }}/pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore
+
+  bridge:
+    name: Bridge tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]                 # Windows: tests.yml runs all tests there
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --no-deps -r packaging/requirements.lock && python -m pip install "pytest>=8.0"
+      - run: bash packaging/say.sh python -m pytest tests/test_bridge.py tests/test_packaging.py
+
+  pack:
+    name: Pack ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win-x64, os: windows-latest }
+          - { target: linux-x64, os: ubuntu-latest }
+          - { target: osx-arm64, os: macos-latest }
+          - { target: osx-x64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: frontend/global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Get WiX
+        if: runner.os == 'Windows'
+        run: dotnet tool install --global wix --version 5.0.2       # the last one without a maintenance fee
+      - name: Get appimagetool and an icon
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb imagemagick libice6 libsm6 libfontconfig1 fonts-noto-cjk tango-icon-theme
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          icon=$(find /usr/share/icons/Tango -name 'application-x-executable.svg' | head -n 1)
+          [ -n "$icon" ] || icon=$(find /usr/share/icons/Tango -name 'application-x-executable.png' -size +0 | sort -V | tail -n 1)
+          { echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool"; echo "APPIMAGE_ICON=$icon"; echo "APPIMAGE_EXTRACT_AND_RUN=1"; } >> "$GITHUB_ENV"
+
+      - name: Pack
+        run: bash packaging/say.sh python packaging/pack.py ${{ matrix.target }}
+
+      - name: Install, start, look, uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/check.ps1 -Msi (Get-Item frontend\artifacts\*.msi).FullName -Picture "$env:GITHUB_WORKSPACE\screen-win-x64.png"
+
+      - name: Start and look (Linux)
+        if: runner.os == 'Linux'
+        env:
+          USERDIVE_CHECK_PAUSE: "4"
+        run: |
+          cat > look.sh <<'E'
+          "$1" --check & check=$!
+          sleep 18
+          import -window root screen-linux-x64.png || echo "no picture"
+          wait $check
+          E
+          bash packaging/say.sh timeout 120 xvfb-run -a -s "-screen 0 1440x900x24" bash look.sh ./frontend/artifacts/*.AppImage
+
+      - name: Mount, start, look (macOS)
+        if: runner.os == 'macOS'
+        env:
+          USERDIVE_CHECK_PAUSE: "4"
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" frontend/artifacts/*.dmg
+          cp -R "$RUNNER_TEMP/dmg/Userdive.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          (sleep 20; screencapture -x screen-${{ matrix.target }}.png || true) &
+          bash packaging/say.sh "$RUNNER_TEMP/Userdive.app/Contents/MacOS/Userdive" --check
+          wait
+          codesign --verify --strict "$RUNNER_TEMP/Userdive.app"          # it did not write into itself
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screen-${{ matrix.target }}
+          path: screen-*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.target }}
+          path: |
+            frontend/artifacts/*.msi
+            frontend/artifacts/*.AppImage
+            frontend/artifacts/*.dmg
+          if-no-files-found: error
+          compression-level: 0

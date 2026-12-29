@@ -1,0 +1,254 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Userdive.App.Controls"
+        x:Class="Userdive.App.Theme">
+  <!--
+    Three colours and nothing else: ground, ink, accent. Everything softer is one of them made transparent.
+    At night ground and ink change places. States are told apart by icons, words and the face of the sprite, never by a
+    fourth colour. docs/FRONTEND.md
+  -->
+  <Styles.Resources>
+    <ResourceDictionary>
+      <FontFamily x:Key="TextFont">Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, avares://Userdive.App/Assets/Fonts#Noto Sans SC</FontFamily>
+      <FontFamily x:Key="LoudFont">avares://Userdive.App/Assets/Fonts#Smiley Sans Oblique</FontFamily>
+      <Color x:Key="AccentColor">#5B4BFF</Color>
+      <Color x:Key="OnAccentColor">#F7F8FC</Color>
+      <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="OnAccent" Color="{StaticResource OnAccentColor}" />
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <Color x:Key="GroundColor">#F7F8FC</Color>
+          <Color x:Key="InkColor">#161B33</Color>
+          <SolidColorBrush x:Key="Ground" Color="#F7F8FC" />
+          <SolidColorBrush x:Key="Glass" Color="#F7F8FC" Opacity="0.78" />
+          <SolidColorBrush x:Key="Ink" Color="#161B33" />
+          <SolidColorBrush x:Key="InkSoft" Color="#161B33" Opacity="0.66" />
+          <SolidColorBrush x:Key="InkLine" Color="#161B33" Opacity="0.11" />
+          <SolidColorBrush x:Key="Tint" Color="#5B4BFF" Opacity="0.07" />
+          <SolidColorBrush x:Key="TintMore" Color="#5B4BFF" Opacity="0.15" />
+          <BoxShadows x:Key="Float">0 10 34 0 #1F161B33</BoxShadows>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="GroundColor">#161B33</Color>
+          <Color x:Key="InkColor">#F7F8FC</Color>
+          <SolidColorBrush x:Key="Ground" Color="#161B33" />
+          <SolidColorBrush x:Key="Glass" Color="#161B33" Opacity="0.78" />
+          <SolidColorBrush x:Key="Ink" Color="#F7F8FC" />
+          <SolidColorBrush x:Key="InkSoft" Color="#F7F8FC" Opacity="0.70" />
+          <SolidColorBrush x:Key="InkLine" Color="#F7F8FC" Opacity="0.14" />
+          <SolidColorBrush x:Key="Tint" Color="#5B4BFF" Opacity="0.20" />
+          <SolidColorBrush x:Key="TintMore" Color="#5B4BFF" Opacity="0.38" />
+          <BoxShadows x:Key="Float">0 10 34 0 #665B4BFF</BoxShadows>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <FluentTheme>
+    <FluentTheme.Palettes>
+      <ColorPaletteResources x:Key="Light" Accent="#5B4BFF" RegionColor="#F7F8FC" />
+      <ColorPaletteResources x:Key="Dark" Accent="#5B4BFF" RegionColor="#161B33" />
+    </FluentTheme.Palettes>
+  </FluentTheme>
+
+  <Style Selector="c|Sprite">
+    <Setter Property="Ink" Value="{DynamicResource InkColor}" />
+    <Setter Property="Ground" Value="{DynamicResource GroundColor}" />
+    <Setter Property="Accent" Value="{DynamicResource AccentColor}" />
+  </Style>
+
+  <!-- words -->
+  <Style Selector="TextBlock.loud">
+    <Setter Property="FontFamily" Value="{StaticResource LoudFont}" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontFamily" Value="{StaticResource LoudFont}" />
+    <Setter Property="FontSize" Value="32" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="TextBlock.head">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="TextBlock.soft">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="LineHeight" Value="20" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+  </Style>
+
+  <!-- surfaces -->
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource Tint}" />
+    <Setter Property="CornerRadius" Value="22" />
+    <Setter Property="Padding" Value="22,18" />
+  </Style>
+  <Style Selector="Border.float">
+    <Setter Property="Background" Value="{DynamicResource Glass}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InkLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="28" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Float}" />
+  </Style>
+  <Style Selector="c|Glass">
+    <Setter Property="CornerRadius" Value="28" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border x:Name="Shadow" CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Float}" />
+          <Border CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+            <Border BackdropEffect="blur(20)" />
+          </Border>
+          <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource Glass}" BorderBrush="{DynamicResource InkLine}" BorderThickness="1" />
+          <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.flat /template/ Border#Shadow">
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+  </Style>
+  <Style Selector="Border.capsule">
+    <Setter Property="Background" Value="{DynamicResource Tint}" />
+    <Setter Property="CornerRadius" Value="15" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="13,0" />
+  </Style>
+
+  <!-- buttons: capsules that give way a little when pressed -->
+  <Style Selector="Button.b">
+    <Setter Property="Background" Value="{DynamicResource Tint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="19" />
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Padding" Value="17,0" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="RenderTransform" Value="scale(1)" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.28" Easing="BackEaseOut" />
+      </Transitions>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="RenderTransform" Value="scale(1.04)" />
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource TintMore}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      </Style>
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.95)" />
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource TintMore}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      </Style>
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.42" />
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Tint}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      </Style>
+    </Style>
+    <Style Selector="^:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <Style Selector="^.main, ^.on">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      </Style>
+    </Style>
+    <Style Selector="^.ghost">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="^.round">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="CornerRadius" Value="22" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="^.small">
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="13,0" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+  </Style>
+
+  <!-- choices in one capsule -->
+  <Style Selector="ListBox.segments">
+    <Setter Property="Background" Value="{DynamicResource Tint}" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="AutoScrollToSelectedItem" Value="False" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Style Selector="^ ListBoxItem">
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="Padding" Value="15,5" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource TintMore}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      </Style>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      </Style>
+      <Style Selector="^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      </Style>
+    </Style>
+  </Style>
+
+  <Style Selector="TextBox.line">
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Padding" Value="14,9" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Background" Value="{DynamicResource Ground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InkLine}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="TextBox.bare">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource InkSoft}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^:pointerover /template/ Border#PART_BorderElement, ^:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Style>
+
+  <Style Selector="ProgressBar">
+    <Setter Property="Background" Value="{DynamicResource TintMore}" />
+    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+  </Style>
+
+  <Style Selector="ToggleSwitch">
+    <Setter Property="OnContent" Value="" />
+    <Setter Property="OffContent" Value="" />
+    <Setter Property="MinWidth" Value="0" />
+  </Style>
+</Styles>

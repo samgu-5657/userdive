@@ -37,6 +37,7 @@ SEARCHES = re.compile(r"搜索|搜一搜|查询|查找|地址|search|find|look u
 DESKTOP = {"Progman", "WorkerW", "Shell_TrayWnd"}
 CONTROLLED_FROM = {"claude.exe", "windowsterminal.exe", "openconsole.exe", "conhost.exe", "powershell.exe", "pwsh.exe", "cmd.exe"}
 
+OWN_PROCESSES = {os.getpid()}                 # whose windows are never worked in; the bridge adds the front end
 PROCESSES = {"notepad": "notepad.exe", "edge": "msedge.exe", "chrome": "chrome.exe", "vscode": "code.exe"}
 APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
         "chrome": ("chrome", "谷歌"), "vscode": ("vs code", "vscode", "visual studio code", "代码编辑器")}
@@ -127,7 +128,7 @@ class Hands:
         """The window the user is looking at when they name none and none was used yet: the topmost one that is neither
         this program nor the window it is controlled from. The list goes from top to bottom."""
         for w in (self._read("list_windows") or {}).get("windows", []):
-            if w.get("pid") != os.getpid() and not w.get("minimized") and w.get("class_name") not in DESKTOP \
+            if w.get("pid") not in OWN_PROCESSES and not w.get("minimized") and w.get("class_name") not in DESKTOP \
                     and (w.get("process_name") or "").lower() not in CONTROLLED_FROM:
                 return w["hwnd"]
         return None
@@ -233,11 +234,11 @@ class Hands:
 
         def came() -> int | None:            # a new window, or one that was there and has come to the front
             now = self._front()
-            new = [w["hwnd"] for w in windows() if w["hwnd"] not in before and w.get("pid") != os.getpid()]
+            new = [w["hwnd"] for w in windows() if w["hwnd"] not in before and w.get("pid") not in OWN_PROCESSES]
             if new:
                 return now["hwnd"] if now.get("hwnd") in new else new[0]
             other = now.get("hwnd")
-            return other if other and other != front and now.get("class_name") not in DESKTOP and now.get("pid") != os.getpid() else None
+            return other if other and other != front and now.get("class_name") not in DESKTOP and now.get("pid") not in OWN_PROCESSES else None
         hwnd = self._wait(came, wait_s)
         if not hwnd:
             already = [w["hwnd"] for w in windows() if (named or title).lower() in w["title"].lower()]

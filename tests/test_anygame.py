@@ -20,7 +20,8 @@ class Model:
     def __init__(self, *answers): self.answers, self.asked = list(answers), []
 
     def chat(self, messages, **kw):
-        self.asked.append("".join(p.get("text", "") for p in messages[0]["content"]))
+        said = messages[0]["content"]
+        self.asked.append(said if isinstance(said, str) else "".join(p.get("text", "") for p in said))
         a = self.answers.pop(0)
         return SimpleNamespace(content=a if isinstance(a, str) else json.dumps(a, ensure_ascii=False))
 

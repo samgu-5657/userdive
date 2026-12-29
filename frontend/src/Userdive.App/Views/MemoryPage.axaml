@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Userdive.App.Controls"
+             xmlns:m="using:Userdive.App.Models"
+             x:Class="Userdive.App.Views.MemoryPage"
+             x:DataType="m:DeskModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel MaxWidth="820" Margin="24,18,24,28" Spacing="16">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Text="记住经验" FontSize="13" VerticalAlignment="Center" />
+          <ToggleSwitch IsChecked="{Binding Settings.Remember}" AutomationProperties.Name="记住经验" />
+          <Button x:Name="All" Classes="b" Content="全部忘记" IsEnabled="{Binding HasMemories}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Spacing="12" MaxWidth="260">
+                  <TextBlock Classes="soft" Text="记住的词、网站和做法都会删掉，不能找回。" />
+                  <Button Classes="b main" Content="全部忘记" HorizontalAlignment="Right" Click="ForgetAll" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+        <TextBlock Classes="title" Text="我记得这些" />
+      </DockPanel>
+      <TextBlock Classes="soft" Text="从做成的事里学到的：你常说的词、常去的网站、做成过的步骤。只存在这台电脑上，不对的可以删掉。不记你写的内容和密码。" />
+      <ItemsControl ItemsSource="{Binding Memories}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="m:MemoryRow">
+            <Border Classes="card" Padding="18,10">
+              <DockPanel>
+                <Button Classes="b small ghost" DockPanel.Dock="Right" ToolTip.Tip="忘掉这一条" AutomationProperties.Name="忘掉这一条"
+                        Command="{Binding $parent[ItemsControl].((m:DeskModel)DataContext).ForgetCommand}" CommandParameter="{Binding}">
+                  <c:Icon Kind="trash" Size="17" />
+                </Button>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" LineHeight="21" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel IsVisible="{Binding !HasMemories}" Spacing="8" Margin="0,30">
+        <c:Sprite Width="110" Height="110" Look="thinking" />
+        <TextBlock Classes="soft" Text="还没有记住什么。多用几次就有了。" HorizontalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

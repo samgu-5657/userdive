@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Userdive.App.Controls"
+             xmlns:m="using:Userdive.App.Models"
+             x:Class="Userdive.App.Views.BallView"
+             x:DataType="m:DeskModel"
+             Background="Transparent" FontFamily="{StaticResource TextFont}">
+  <UserControl.Styles>
+    <Style Selector="StackPanel.extras">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="RenderTransform" Value="scale(0.6)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3" Easing="BackEaseOut" />
+        </Transitions>
+      </Setter>
+      <Style Selector="^.shown">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+      </Style>
+    </Style>
+    <Style Selector="Button.dot">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ground}" />
+      <Setter Property="Focusable" Value="False" />
+      <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter, ^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Ink}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ground}" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <StackPanel x:Name="TheExtras" Classes="extras" DockPanel.Dock="Right" Spacing="6" Width="38" VerticalAlignment="Center">
+      <Button x:Name="Task" Classes="b dot" ToolTip.Tip="{Binding PauseWord}" AutomationProperties.Name="{Binding PauseWord}">
+        <Panel>
+          <c:Icon Kind="pause" Size="17" IsVisible="{Binding !CanGoOn}" /><c:Icon Kind="play" Size="17" IsVisible="{Binding CanGoOn}" />
+        </Panel>
+      </Button>
+      <Button x:Name="Home" Classes="b dot" ToolTip.Tip="回主页" AutomationProperties.Name="回主页"><c:Icon Kind="home" Size="17" /></Button>
+    </StackPanel>
+    <c:Sprite x:Name="TheBody" Look="{Binding Look}" Loud="{Binding Loud}" Cursor="Hand" AutomationProperties.Name="小潜：开关麦克风" />
+  </DockPanel>
+</UserControl>

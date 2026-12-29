@@ -1,0 +1,272 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Userdive.App.Backend;
+
+namespace Userdive.App.Models;
+
+/// <summary>The state of the window. Turns events of the back end into properties and presses into orders.</summary>
+public sealed partial class DeskModel : ObservableObject
+{
+    private const int LongestTalk = 300;
+    private readonly IBackend _backend;
+    private readonly Action<Action> _onMain;
+    private bool _guideSeen;
+
+    /// <param name="onMain">Runs something in the main thread.</param>
+    public DeskModel(IBackend backend, Action<Action> onMain, bool guideSeen = false)
+    {
+        (_backend, _onMain, _guideSeen) = (backend, onMain, guideSeen);
+        Settings = new SettingsModel(backend);
+        backend.Said += e => _onMain(() => Take(e));
+    }
+
+    public SettingsModel Settings { get; }
+    public ObservableCollection<Bubble> Talk { get; } = [];
+    public ObservableCollection<ModelRow> Models { get; } = [];
+    public ObservableCollection<MemoryRow> Memories { get; } = [];
+    public ObservableCollection<GuideStep> Guide { get; } = [];
+    public string[] Ideas { get; } = ["打开记事本，写上明天下午三点开会，然后保存", "把网页上的会议时间抄到记事本里", "改成深色模式"];
+
+    // ---------------------------------------------------------------- what is shown
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHome), nameof(IsModels), nameof(IsMemory), nameof(IsSettings), nameof(IsGuide))]
+    public partial Page Page { get; set; }
+
+    [ObservableProperty] public partial string Draft { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsVoice), nameof(IsType), nameof(IsPlan))]
+    public partial string Mode { get; set; } = "";
+    [ObservableProperty] public partial string Status { get; set; } = "正在叫醒后台…";
+    [ObservableProperty] public partial string Look { get; set; } = "thinking";
+    [ObservableProperty] public partial bool IsMicOn { get; set; }
+    [ObservableProperty] public partial bool CanMic { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanHalt), nameof(PauseWord))] public partial bool IsBusy { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanHalt), nameof(PauseWord))] public partial bool CanGoOn { get; set; }
+    [ObservableProperty] public partial bool HasTalk { get; set; }
+    [ObservableProperty] public partial bool CanAct { get; set; } = true;
+    [ObservableProperty] public partial string Fatal { get; set; } = "";
+    [ObservableProperty] public partial string DataFolder { get; set; } = "";
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(ModelButton), nameof(IsModelReady), nameof(CanSwitchModel))]
+    public partial string ModelState { get; set; } = "off";
+    [ObservableProperty] public partial string ModelName { get; set; } = "";
+    [ObservableProperty] public partial string ModelTrouble { get; set; } = "";
+    [ObservableProperty] public partial string UsingTitle { get; set; } = "还没有选模型";
+    [ObservableProperty] public partial string UsingDetail { get; set; } = "";
+    [ObservableProperty] public partial string Layers { get; set; } = "";
+    [ObservableProperty] public partial string LayersHint { get; set; } = "";
+    [ObservableProperty] public partial string ModelLine { get; set; } = "";
+    [ObservableProperty] public partial string ModelHow { get; set; } = "";
+    [ObservableProperty] public partial bool HasModels { get; set; }
+    [ObservableProperty] public partial bool HasMemories { get; set; }
+
+    [ObservableProperty] public partial bool IsBallOpen { get; set; }
+    [ObservableProperty] public partial int BallSize { get; set; } = 66;
+    [ObservableProperty] public partial int Loud { get; set; }
+    [ObservableProperty] public partial bool BallLetsThrough { get; set; }
+    [ObservableProperty] public partial bool IsStripOpen { get; set; }
+    [ObservableProperty] public partial string StripBadge { get; set; } = "";
+    [ObservableProperty] public partial string StripText { get; set; } = "";
+    [ObservableProperty] public partial string StripLook { get; set; } = "off";
+    [ObservableProperty] public partial Question? Question { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(GuideWord), nameof(GuidePart), nameof(IsGuideDone))] public partial int GuideDone { get; set; }
+
+    public int[] BallAt { get; private set; } = [];
+
+    public bool IsHome => Page == Page.Home;
+    public bool IsModels => Page == Page.Models;
+    public bool IsMemory => Page == Page.Memory;
+    public bool IsSettings => Page == Page.Settings;
+    public bool IsGuide => Page == Page.Guide;
+    public bool IsVoice => Mode == "voice";
+    public bool IsType => Mode == "type";
+    public bool IsPlan => Mode == "plan";
+    public bool CanHalt => IsBusy || CanGoOn;
+    public string PauseWord => CanGoOn ? "继续" : "暂停";
+    public bool IsModelReady => ModelState is "ready" or "foreign";
+    public bool CanSwitchModel => ModelState != "foreign";
+    public string ModelButton => ModelState switch { "ready" => "关闭模型", "starting" => "取消", _ => "启动模型" };
+    public string ModelWord => ModelState switch
+    {
+        "ready" => "已就绪", "starting" => "正在启动", "failed" => "启动失败", "foreign" => "由别的窗口启动", _ => "没有启动",
+    };
+    public bool IsGuideDone => Guide.Count > 0 && Guide.All(s => s.IsDone || !s.IsNeeded);
+    public double GuidePart => Guide.Count == 0 ? 0 : 100.0 * GuideDone / Guide.Count;
+    public string GuideWord => IsGuideDone ? "必需的都齐了，可以开始用了" : $"已经好了 {GuideDone} / {Guide.Count} 件";
+
+    /// <summary>The window is asked to become small, to show itself, or to put the cursor into the line for typing.</summary>
+    public event Action<string>? WindowAsked;
+    public event Action<string>? FolderAsked;
+    public event Action? GuideWasSeen;
+
+    // ---------------------------------------------------------------- orders
+    [RelayCommand] private void Open(Page page)
+    {
+        if (Page == Page.Guide && page != Page.Guide) SeeGuide();
+        Page = page;
+        if (page == Page.Models) _backend.Order("refresh_models");
+        if (page == Page.Memory) _backend.Order("memory");
+        if (page == Page.Guide) _backend.Order("refresh_models");
+    }
+
+    [RelayCommand] private void Choose(string mode) => _backend.Order("choose", mode);
+
+    [RelayCommand] private void Send()
+    {
+        var text = Draft.Trim();
+        if (text == "") return;
+        _backend.Order("typed", text);
+        Draft = "";
+    }
+
+    [RelayCommand] private void Use(string idea)
+    {
+        Draft = idea;
+        WindowAsked?.Invoke("type");
+    }
+
+    [RelayCommand] private void Do(string order) => _backend.Order(order);
+    [RelayCommand] private void UseModel(ModelRow row) => _backend.Order("use_file", row.Path);
+    [RelayCommand] private void SetLayers() => _backend.Order("set_layers", Layers);
+    [RelayCommand] private void Forget(MemoryRow row) => _backend.Order("forget", row.Table, row.Name);
+    [RelayCommand] private void PressBall(string what) => _backend.Order("ball_pressed", what);
+
+    public void UseFile(string path) => _backend.Order("use_file", path);
+    public void MoveBall(int x, int y) => _backend.Order("ball_moved", x, y);
+
+    public void Answer(Question question, bool yes)
+    {
+        _backend.Order("answer", question.Id, yes);
+        if (Question == question) Question = null;
+    }
+
+    private void SeeGuide()
+    {
+        if (_guideSeen) return;
+        _guideSeen = true;
+        GuideWasSeen?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- events
+    public void Take(JsonElement e)
+    {
+        switch (e.Text("event"))
+        {
+            case "hello":
+                CanAct = e.Yes("can_act");
+                DataFolder = e.Text("data");
+                if (e.TryGetProperty("settings", out var values)) Settings.Take(values);
+                if (e.TryGetProperty("choices", out var choices)) Settings.TakeChoices(choices);
+                Settings.CanAct = CanAct;
+                break;
+            case "write":
+                Write(e.Text("kind"), e.Text("text"));
+                break;
+            case "state":
+                Mode = e.Text("mode");
+                Status = e.Text("text");
+                IsMicOn = e.Yes("mic");
+                CanMic = e.Yes("can_mic") && CanAct;
+                IsBusy = e.Yes("busy");
+                CanGoOn = e.Yes("go_on");
+                IsBallOpen = e.Yes("ball");
+                break;
+            case "face":
+                Look = e.Text("look");
+                break;
+            case "model":
+                ModelState = e.Text("state");
+                ModelName = e.Text("name");
+                ModelTrouble = ModelState == "foreign" ? "" : e.Text("message");
+                break;
+            case "models":
+                TakeModels(e);
+                break;
+            case "model_line":
+                ModelLine = e.Text("text");
+                break;
+            case "memory":
+                Fill(Memories, e.List("rows").Select(r => new MemoryRow(r.Text("table"), r.Text("name"), r.Text("text"))));
+                HasMemories = Memories.Count > 0;
+                break;
+            case "setting":
+                Settings.TakeOne(e.Text("name"), e.GetProperty("value"));
+                break;
+            case "setting_line":
+                Settings.Say(e.Text("text"), e.Yes("good"));
+                break;
+            case "guide":
+                TakeGuide(e);
+                break;
+            case "ball":
+                BallSize = e.Number("size", 66) is > 0 and var size ? size : BallSize;
+                BallAt = [.. e.List("at").Where(v => v.TryGetInt32(out _)).Select(v => v.GetInt32())];
+                IsBallOpen = e.Yes("open");
+                break;
+            case "ball_state":
+                Loud = e.Number("loud");
+                BallLetsThrough = e.Yes("through");
+                break;
+            case "strip":
+                (StripBadge, StripText, StripLook) = (e.Text("badge"), e.Text("text"), e.Text("look"));
+                IsStripOpen = e.Yes("open");
+                break;
+            case "confirm":
+                Question = new Question(e.Number("id"), e.Text("action"), e.Text("window"), e.Text("reason"), e.Number("seconds", 30));
+                break;
+            case "confirm_over":
+                if (Question?.Id == e.Number("id")) Question = null;
+                break;
+            case "window":
+                WindowAsked?.Invoke(e.Text("to"));
+                break;
+            case "open_folder":
+                FolderAsked?.Invoke(e.Text("path"));
+                break;
+            case "trouble":
+                Write("bad", e.Text("text"));
+                break;
+            case "fatal":
+                (Fatal, Look, Status) = (e.Text("text"), "gone", "后台没有在运行");
+                break;
+        }
+    }
+
+    private void Write(string kind, string text)
+    {
+        if (kind == "you" && text.StartsWith("你：", StringComparison.Ordinal)) text = text[2..];
+        Talk.Add(new Bubble(kind, text));
+        while (Talk.Count > LongestTalk) Talk.RemoveAt(0);
+        HasTalk = HasTalk || kind is "you" or "result" or "bad";
+    }
+
+    private void TakeModels(JsonElement e)
+    {
+        Fill(Models, e.List("rows").Select(r => new ModelRow(r.Text("title"), r.Text("detail"), r.Text("path"), r.Yes("using"), r.Yes("usable"))));
+        HasModels = Models.Count > 0;
+        ModelHow = e.Text("how");
+        var has = e.TryGetProperty("using", out var u) && u.ValueKind == JsonValueKind.Object;
+        UsingTitle = has ? u.Text("title") : "还没有选模型";
+        UsingDetail = has ? u.Text("detail") : "";
+        Layers = has ? u.Text("layers") : "";
+        LayersHint = has ? u.Text("layers_hint") : "";
+    }
+
+    private void TakeGuide(JsonElement e)
+    {
+        Fill(Guide, e.List("steps").Select((s, i) => new GuideStep(i + 1, s.Text("id"), s.Text("title"), s.Text("words"), s.Text("link"), s.Text("where"),
+                                                                  s.Yes("done"), s.Yes("needed"))));
+        GuideDone = -1;                      // so that everything that depends on it is read again
+        GuideDone = Guide.Count(s => s.IsDone);
+        if (!_guideSeen && !IsGuideDone && Page == Page.Home && !HasTalk)
+            Page = Page.Guide;               // the very first start: say what is missing instead of failing later
+    }
+
+    private static void Fill<T>(ObservableCollection<T> list, IEnumerable<T> rows)
+    {
+        var fresh = rows.ToList();
+        if (fresh.SequenceEqual(list)) return;
+        list.Clear();
+        foreach (var row in fresh) list.Add(row);
+    }
+}

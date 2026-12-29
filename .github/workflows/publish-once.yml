@@ -1,0 +1,49 @@
+# Only for v0.2.0, only on this branch, never for main: GitHub had no Apple silicon Mac for the release run, everything else passed.
+# Publishes exactly the files which that run built and tested from the tag, then renews the web page.
+name: Release 0.2.0 without Apple silicon
+
+on:
+  push:
+    branches: [release/0.2.0-without-arm64]
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  RUN: "52493444706"
+  TAG: v0.2.0
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Did that run build the tag, and did all but that one job pass?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" ]
+          bad=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=50" --jq '.jobs[] | select(.conclusion != "success") | .name' | sort | paste -sd '|')
+          echo "not passed: $bad"
+          [ "$bad" = "packages / Pack osx-arm64|publish" ]
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: files
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd files && ls -la && sha256sum Lingxi-* | tee SHA256SUMS.txt)
+          for f in windows-x64.msi linux-x86_64.AppImage macos-x64.dmg; do [ -s "files/Lingxi-0.2.0-$f" ]; done
+          python packaging/changelog.py notes 0.2.0 > notes.md
+          printf '\n### 说明\n\n- 这一版暂时没有苹果芯片 Mac 的安装包，之后补上。Windows、Linux 和 Intel Mac 的都在下面。\n' >> notes.md
+          gh release create "$TAG" files/* --verify-tag --title "澪汐 0.2.0" --notes-file notes.md
+          gh workflow run pages.yml --ref main

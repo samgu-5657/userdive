@@ -13,6 +13,7 @@ from agent import Agent, Approver, Hands, Interpreter, Mind, Reader, TaskResult
 from agent.memory import Memory
 from executor.safety import HotkeyListener, SafetyState
 from executor.separate import ExecutorGone, SeparateExecutor
+from games.anygame import AnyGame
 from locator import Chooser, Locator, VisionGrounder, VisionOptions
 from model_client import LocalModelClient
 from speech.conversation import Conversation
@@ -112,6 +113,8 @@ class Session:
                           on_status=self._status)
             agent.interpreter.screen = agent.typed.screen = hands.glance
             hands.remind = remind if live else None
+            hands.gamer = lambda window, book, **more: AnyGame(self.client, window, book, **more)
+            hands.games = memory.file.parent / "games" if memory else None
             if memory:
                 agent.memory, agent.context.ways = memory, memory.way
                 agent.interpreter.vocabulary = agent.typed.vocabulary = memory.vocabulary

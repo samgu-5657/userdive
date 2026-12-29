@@ -68,7 +68,8 @@ def test_what_a_move_did_is_seen_in_the_picture():
 def test_the_first_look_fills_the_notebook_once():
     p, _, m = player({"name": "Snake", "goal": "eat", "kind": "live", "controls": ["arrows"], "rules": ["walls kill"]}, book=Notebook())
     b = p.learn("别撞墙")
-    assert (b.name, b.goal, b.kind, b.controls) == ("Snake", "eat", "live", ["arrows"]) and b.rules == ["walls kill", "The user says: 别撞墙"]
+    assert (b.name, b.goal, b.kind, b.controls) == ("Snake", "eat", "turns", ["arrows"])        # nothing moves here, whatever the model says
+    assert b.rules == ["walls kill", "The user says: 别撞墙"]
     assert "别撞墙" in m.asked[0] and p.learn() is b and len(m.asked) == 1
 
 
@@ -85,7 +86,7 @@ def test_results_are_told_and_useless_moves_not_repeated():
 def test_a_lost_round_leaves_a_lesson_and_starts_anew():
     p, w, m = player(turn(["key", "up"]), turn(["key", "enter"], over=True), {"result": "lost", "lesson": "keep the corner free"})
     p.move()
-    assert p.move() == "over" and p.book.lessons == ["keep the corner free"] and p.book.rounds == 1 and w.did[-1] == ["key", "enter"]
+    assert p.move() == "over" and p.book.lessons == ["keep the corner free"] and p.book.rounds == 1 and p.results == ["lost"] and p.again == ["key", "enter"] and len(w.did) == 1
     assert not p.past and p.memo == "" and "keep the corner free" in p.book.text()
 
 
@@ -95,7 +96,7 @@ def test_it_stops_when_told_or_when_it_gets_nowhere():
     stop[0] = True
     assert p.move() == "stopped" and w.did == []
     p, w, _ = player(*[turn(["key", "down"])] * 9)
-    assert p.play(50) == 0 and len(w.did) == 1
+    assert p.play() == "nowhere" and len(w.did) == 1
     p, w, _ = player("no", "still no")
     assert p.move() == "stuck"
     seen = []
@@ -167,3 +168,42 @@ def test_a_move_that_helps_puts_the_study_off():
     for _ in range(12):
         p.move()
     assert p.studied_s == []
+
+
+def test_a_board_is_copied_by_the_model_and_calculated_by_the_program():
+    g = GAMES["key"](2)
+
+    class Copyist(Model):
+        def chat(self, messages, **kw):
+            self.asked.append(messages[0]["content"][-1]["text"])
+            b = [["@" if (x, y) == g.me else "." if (x, y) == (g.door if g.has else g.item) else "#" if (x, y) in g.lava else " " for x in range(7)] for y in range(6)]
+            return SimpleNamespace(content=json.dumps({"cols": 7, "rows": 6, "first": [0, 0], "last": [1, 1], "over": False, "board": b})[8:])
+    m = Copyist()
+    p = AnyGame(m, g, Notebook("Key", "key, then door", family="walk"), sleep=lambda s: None)
+    while not g.over:
+        assert p.move() == "moved"
+    assert g.good() == 1 and "The goal: key, then door" in m.asked[0] and len(m.asked) < g.made
+
+
+def test_lamps_are_pressed_where_they_are_and_doubts_end_the_calculating():
+    g = GAMES["lights"](1)
+    board = [[str(int(v)) for v in g.on[i * 3:i * 3 + 3]] for i in range(3)]
+    copied = {"cols": 3, "rows": 3, "first": [337, 304], "last": [666, 742], "over": False, "board": board}
+    p = AnyGame(Model(json.dumps(copied)), g, Notebook("L", "off", family="lamps"), sleep=lambda s: None)
+    assert p.move() == "moved" and g.over
+    w = Counter()                                                      # here nothing answers to clicks
+    p = AnyGame(Model(*[json.dumps(copied)] * 3, turn(["key", "up"])), w, Notebook("L", "off", family="lamps"), sleep=lambda s: None)
+    assert [p.move() for _ in range(4)] == ["nothing"] * 3 + ["moved"] and w.n == 1
+
+
+def test_a_board_that_is_over_or_unreadable_is_left_to_the_model():
+    for bad in ({"over": True, "board": [["0"]]}, {"board": [["1", "0"], ["1"]]}, {"board": "x"}):
+        p, w, _ = player(json.dumps(bad), turn(["key", "up"]), book=Notebook("L", "off", family="lamps"))
+        assert p.move() == "moved" and w.did == [["key", "up"]]
+
+
+def test_a_conclusion_is_demanded_when_studying_takes_too_long():
+    p, _, m = player("I am still thinking about it", 'smallest wins"],"wrong":[],"plan":"take the smallest"}')
+    p.record.extend(["a", "b"])
+    p.study()
+    assert p.book.rules == ["smallest wins"] and p.memo == "take the smallest"

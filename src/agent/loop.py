@@ -266,7 +266,7 @@ class Agent:
 
     def _do(self, step: Step, coming) -> Outcome:
         self.hands.coming = tuple(coming)
-        self._minding = step.intent == "see"
+        self._minding = step.intent in ("see", "play")
         try:
             return self.hands.do(step)
         except ModelClientError as e:        # no second provider, no guessing: the task ends here

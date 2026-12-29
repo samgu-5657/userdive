@@ -103,6 +103,10 @@ class Home:
     def show_setting(self, name: str, value: Any) -> None:
         self.wire.send("setting", name=name, value=value)
 
+    def ring(self, _text: str) -> None:
+        """A reminder. Its words are already in the talk; the window comes to the front so that they are seen."""
+        self.wire.send("window", to="show")
+
     def say_setting(self, text: str, good: bool) -> None:
         self.wire.send("setting_line", text=text, good=good)
 

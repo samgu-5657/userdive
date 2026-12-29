@@ -16,14 +16,14 @@ from urllib.parse import urlsplit
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
-ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "settings", "remind", "screenshot", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "settings", "remind", "screenshot", "play", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
 SLOTS = {"key", "action", "when", "folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
 REQUIRED = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction", "tell": "text", "press": "key", "sound": "action",
             "window": "action", "open_folder": "folder", "settings": "text", "remind": "when"}
 # The first slot of each kind: a step may be written short, ["open_url", "example.com"]. Half the words, half the wait.
 FIRST = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
-         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "settings": "text", "remind": "when", "screenshot": "file", "delete": "target", "send": "recipient",
+         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "settings": "text", "remind": "when", "screenshot": "file", "play": "text", "delete": "target", "send": "recipient",
          "pay": "recipient"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
@@ -57,7 +57,7 @@ class Step:
                 "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
                 "tell": "告诉你结果", "press": f"按{s.get('key')}", "sound": SOUNDS.get(s.get("action", ""), f"把音量调到 {s.get('action')}"),
                 "window": WINDOWS.get(s.get("action", ""), "调整窗口"), "open_folder": f"打开文件夹 {s.get('folder')}",
-                "settings": f"打开设置：{s.get('text')}", "remind": f"到时提醒你：{s.get('text') or '时间到了'}", "screenshot": "截图", "see": "看着屏幕接着做",
+                "settings": f"打开设置：{s.get('text')}", "remind": f"到时提醒你：{s.get('text') or '时间到了'}", "screenshot": "截图", "play": "自己玩这个游戏", "see": "看着屏幕接着做",
                 "check_project": f"检查项目 {s.get('folder')}",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
@@ -79,6 +79,9 @@ Kinds of steps ("intent") and their slots:
   is see. Also for questions about this computer ("我电脑什么配置": 系统信息)
 - remind: when (minutes from now such as "10", or a time such as "18:30"), text (what about)
 - screenshot (no slots): saves a picture of the screen
+- play: text (what the user says about it: rules, how many rounds). You play the game that is on the screen by yourself, until the
+  round is over, only if the user wants YOU to play ("你来玩", "帮我玩这个", "自己玩一局扫雷"). If a game is named, open_app before it.
+  To open a game for the user is only open_app; a single move the user names is a click or a key
 - open_folder: folder (下载, 文档, 桌面, or one inside them)
 - open_url: url (exactly the address the user gave; never invent one), app (browser, only if named)
 - search: text (what to look for on the internet), app (browser, only if named). It opens the browser by itself. Also for a
@@ -211,8 +214,11 @@ def review(text: str, plan: Plan) -> Plan:
     same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
     if plan.kind == "say" and same(plan.message) == same(text) and len(same(text)) > 5:
         return Plan("ignore", message="听起来不是对我说的，没有执行。")          # it only repeated what it heard: no answer
+    said = re.fullmatch(r"\W*(?:帮我|请|给我)?(?:搜索一下|搜索|搜一下|搜)\s*([^，。,]{2,40}?)[吧。\s]*", text)
+    if said and [s.intent for s in plan.steps] == ["see"] and not re.match(r"框|栏|结果|按钮", said[1]):
+        plan = Plan("steps", (Step("search", {"text": said[1]}),))       # they said to search, though the word is on the screen too
     last = plan.steps[-1] if plan.steps else None
-    if last and last.intent == "settings" and not re.search(r"(打开|进入?|去|看看?).{0,12}设置(页面?|界面)?[吧了，。\s]*$", text):
+    if last and last.intent == "settings" and not re.search(r"(打开|进入?|去|看看?).{0,12}设置(页面?|界面)?[吧了，。\s]*$|^\W*(打开|进入?)设置里?面?的", text):
         plan = Plan("steps", (*plan.steps, Step("see")))        # something is to be changed or read there, not only shown
     for s in plan.steps:
         if s.intent == "type_text" and (SECRET.search(s.slots.get("target", "")) or SECRET.search(text)):

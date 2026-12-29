@@ -13,6 +13,7 @@ config/local.json
 config/local.tmp
 config/memory.json
 config/memory.tmp
+config/games/
 
 # Logs: every model request/response is logged here, keep them local
 logs/

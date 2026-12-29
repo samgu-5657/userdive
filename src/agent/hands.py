@@ -103,6 +103,8 @@ class Hands:
         self.whole: Callable[[int], list[dict]] | None = None        # reads a window with what is scrolled out of sight
         self.arrived = ""                    # title of the page where it ended
         self.progress: Callable[[str], None] = lambda text: None
+        self.gamer = None                    # (window, notebook, **callbacks) -> games.anygame.AnyGame
+        self.games: Path | None = None       # what was found out about games
         self.wrote_in: str | None = None     # name of the field written in last, until Enter
         self.moves: list[str] = []           # what the last work towards a goal did, if it got there
         self.told: list[str] = []            # what the user asked to be told, in memory only
@@ -287,6 +289,60 @@ class Hands:
         except OSError as e:
             return failed(f"截图没有存成：{type(e).__name__}")
         return Outcome("done", f"截图存到了 {path}")
+
+    def _play(self, s) -> Outcome:
+        """Play the game in front until the round is over, the user stops it, or it gets nowhere."""
+        from games.anygame import load, save
+        from games.window import BROWSERS, ONLINE, Interrupted, WindowGame
+        hwnd = self._in_view()
+        if self.gamer is None or hwnd is None:
+            return failed("没有看到要玩的游戏，请先把它打开")
+        w = next((w for w in (self._read("list_windows") or {}).get("windows", []) if w["hwnd"] == hwnd), {})
+        title, process = w.get("title", ""), (w.get("process_name") or "").lower()
+        if ONLINE.search(title) or ONLINE.search(process.removesuffix(".exe")):
+            return failed(f"{quoted(title[:30])}是联网游戏，或者禁止自动操作，玩了可能封号，我不玩", retry=False)
+        self.window, area = hwnd, None
+        name = title or process
+        if process in BROWSERS:
+            name = re.split(r" [-–—] |和另外 \d+ 个页面", title)[0].strip() or title
+            area = page_area([e for e in self.everything() if e.get("visible", True)])
+            if area is None:
+                return failed("看不到网页里的游戏")
+        folder = self.games or self.folder / "games"
+        book = load(folder, name)
+        if not book.agreed:
+            if not self.approver.ask_user("自己玩这个游戏", title, "我会在这个窗口里自己点鼠标、按键盘。请确认它是单机游戏：联网游戏大多禁止自动操作，可能会封号"):
+                return failed("你没有同意，所以没有玩", retry=False)
+            self._after_question()
+            book.agreed = True
+        if not self._focus(hwnd):
+            return failed("游戏窗口不在最前面，没有开始玩")
+        said = s.get("text", "")
+        many = re.search(r"(\d+|[两二三四五六七八九十])\s*[局盘把次]", said)
+        rounds = 50 if re.search(r"一直|不停", said) else 1 if not many else int(many[1]) if many[1].isdigit() else "一二三四五六七八九十".find(many[1].replace("两", "二")) + 1
+
+        def heard() -> list[str]:
+            news = self.context.news if self.context else ()
+            return [news.popleft() for _ in range(len(news))]
+        game = None
+        try:
+            with WindowGame(self.ctl, hwnd, area) as window:
+                game = self.gamer(window, book, say=self.progress, heard=heard, stop=lambda: self.ctl.safety.state is not SafetyState.RUNNING)
+                game.learn(said)
+                if book.kind == "live":
+                    return failed(f"《{book.name}》自己会一直动，我每一步要想几秒，现在还跟不上", retry=False)
+                how = game.play(rounds=rounds)
+        except Interrupted as e:
+            return failed(f"{str(e).removeprefix('已')}，玩了 {game.count if game else 0} 步", retry=False)
+        finally:
+            save(folder, name, book)
+        ended = "，".join(f"{n} 局{word}" for word, n in (("赢", game.results.count("won")), ("输", game.results.count("lost")), ("看不出结果", game.results.count("unclear"))) if n)
+        if how == "over":
+            return Outcome("done", f"玩完了：{ended}，一共 {game.count} 步" + (f"。学到：{book.lessons[-1]}" if book.lessons else ""))
+        if how == "stopped":
+            return failed(f"停下了，玩了 {game.count} 步", retry=False)
+        why = {"stuck": "想不出下一步", "nowhere": "怎么点、怎么按都没有反应"}.get(how, "玩了很久，还没有分出结果")
+        return Outcome("unsure" if game.count else "failed", f"玩了 {game.count} 步，{why}" + (f"（{ended}）" if ended else ""))
 
     def set_control(self, element: dict, wanted: str) -> Outcome:
         """Bring a switch or slider to a state, whatever it is now, and read it back."""

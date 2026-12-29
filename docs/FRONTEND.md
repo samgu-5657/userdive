@@ -54,7 +54,7 @@ src/bridge/                 Python 这一侧的桥
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
 | `ball`、`ball_state`、`strip` | 悬浮小潜和文字条；`through` 为真时鼠标点击要穿过小潜 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
-| `window`、`open_folder` | 请窗口缩小、出现、把光标放进输入框；打开文件夹 |
+| `window`、`open_folder` | 请窗口缩小、出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |
 
 **确认框的规则没有变**：倒计时和决定都在 Python 一侧，没回答、答晚了、前端没了，都算不同意。键盘焦点一开始在“不要做”上，按回车或 Esc 都不会同意。

@@ -249,3 +249,11 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
 @pytest.mark.parametrize("line", ["", "no json", "[]", '{"do": 1}', '{"do": "x", "args": 3}', "x" * 200_001])
 def test_strange_lines_are_no_orders(bridge, line):
     assert bridge.wire.parse(line) is None
+
+
+def test_a_reminder_brings_the_window_to_the_front(desk):
+    from datetime import datetime
+    before = len(desk.sink.of("window"))
+    desk.remind(datetime.now(), "喝水")
+    desk.until(lambda: len(desk.sink.of("window")) > before)
+    assert desk.sink.of("window")[-1]["to"] == "show" and desk.sink.of("write")[-1]["text"] == "提醒：喝水" and desk.reminders == []

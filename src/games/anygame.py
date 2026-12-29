@@ -14,11 +14,14 @@ import time
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable, Protocol
 
 from PIL import Image, ImageChops
 
 from model_client import encode_image, user_message
+
+from . import solvers
 
 KEYS = {"up", "down", "left", "right", "space", "enter", "escape", "tab", "backspace", *"abcdefghijklmnopqrstuvwxyz0123456789"}
 MOVES = ("click", "right_click", "drag", "key", "wait")
@@ -43,6 +46,11 @@ class Notebook:
     rules: list[str] = field(default_factory=list)
     lessons: list[str] = field(default_factory=list)
     rounds: int = 0
+    family: str = ""                         # one that solvers.py can calculate: merge, line, lamps, walk
+    mine: str = ""                           # line: the user's mark
+    need: int = 3                            # line: so many in a row
+    falls: bool = False                      # line: pieces fall to the bottom
+    agreed: bool = False                     # the user has said that this game may be played by a program
 
     def text(self) -> str:
         parts = [f"Game: {self.name}", f"Goal: {self.goal}"]
@@ -82,9 +90,22 @@ def _file(folder: Path, name: str) -> Path:
 
 
 FIRST = """This is a picture of a game. Work out from it how the game is played. %s
-Answer with one JSON object only:
-{"name":"<name or kind of game>","goal":"<how to win or score>","kind":"turns" or "live","controls":["<what each key or click probably does>"],"rules":["<rules you are fairly sure of>"]}
-"turns": the game waits until the player moves. "live": things move by themselves."""
+Answer with one JSON object only, name and goal in Chinese:
+{"name":"<name or kind of game>","goal":"<how to win or score>","kind":"turns" or "live","controls":["<what each key or click probably does>"],"rules":["<rules you are fairly sure of>"],
+"family":"<see below, or empty>","mine":"","need":3,"falls":false}
+"turns": the game waits until the player moves. "live": things move by themselves.
+"family": only if the game surely is one of these: "merge" (2048: equal numbers join when all tiles are pushed one way), "line" (players take turns
+putting marks on a board, so many of their own in a line win: tic-tac-toe, connect four, gomoku; then "mine" is the player's mark or colour,
+"need" how many in a line, "falls" true if pieces drop to the bottom), "lamps" (pressing a lamp switches it and its neighbours, all must be off),
+"walk" (a figure on a board of squares is moved with the arrow keys, one square at a time: mazes, pushing boxes, fetching things)."""
+
+LEGENDS = {"merge": "the number, 0 for an empty place", "line": '"X" for the player\'s own marks (%s), "O" for the other side\'s, "." for an empty place',
+           "lamps": '"1" for a lamp that is on (bright), "0" for one that is off',
+           "walk": '"#" what must not be entered (walls, water, lava, enemies), "@" the player\'s figure, "$" a box to be pushed, "." where the figure has to go next '
+                   '(or where a box belongs), "+" the figure on such a place, "*" a box on such a place, " " everything else'}
+COPY = """Copy the board in this picture of a game exactly, cell by cell, every row from left to right, from the top row to the bottom row. One text per cell: %s.%s
+Answer with one JSON object without spaces only: {"cols":<columns>,"rows":<rows>,"first":[x,y],"last":[x,y],"over":<true only if the picture says the round is won or lost>,"board":[["","",...],...]}
+"first" and "last": the middle of the first (top left) and of the last (bottom right) cell, x and y from 0 to 1000 across and down the picture."""
 
 TURN = """You play this game from its picture. Points are x,y from 0 to 1000 across and down the picture.
 Moves: ["click",x,y]  ["right_click",x,y]  ["drag",x1,y1,x2,y2]  ["key","up"] (up down left right space enter escape tab, a letter or a digit)  ["wait",1]
@@ -93,6 +114,7 @@ Answer with one JSON object only, in this order, every text as short as possible
 "think":"<at most 30 words: the best moves compared, one or two steps ahead>","do":["key","up"],"memo":"<at most 25 words: plan, hidden things seen, guesses still open>","over":false}
 Compare "see" of your last moves: did the score or state get better or worse? What made it better, do again; a guess that made it worse is wrong.
 If the rules are unknown, test the simplest guess first (biggest, smallest, first, last, same colour), one at a time, and drop it when it fails.
+Never touch shops, purchases, advertisements, logins or chats.
 Trust results more than guesses. A move that changed nothing is useless: choose another.
 "over": true only if the picture says that the round is won or lost; then "do" is the move that starts a new round.
 
@@ -118,6 +140,13 @@ STUDY = """You are learning an unknown game by trying. This is the full record, 
 Think like a scientist. List the simple rules that could explain the results (biggest, smallest, first, last, a position, a colour, an order, what a move changes around it ...).
 Check every one of them against EVERY line of the record and throw out those that a single line contradicts. Work out for each line what exactly was chosen.
 Answer at the end with one JSON object only: {"rules":["<rules that fit every line>"],"wrong":["<guesses that the record rules out>"],"plan":"<what to do or test next, short>"}"""
+
+
+def in_words(move: list) -> str:
+    kind = move[0]
+    if kind == "key":
+        return "按 " + {"up": "↑", "down": "↓", "left": "←", "right": "→", "space": "空格", "enter": "回车"}.get(move[1], move[1].upper())
+    return {"click": "点一下", "right_click": "点右键", "drag": "拖动", "wait": "等一下"}[kind]
 
 
 def parse(raw: str) -> dict | None:
@@ -172,9 +201,13 @@ class AnyGame:
     """Plays one game. say(text) tells the user what it thinks; stop() is asked before every move."""
 
     def __init__(self, client, world: World, book: Notebook | None = None, *, tokens: int = COARSE, say: Callable[[str], None] = lambda text: None,
-                 stop: Callable[[], bool] = lambda: False, sleep: Callable[[float], None] = time.sleep, effort: str | None = "low"):
+                 stop: Callable[[], bool] = lambda: False,
+                 heard: Callable[[], list[str]] = lambda: [], sleep: Callable[[float], None] = time.sleep, effort: str | None = "low"):
         self.client, self.world, self.book, self.tokens = client, world, book or Notebook(), tokens
-        self.say, self.stop, self.sleep = say, stop, sleep
+        self.say, self.stop, self.heard, self.sleep = say, stop, heard, sleep
+        self.results: list[str] = []         # won | lost | unclear, one per round
+        self.again: list | None = None       # the move that starts a new round
+        self.count = 0
         self.memo, self.past = "", deque(maxlen=7)          # past: (what it saw, its move, what the move did)
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
         self.record: deque[str] = deque(maxlen=30)               # every move of this game, for studying
@@ -182,6 +215,8 @@ class AnyGame:
         self.dead: set[str] = set()          # moves that changed nothing in the present picture
         self.thinking_s: list[float] = []
         self.studied_s: list[float] = []
+        self.doubts = 0                      # times the calculated way did not do what it should
+        self.marks: set[tuple[int, int]] = set()                 # walk: where to go, also while something stands on it
 
     def _ask(self, prompt: str, picture: Image.Image, start: str, most: int) -> dict | None:
         image = encode_image(picture, max_tokens=self.tokens, min_tokens=min(200, self.tokens))
@@ -212,7 +247,10 @@ class AnyGame:
         data = self._ask(FIRST % (f'The user says about it: "{hint}".' if hint else ""), self.settled(), '{"name":"', 400) or {}
         b = self.book
         b.name, b.goal = b.name or str(data.get("name", ""))[:80], str(data.get("goal", ""))[:300]
-        b.kind = "live" if data.get("kind") == "live" else "turns"
+        b.kind = "live" if data.get("kind") == "live" and self._moves_by_itself() else "turns"
+        if data.get("family") in LEGENDS:
+            b.family, b.mine, b.falls = data["family"], str(data.get("mine", ""))[:20], data.get("falls") is True
+            b.need = data["need"] if type(data.get("need")) is int and 3 <= data["need"] <= 6 else 3
         for table in ("controls", "rules"):
             for line in data.get(table) or []:
                 b.add(table, line)
@@ -221,13 +259,32 @@ class AnyGame:
         self.say(f"这是{b.name}。目标：{b.goal}")
         return b
 
+    def _moves_by_itself(self, looks: int = 6) -> bool:
+        last, moved = self.world.look(), 0
+        for _ in range(looks):
+            self.sleep(0.25)
+            now = self.world.look()
+            moved, last = moved + (difference(last, now)[0] > MOVED), now
+        return moved >= looks - 1
+
+    def _told(self) -> None:
+        """What the user says meanwhile counts from the next move on."""
+        for text in self.heard():
+            self.book.add("rules", f"The user says: {text}")
+            self.memo = f"{self.memo} The user has just said: {text}"[-400:]
+            self.dead.clear()
+
     def study(self) -> None:
         """Nothing gets better: stop trying and think it through, once, over the whole record. Slow, without a picture."""
         self.poor = 0
         self.say("没有起色，停下来把前面的记录对一遍")
         t0 = time.monotonic()
-        r = self.client.chat([user_message(STUDY % (self.book.text(), "\n".join(self.record)))], max_tokens=1800,
-                             extra={"chat_template_kwargs": {"reasoning_effort": "medium"}})
+        ask, extra = user_message(STUDY % (self.book.text(), "\n".join(self.record))), {"chat_template_kwargs": {"reasoning_effort": "medium"}}
+        r = self.client.chat([ask], max_tokens=1000, extra=extra)
+        if '{"rules"' not in r.content:      # still thinking: now it has to say what it has got
+            start = r.content + '\n\nConclusion:\n{"rules":["'
+            r = self.client.chat([ask, {"role": "assistant", "content": start}], max_tokens=300, extra=extra)
+            r = SimpleNamespace(content=r.content if '{"rules"' in r.content else '{"rules":["' + r.content)
         self.studied_s.append(time.monotonic() - t0)
         data = parse(r.content[r.content.rfind('{"rules"'):] if '{"rules"' in r.content else r.content)
         if not data:
@@ -244,9 +301,14 @@ class AnyGame:
         """One move. Returns moved | nothing | over | stuck | stopped."""
         if self.stop():
             return "stopped"
+        self._told()
         if self.poor >= 4 and len(self.record) >= 5:
             self.study()
         before = self.settled()
+        if self.book.family in LEGENDS and self.doubts < 3:
+            how = self._calculated(before)
+            if how:
+                return how
         lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none yet"
         if self.dead:
             lines += "\nThese change nothing in this picture, do not choose them again: " + "; ".join(sorted(self.dead))
@@ -263,15 +325,13 @@ class AnyGame:
         if self.stop():
             return "stopped"
         if data.get("over") is True:
+            self.again = move
             self._round_ended(before)
-            if move:
-                self.world.do(move)
             return "over"
         if move is None or json.dumps(move) in self.dead:
             self.past.append((seen, json.dumps(data.get("do"), ensure_ascii=False), "not possible" if move is None else "did nothing before, not tried again"))
             return "nothing"
-        self.say(f"{str(data.get('think', ''))[:120]} → {move}")
-        self.world.do(move)
+        self._do(move, str(data.get("think", "")))
         happened = what_happened(before, self.settled())
         self.past.append((seen, json.dumps(move), happened))
         self.record.append(f"- saw: {seen} | did {json.dumps(move)} | {happened}")
@@ -281,27 +341,88 @@ class AnyGame:
         self.dead.clear()
         return "moved"
 
+    def _do(self, move: list, why: str = "") -> None:
+        self.count += 1
+        self.say(f"第 {self.count} 步：{in_words(move)}" + (f"（{why[:100]}）" if why else ""))
+        self.world.do(move)
+
+    # ------------------------------------------------------------ a board: the model copies it, the program calculates
+    def _calculated(self, before: Image.Image) -> str | None:
+        """None: no way found or the round is over; then the model has to think for itself."""
+        kind = self.book.family
+        mine = f"{self.book.mine or 'X'}" if kind == "line" else ""
+        data = self._ask(COPY % (LEGENDS[kind] % mine if mine else LEGENDS[kind], " The goal: " + self.book.goal if kind == "walk" else ""), before, '{"cols":', 700) or {}
+        board = solvers.even(data.get("board"))
+        if board is None or data.get("over") is True:
+            return None
+        if kind == "walk":
+            board = self._marked(board)
+        moves = self._worked_out(kind, board, data)
+        if not moves:
+            return None
+        done = 0
+        for move in moves[:6]:               # as far as nothing unexpected can happen, without looking closely every time
+            if self.stop():
+                return "stopped"
+            self._do(move)
+            after = self.settled()
+            happened = what_happened(before, after)
+            self.past.append(("calculated", json.dumps(move), happened))
+            if happened == "nothing changed":
+                self.doubts += 1
+                break
+            before, done = after, done + 1
+        return "moved" if done else "nothing"
+
+    def _worked_out(self, kind: str, board: list[list[str]], data: dict) -> list[list]:
+        if kind == "merge":
+            way = solvers.merge(board)
+            return [["key", way]] if way else []
+        if kind == "walk":
+            return [["key", k] for k in solvers.walk(board) or []]
+        places = solvers.lamps(board) or [] if kind == "lamps" else [p for p in [solvers.line(board, "X", self.book.need, self.book.falls)] if p]
+        ends = [data.get("first"), data.get("last")]
+        if not all(isinstance(e, list) and len(e) == 2 and all(isinstance(v, (int, float)) and 0 <= v <= 1000 for v in e) for e in ends):
+            return []
+        (x1, y1), (x2, y2), h, w = *ends, len(board), len(board[0])
+        return [["click", round(x1 + (x2 - x1) * x / max(1, w - 1)), round(y1 + (y2 - y1) * y / max(1, h - 1))] for x, y in places]
+
+    def _marked(self, board: list[list[str]]) -> list[list[str]]:
+        """What stands on a mark hides it: marks seen before are remembered."""
+        at = lambda *cs: {(x, y) for y, r in enumerate(board) for x, c in enumerate(r) if c in cs}  # noqa: E731
+        seen, boxes = at(".", "+", "*"), at("$", "*")
+        if boxes:
+            hidden = {p for p in self.marks - seen if p in at("@", "$")}
+            for x, y in hidden:
+                board[y][x] = {"@": "+", "$": "*"}[board[y][x]]
+            seen |= hidden
+        self.marks = seen
+        return board
+
     def _round_ended(self, picture: Image.Image) -> None:
         lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none"
         data = self._ask(AFTER % (self.book.text(), lines), picture, '{"result":"', 200) or {}
         self.book.rounds += 1
+        self.results.append(data.get("result") if data.get("result") in ("won", "lost") else "unclear")
         if data.get("lesson"):
             self.book.add("lessons", data["lesson"], 8)
         self.say(f"这一局结束：{ {'won': '赢了', 'lost': '输了'}.get(data.get('result'), '结果不清楚') }。记下：{data.get('lesson', '')}")
         self.past.clear()
         self.dead.clear()
-        self.memo, self.poor = "", 0
+        self.memo, self.poor, self.doubts, self.marks = "", 0, 0, set()
 
-    def play(self, moves: int = 50, rounds: int = 1) -> int:
-        """Returns the number of moves made. Ends after that many moves or rounds, or when it gets nowhere."""
-        self.learn()
-        made = useless = 0
-        for _ in range(moves):
+    def play(self, moves: int = 200, rounds: int = 1, seconds: float = 1800) -> str:
+        """Why it ended: over | stopped | stuck | nowhere (nothing it does changes anything) | long (moves or time used up)."""
+        useless, end = 0, time.monotonic() + seconds
+        while self.count < moves and time.monotonic() < end:
             how = self.move()
-            if how == "stopped" or how == "stuck":
-                break
-            made += how == "moved"
-            useless = 0 if how in ("moved", "over") else useless + 1
-            if useless >= 6 or (how == "over" and self.book.rounds >= rounds):
-                break
-        return made
+            if how in ("stopped", "stuck"):
+                return how
+            useless = useless + 1 if how == "nothing" else 0
+            if useless >= 6:
+                return "nowhere"
+            if how == "over":
+                if len(self.results) >= rounds or not self.again:
+                    return "over"
+                self._do(self.again)
+        return "long"

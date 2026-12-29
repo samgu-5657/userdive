@@ -1,0 +1,19 @@
+# What goes into the packages: requirements.txt with everything it needs, in exactly the versions that were tested.
+# tests/test_packaging.py checks that nothing of requirements.txt is missing here.
+httpx==0.29.0
+httpcore==1.0.9
+h11==0.16.0
+anyio==4.16.0
+idna==3.22
+certifi==2026.11.20
+typing_extensions==4.16.0
+pillow==13.0.0
+numpy==2.5.5
+mss==10.2.0
+comtypes==1.5.1 ; sys_platform == "win32"
+uiautomation==2.0.29 ; sys_platform == "win32"
+sherpa-onnx==2.0.4
+sherpa-onnx-core==2.0.4
+sounddevice==0.5.6
+cffi==2.1.1
+pycparser==3.12

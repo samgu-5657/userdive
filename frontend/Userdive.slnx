@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Userdive.App/Userdive.App.csproj" />
+    <Project Path="src/Userdive.Desktop/Userdive.Desktop.csproj" />
+    <Project Path="src/Userdive.Landing/Userdive.Landing.csproj" />
+    <Project Path="src/Userdive.Site/Userdive.Site.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Userdive.Tests/Userdive.Tests.csproj" />
+  </Folder>
+</Solution>

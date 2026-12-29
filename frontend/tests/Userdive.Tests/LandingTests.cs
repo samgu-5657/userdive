@@ -1,0 +1,79 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Userdive.Landing;
+
+namespace Userdive.Tests;
+
+public class LandingTests
+{
+    private static readonly Release Sample = Release.Parse("""
+        {"version":"0.1.0","files":[
+          {"system":"windows","name":"Userdive-0.1.0-windows-x64.msi","address":"https://github.com/samgu-5657/userdive/releases/download/v0.1.0/a.msi","size":125829120},
+          {"system":"macos","name":"Userdive-0.1.0-macos-arm64.dmg","address":"https://github.com/samgu-5657/userdive/releases/download/v0.1.0/b.dmg","size":125829120},
+          {"system":"macos","name":"Userdive-0.1.0-macos-x64.dmg","address":"https://github.com/samgu-5657/userdive/releases/download/v0.1.0/c.dmg","size":125829120},
+          {"system":"linux","name":"elsewhere","address":"https://example.com/d","size":1}]}
+        """)!;
+
+    private static LandingModel Model(string system, Release? release) => new(system, release, Changelog.Parse(Release.Read("CHANGELOG.md")!));
+
+    [AvaloniaTheory]
+    [InlineData("Landing", 1280, false), InlineData("Landing-night", 1280, true), InlineData("Landing-phone", 390, false)]
+    public void The_page_can_be_drawn(string name, int width, bool night)
+    {
+        var view = new LandingView { DataContext = Model("windows", night ? null : Sample) };
+        view.SetValue(App.Controls.Sprite.IsCalmProperty, true);
+        var window = new Window { Width = width, Height = 5600, Content = view, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, name);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, 1), InlineData(60, 900), InlineData(320, 568), InlineData(3840, 2160)]
+    public void No_size_breaks_the_page(int width, int height)
+    {
+        var window = new Window { Width = width, Height = height, Content = new LandingView { DataContext = Model("", null) } };
+        window.Show();
+        Pictures.Shoot(window, "Any");
+        window.Width = 1280;
+        Pictures.Shoot(window, "Any");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Visitors_are_offered_the_file_for_their_system()
+    {
+        Assert.Equal("下载 Windows 版", Model("windows", Sample).DownloadWord);
+        Assert.EndsWith("a.msi", Model("windows", Sample).DownloadAddress);
+        Assert.Equal("", Model("macos", Sample).DownloadAddress);            // two files: the visitor has to choose
+        Assert.Equal("", Model("", Sample).DownloadAddress);
+        Assert.Equal("第一版正在打包", Model("windows", null).DownloadWord);
+        Assert.DoesNotContain(Sample.Files, f => f.Name == "elsewhere");     // only files of this repository
+    }
+
+    [AvaloniaFact]
+    public void Every_character_of_the_changelog_can_be_drawn_in_the_browser()
+    {
+        // A browser lends its fonts to nobody: what the font of the page lacks would be an empty box.
+        foreach (var file in (string[])["NotoSansSC-Regular.ttf", "NotoSansSC-Bold.ttf"])
+        {
+            using var stream = AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Fonts/{file}"));
+            Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface("avares://Userdive.App/Assets/Fonts#Noto Sans SC",
+                weight: file.Contains("Bold") ? FontWeight.Bold : FontWeight.Normal), out var font));
+            var missing = Release.Read("CHANGELOG.md")!.EnumerateRunes().Where(r => r.Value > 32 && !font.CharacterToGlyphMap.ContainsGlyph(r.Value)).Distinct().ToList();
+            Assert.Empty(missing);
+        }
+    }
+
+    [Fact]
+    public void The_changelog_is_read()
+    {
+        var versions = Changelog.Parse("# x\n\n## [未发布]\n\n## [1.2.0] - 2027-01-02\n\n### 新增\n\n- 一**件**事，见[这里](https://a)\n  第二行\n- 又一件\n\n### 修复\n\n- 好了\n\n[1.2.0]: https://b\n");
+        var only = Assert.Single(versions);
+        Assert.Equal(("1.2.0", "2027-01-02"), (only.Title, only.Date));
+        Assert.Equal([new Change("新增", "一件事，见这里第二行"), new Change("新增", "又一件"), new Change("修复", "好了")], only.Changes);
+    }
+}

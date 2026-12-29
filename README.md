@@ -2,7 +2,9 @@
 
 用说话或打字指挥你的 Windows 电脑。模型、看图、听写和朗读**全部在你自己的电脑上运行**，不连任何云端服务。
 
-![主页](docs/images/home.png)
+![主页](docs/images/new-home.png)
+
+![小潜的表情](docs/images/new-moods.png)
 
 你可以这样说：
 
@@ -12,6 +14,16 @@
 - “网页上写的订单号是多少，告诉我”
 
 > 开发中，第一版（1.0）正在验收。它在自制的练习网页上测得比较充分，真实网站测得很少，请先别让它碰重要的东西。
+
+**[官网：先在网页里玩一下](https://samgu-5657.github.io/userdive/)**　·　**[下载](https://github.com/samgu-5657/userdive/releases)**　·　[更新日志](CHANGELOG.md)
+
+| 系统 | 安装包 | 能做什么 |
+|---|---|---|
+| Windows 11 | MSI | 全部功能 |
+| macOS 14 及以上 | DMG | 管理模型、聊天、看计划 |
+| Linux x86_64 | AppImage | 管理模型、聊天、看计划 |
+
+安装包自带 .NET 和 Python，不带模型；打开后的“指南”会一步步告诉你缺什么、放在哪里。没有签名，第一次打开时系统会提醒。
 
 ## 目录
 
@@ -28,6 +40,8 @@
 - [许可证](#许可证)
 
 ## 怎么打开和使用
+
+装了安装包的话，直接打开“桌面助手”，跟着“指南”做。下面说的是从源码运行的旧界面。
 
 第一次用，先双击 `install.cmd`：它装好运行环境，列出还缺哪些模型文件，并问你要不要在桌面放快捷方式。一步一步的说明见[使用说明](docs/USER_GUIDE.md)。在全新的电脑上从零安装还没有测过。
 
@@ -150,6 +164,7 @@
 
 ```text
 src/
+├── bridge/         让新界面（frontend/）接上主页背后的逻辑
 ├── app/            主页背后的逻辑：设置、模型文件、启停模型、会话、朗读
 ├── ui/             主页、悬浮小球、状态条、确认框
 ├── agent/          听懂指令、列计划、一步步执行并核对、出错换办法
@@ -159,6 +174,8 @@ src/
 ├── model_client/   连接本机的 llama-server，拒绝非本地地址
 ├── guard/  uia/  screen/   写入授权、Windows 控件信息、截图和坐标
 └── games/          扫雷、接金币
+frontend/           新界面和官网（Avalonia，C#），见 docs/FRONTEND.md
+packaging/          三个系统的安装包，见 docs/RELEASING.md
 practice/           自制的练习游戏
 scripts/            入口、实机测试和跑分（scripts/bench）
 tests/              单元测试，全部用假对象，不操作电脑

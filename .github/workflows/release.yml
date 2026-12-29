@@ -1,0 +1,48 @@
+# A tag vX.Y.Z makes a release: the text comes from CHANGELOG.md, the files from package.yml. docs/RELEASING.md
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ready:
+    name: Is the version written down everywhere?
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python packaging/changelog.py check "$GITHUB_REF_NAME"
+
+  packages:
+    needs: ready
+    uses: ./.github/workflows/package.yml
+
+  publish:
+    needs: packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: files
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd files && sha256sum Userdive-* | tee SHA256SUMS.txt)
+          [ "$(ls files/Userdive-* | wc -l)" = 4 ] || { echo "::error::four files were expected"; exit 1; }
+          python packaging/changelog.py notes "${GITHUB_REF_NAME#v}" > notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "桌面助手 ${GITHUB_REF_NAME#v}" --notes-file notes.md

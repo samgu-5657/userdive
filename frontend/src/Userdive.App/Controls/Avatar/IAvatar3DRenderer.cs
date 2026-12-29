@@ -16,7 +16,11 @@ public sealed record AvatarFrameRequest(
     int Width,
     int Height,
     int Loud,
-    bool IsNight);
+    bool IsNight)
+{
+    /// <summary>Who asks. Two figures of the same size are still two: each moves by itself and keeps its own pictures.</summary>
+    public object? Slot { get; init; }
+}
 
 /// <summary>
 /// Pluggable 3D rendering backend injected by desktop hosts (MonoGame on .NET 10).
@@ -35,4 +39,10 @@ public interface IAvatar3DRenderer : IDisposable
 
     /// <summary>Renders one transparent premultiplied RGBA frame. Returns false to trigger Live2D fallback for that frame.</summary>
     bool TryRender(AvatarFrameRequest request, out AvatarFrame frame);
+
+    /// <summary>The first picture for this figure is on its way: better nothing for a moment than another figure that jumps into this one.</summary>
+    bool IsComing(AvatarFrameRequest request) => false;
+
+    /// <summary>There is a newer picture, or 3D has just turned out to be impossible. Comes from any thread.</summary>
+    event Action? FrameReady { add { } remove { } }
 }

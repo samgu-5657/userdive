@@ -5,6 +5,8 @@
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
   <ItemGroup>
+    <!-- compiled from Avatar.fx by hand, so that nobody needs the shader compiler to build: tools/avatar/README.md -->
+    <EmbeddedResource Include="Shaders/Avatar.mgfx" LogicalName="Avatar.mgfx" />
     <InternalsVisibleTo Include="Userdive.Tests" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
     <ProjectReference Include="../Userdive.App/Userdive.App.csproj" />

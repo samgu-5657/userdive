@@ -71,6 +71,18 @@ public sealed class AvatarConfig
         _ => (DefaultHairColor, DefaultAccentColor, DefaultEyeColor),
     };
 
+    /// <summary>The two colours of the cloth. They follow from the outfit and are not written down: both ways of drawing know the outfit.</summary>
+    public static (string Main, string Second) ClothForOutfit(string outfitId) => outfitId switch
+    {
+        "spray" => ("#3E63C6", "#7CC4F2"),
+        "cloud" => ("#5C7FD0", "#B9D8F7"),
+        "star" => ("#2A2560", "#7F86E8"),
+        "blossom" => ("#8A6FC4", "#F2B8D6"),
+        "shell" => ("#4F58B8", "#A9C6F5"),
+        "snow" => ("#5A6592", "#C3D0F0"),
+        _ => ("#27305F", "#6FA8EC"),
+    };
+
     /// <summary>Written manually (no reflection) to stay WebAssembly / IsTrimmable safe.</summary>
     public string ToJson()
     {

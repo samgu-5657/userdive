@@ -21,6 +21,9 @@ public static class AvatarPipeline
     }
 
     public static event Action? Changed;
+    /// <summary>A newer picture is there for somebody. Comes from the drawing thread.</summary>
+    public static event Action? FrameReady;
+    private static void Ready() => FrameReady?.Invoke();
 
     public static IAvatar3DRenderer? Renderer3D
     {
@@ -30,7 +33,9 @@ public static class AvatarPipeline
             lock (Gate)
             {
                 if (ReferenceEquals(_renderer, value)) return;
+                if (_renderer is not null) _renderer.FrameReady -= Ready;
                 _renderer = value;
+                if (value is not null) value.FrameReady += Ready;
             }
             Changed?.Invoke();
         }
@@ -169,6 +174,13 @@ public static class AvatarPipeline
         return r.TryRender(request, out frame) && frame.IsValid;
     }
 
+    public static bool IsComing(AvatarFrameRequest request)
+    {
+        IAvatar3DRenderer? r;
+        lock (Gate) r = _mode == AvatarRenderMode.Live2D ? null : _renderer;
+        return r?.IsComing(request) ?? false;
+    }
+
     /// <summary>Builds a frame request for one Figure instance using either its own outfit override or the shared config.</summary>
     public static AvatarFrameRequest BuildRequest(
         string part,
@@ -178,7 +190,8 @@ public static class AvatarPipeline
         int width,
         int height,
         int loud,
-        bool isNight)
+        bool isNight,
+        object? slot = null)
     {
         var cfg = Config;
         if (!string.IsNullOrEmpty(outfitOverride))
@@ -199,7 +212,7 @@ public static class AvatarPipeline
             width,
             height,
             loud,
-            isNight);
+            isNight) { Slot = slot };
     }
 
     private static void SyncFromWardrobe()

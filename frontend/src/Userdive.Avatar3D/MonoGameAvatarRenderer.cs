@@ -1,411 +1,167 @@
-using System.Collections.Concurrent;
-using Microsoft.Xna.Framework;
+using System.Diagnostics;
 using Microsoft.Xna.Framework.Graphics;
-using Userdive.App.Controls;
 using Userdive.App.Controls.Avatar;
 
 namespace Userdive.Avatar3D;
 
 /// <summary>
-/// Offscreen MonoGame (DesktopGL, .NET 10) renderer implementing IAvatar3DRenderer.
-/// Renders full.vrm/bust.vrm (or .glb) inside a hidden GraphicsDevice with stylized
-/// Live2D-like cel shading, soft rim lighting, and an inverted-hull outline pass.
-/// All OpenGL/MonoGame calls run on a dedicated single render thread.
+/// Draws the avatar with MonoGame into a picture that Avalonia then shows. Nobody waits for it: whoever asks gets the newest picture there
+/// is, and is told by FrameReady when there is a better one. Every figure on the screen has its own motion and its own pictures.
 /// </summary>
 public sealed class MonoGameAvatarRenderer : IAvatar3DRenderer
 {
-    private readonly string _assetRoot;
-    private readonly GpuProbeResult _probe;
-    private readonly BlockingCollection<RenderJob> _jobs = new();
-    private readonly Dictionary<string, LoadedAvatarModel> _models = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (string Key, AvatarFrame Frame)> _cache = new(StringComparer.Ordinal);
-    private Thread? _worker;
-    private volatile bool _disposed;
-    private volatile bool _gpuAvailable;
-    private string _backendName;
-    private string _fallbackReason;
+    private sealed class Figure
+    {
+        public AvatarFrameRequest Wanted = null!;
+        public bool Queued;
+        public AvatarFrame Frame;
+        public string Drawn = "", FirstAsked = "";
+        public long AskedAt = Stopwatch.GetTimestamp();
+        public readonly byte[][] Pixels = new byte[4][];
+        public int Next;
+        public AvatarMotion? Motion;
+        public int Failures;
+    }
 
+    private readonly string _assetRoot;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<object, Figure> _figures = [];
+    private readonly Dictionary<string, AvatarScene?> _scenes = new(StringComparer.OrdinalIgnoreCase);
+    private AvatarPainter? _painter;
+    private volatile bool _disposed, _available;
+    private volatile string _name = "MonoGame DesktopGL", _reason;
+    private int _failures;
+
+    /// <param name="assetRoot">Where assets/avatar lies: beside the program, not among the data of the user.</param>
     public MonoGameAvatarRenderer(string? assetRoot = null)
     {
         _assetRoot = assetRoot ?? AppContext.BaseDirectory;
-        _probe = GpuProbe.Check();
-        _gpuAvailable = _probe.Available;
-        _backendName = _probe.Available ? $"MonoGame DesktopGL / {_probe.AdapterName}" : "MonoGame DesktopGL";
-        _fallbackReason = _probe.Reason;
-        if (_gpuAvailable)
+        var may = GpuProbe.Check();
+        (_available, _reason) = (may.Available, may.Reason);
+        if (!may.Available) return;
+        DrawingThread.Do(device =>
         {
-            _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Userdive.Avatar3D.Render" };
-            _worker.Start();
-        }
+            if (device is null) { GiveUp(DrawingThread.Trouble); return; }
+            var found = GpuProbe.Judge(device.Adapter?.Description);
+            _name = $"MonoGame DesktopGL / {found.AdapterName}";
+            if (!found.Available) { GiveUp(found.Reason); return; }
+            try { _painter = new AvatarPainter(device); }
+            catch (Exception e) { GiveUp($"着色器无法载入：{e.Message}"); return; }
+            IsReady = true;
+            FrameReady?.Invoke();
+        });
     }
 
-    public bool IsGpuAvailable => _gpuAvailable && !_disposed;
-    public string BackendName => _backendName;
-    public string FallbackReason => _fallbackReason;
+    public event Action? FrameReady;
+    /// <summary>The device is there. Before that IsGpuAvailable is a hope.</summary>
+    public bool IsReady { get; private set; }
+    public bool IsGpuAvailable => _available && !_disposed;
+    public string BackendName => _name;
+    public string FallbackReason => _reason;
+    /// <summary>For pictures and tests: wait for the picture that was asked for.</summary>
+    public bool Waits { get; set; }
+    /// <summary>How long the last picture took on the drawing thread.</summary>
+    public double LastMilliseconds { get; private set; }
 
     public bool TryRender(AvatarFrameRequest request, out AvatarFrame frame)
     {
         frame = default;
         if (!IsGpuAvailable || request.Width <= 0 || request.Height <= 0) return false;
-
-        var cacheKey = BuildCacheKey(request);
-        lock (_cache)
+        var key = Key(request);
+        Figure f;
+        bool ask;
+        lock (_gate)
         {
-            if (_cache.TryGetValue(SlotKey(request), out var cached) && cached.Key == cacheKey)
-            {
-                frame = cached.Frame;
-                return frame.IsValid;
-            }
+            var slot = request.Slot ?? $"{request.Variant}|{request.FaceCrop}|{request.Width}x{request.Height}|{request.Config.OutfitId}";
+            if (!_figures.TryGetValue(slot, out f!)) _figures[slot] = f = new Figure();
+            (f.Wanted, f.AskedAt) = (request, Stopwatch.GetTimestamp());
+            ask = !f.Queued && f.Drawn != key;
+            if (ask) f.Queued = true;
+            if (_figures.Count > 24) Forget();
         }
-
-        var job = new RenderJob(request);
-        if (_jobs.IsAddingCompleted) return false;
-        try { _jobs.Add(job); }
-        catch (InvalidOperationException) { return false; }
-
-        if (!job.Done.Wait(TimeSpan.FromSeconds(2)) || !job.Success)
-            return false;
-
-        frame = job.Frame;
-        lock (_cache) _cache[SlotKey(request)] = (cacheKey, frame);
+        if (ask)
+        {
+            using var done = Waits ? new ManualResetEventSlim() : null;
+            DrawingThread.Do(_ => { try { Draw(f); } finally { done?.Set(); } });
+            done?.Wait(TimeSpan.FromSeconds(20));
+        }
+        lock (_gate) frame = f.Frame;
         return frame.IsValid;
+    }
+
+    /// <summary>The first picture is on its way. Until it is there nothing is shown rather than another figure for a moment.</summary>
+    public bool IsComing(AvatarFrameRequest request)
+    {
+        lock (_gate) return IsGpuAvailable && request.Slot is { } s && _figures.TryGetValue(s, out var f) && !f.Frame.IsValid && f.Failures == 0;
     }
 
     public string ResolveModelPath(AvatarConfig config, AvatarVariant variant)
     {
-        var configured = config.ModelPathFor(variant);
+        var own = config.ModelPathFor(variant);
         var candidates = new List<string>();
-        if (!string.IsNullOrWhiteSpace(configured))
+        if (!string.IsNullOrWhiteSpace(own))
         {
-            candidates.Add(Path.IsPathRooted(configured) ? configured : Path.Combine(_assetRoot, configured));
-            candidates.Add(Path.ChangeExtension(candidates[^1], ".glb"));
+            var path = Path.IsPathRooted(own) ? own : Path.Combine(_assetRoot, own);
+            candidates.AddRange([path, Path.ChangeExtension(path, ".glb")]);
         }
-        var stem = variant.FileStem();
-        candidates.Add(Path.Combine(_assetRoot, "assets", "avatar", $"{stem}.vrm"));
-        candidates.Add(Path.Combine(_assetRoot, "assets", "avatar", $"{stem}.glb"));
-        foreach (var c in candidates)
-            if (File.Exists(c)) return c;
-        return candidates[0];
+        foreach (var kind in (string[])[".vrm", ".glb"]) candidates.Add(Path.Combine(_assetRoot, "assets", "avatar", variant.FileStem() + kind));
+        return candidates.Find(File.Exists) ?? candidates[0];
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        _jobs.CompleteAdding();
-        _worker?.Join(TimeSpan.FromSeconds(1));
-        _jobs.Dispose();
+        if (_painter is null && _scenes.Count == 0) return;
+        DrawingThread.Do(_ =>
+        {
+            foreach (var s in _scenes.Values) s?.Dispose();
+            _scenes.Clear();
+            _painter?.Dispose();
+            _painter = null;
+        });
     }
 
-    private void WorkerLoop()
+    private void Draw(Figure f)
     {
-        GameWindow? hostWindow = null;
-        GraphicsDevice? device = null;
-        BasicEffect? effect = null;
-        RenderTarget2D? target = null;
-        var gpuMeshes = new Dictionary<string, List<GpuMesh>>(StringComparer.OrdinalIgnoreCase);
-
+        AvatarFrameRequest r;
+        lock (_gate) (r, f.Queued) = (f.Wanted, false);
+        if (_disposed || _painter is not { } painter || !_available) return;
+        var began = Stopwatch.GetTimestamp();
         try
         {
-            using var game = new HiddenHostGame();
-            hostWindow = game.Window;
-            device = game.GraphicsDevice;
-            if (device is null)
-            {
-                MarkUnavailable("无法创建 MonoGame 图形设备");
-                return;
-            }
-            _backendName = $"MonoGame DesktopGL / {device.Adapter?.Description ?? _probe.AdapterName}";
-            effect = new BasicEffect(device)
-            {
-                TextureEnabled = false,
-                VertexColorEnabled = false,
-                LightingEnabled = true,
-                PreferPerPixelLighting = true,
-            };
-
-            foreach (var job in _jobs.GetConsumingEnumerable())
-            {
-                if (_disposed) break;
-                try
-                {
-                    var req = job.Request;
-                    var path = ResolveModelPath(req.Config, req.Variant);
-                    if (!gpuMeshes.TryGetValue(path, out var meshes))
-                    {
-                        var loaded = LoadModelCached(path);
-                        if (loaded is null)
-                        {
-                            job.Complete(false, default);
-                            continue;
-                        }
-                        meshes = UploadMeshes(device, loaded);
-                        gpuMeshes[path] = meshes;
-                    }
-
-                    if (target is null || target.Width != req.Width || target.Height != req.Height)
-                    {
-                        target?.Dispose();
-                        target = new RenderTarget2D(device, req.Width, req.Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
-                    }
-
-                    var model = _models[path];
-                    RenderFrame(device, effect, target, model, meshes, req);
-                    var raw = new Color[req.Width * req.Height];
-                    target.GetData(raw);
-                    var rgba = ToPremultipliedRgba(raw);
-                    job.Complete(true, new AvatarFrame(req.Width, req.Height, rgba));
-                }
-                catch (Exception e)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Avatar3D frame error: {e.Message}");
-                    job.Complete(false, default);
-                }
-            }
+            var path = ResolveModelPath(r.Config, r.Variant);
+            if (!_scenes.TryGetValue(path, out var scene))
+                _scenes[path] = scene = VrmModelLoader.TryLoad(path) is { } model ? new AvatarScene(painter.Device, model) : null;
+            if (scene is null) throw new FileNotFoundException("找不到或读不懂形象模型", path);
+            if (f.Motion?.Model != scene.Model) f.Motion = new AvatarMotion(scene.Model);
+            f.Motion.Go(r.Pose, r.Look);
+            var pixels = f.Pixels[f.Next] is { } p && p.Length == r.Width * r.Height * 4 ? p : f.Pixels[f.Next] = new byte[r.Width * r.Height * 4];
+            f.Next = (f.Next + 1) % f.Pixels.Length;              // the newest ones may still be on their way to the screen
+            painter.Paint(scene, f.Motion, r, pixels);
+            lock (_gate) (f.Frame, f.Drawn, f.Failures) = (new AvatarFrame(r.Width, r.Height, pixels), Key(r), 0);
+            _failures = 0;
         }
         catch (Exception e)
         {
-            MarkUnavailable($"3D 渲染设备初始化失败：{e.Message}");
-            while (_jobs.TryTake(out var pending)) pending.Complete(false, default);
+            lock (_gate) (f.Failures, f.Frame) = (f.Failures + 1, default);
+            if (++_failures >= 5 || e is FileNotFoundException) GiveUp(e is FileNotFoundException x ? $"{x.Message}（{Path.GetFileName(x.FileName)}）" : $"3D 渲染出错：{e.Message}");
         }
-        finally
-        {
-            foreach (var list in gpuMeshes.Values)
-                foreach (var m in list)
-                    m.Dispose();
-            target?.Dispose();
-            effect?.Dispose();
-            _ = hostWindow;
-        }
+        LastMilliseconds = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+        FrameReady?.Invoke();
     }
 
-    private void MarkUnavailable(string reason)
+    private void GiveUp(string reason)
     {
-        _gpuAvailable = false;
-        _fallbackReason = reason;
+        (_reason, _available) = (reason, false);
+        FrameReady?.Invoke();
     }
 
-    private LoadedAvatarModel? LoadModelCached(string path)
+    private void Forget()
     {
-        if (_models.TryGetValue(path, out var existing)) return existing;
-        var loaded = VrmModelLoader.TryLoad(path);
-        if (loaded is not null) _models[path] = loaded;
-        return loaded;
+        foreach (var old in _figures.Where(f => Stopwatch.GetElapsedTime(f.Value.AskedAt).TotalSeconds > 20 && !f.Value.Queued).Select(f => f.Key).ToArray()) _figures.Remove(old);
     }
 
-    private static List<GpuMesh> UploadMeshes(GraphicsDevice device, LoadedAvatarModel model)
-    {
-        var list = new List<GpuMesh>(model.Primitives.Count);
-        var outlineThickness = MathF.Max(0.002f, model.Size.Y * 0.0032f);
-        foreach (var prim in model.Primitives)
-        {
-            var verts = new VertexPositionNormalTexture[prim.Positions.Length];
-            var outlineVerts = new VertexPositionNormalTexture[prim.Positions.Length];
-            var min = new Vector3(float.MaxValue);
-            var max = new Vector3(float.MinValue);
-            for (var i = 0; i < verts.Length; i++)
-            {
-                var pos = prim.Positions[i];
-                var norm = prim.Normals[i];
-                verts[i] = new VertexPositionNormalTexture(pos, norm, prim.TexCoords[i]);
-                outlineVerts[i] = new VertexPositionNormalTexture(pos + norm * outlineThickness, norm, prim.TexCoords[i]);
-                min = Vector3.Min(min, pos);
-                max = Vector3.Max(max, pos);
-            }
-            var vb = new VertexBuffer(device, VertexPositionNormalTexture.VertexDeclaration, verts.Length, BufferUsage.WriteOnly);
-            vb.SetData(verts);
-            var ovb = new VertexBuffer(device, VertexPositionNormalTexture.VertexDeclaration, outlineVerts.Length, BufferUsage.WriteOnly);
-            ovb.SetData(outlineVerts);
-            var ib = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, prim.Indices.Length, BufferUsage.WriteOnly);
-            ib.SetData(prim.Indices);
-            list.Add(new GpuMesh(prim.Role, prim.BaseColor, (min + max) * 0.5f, vb, ovb, ib, prim.Indices.Length / 3));
-        }
-        return list;
-    }
-
-    private static void RenderFrame(
-        GraphicsDevice device,
-        BasicEffect effect,
-        RenderTarget2D target,
-        LoadedAvatarModel model,
-        List<GpuMesh> meshes,
-        AvatarFrameRequest req)
-    {
-        device.SetRenderTarget(target);
-        device.Clear(Color.Transparent);
-        device.DepthStencilState = DepthStencilState.Default;
-        device.BlendState = BlendState.Opaque;
-
-        var (view, proj) = AvatarCamera.Build(model, req.Variant, req.FaceCrop, req.Width, req.Height);
-        var p = req.Pose;
-        var yaw = p.Look.X * 0.22f + MathF.Sin(p.Time * 0.65f) * 0.025f * p.Life;
-        var pitch = p.Look.Y * 0.14f;
-        var roll = p.Tilt * 0.7f;
-        var bob = MathF.Sin(p.Time * 1.7f) * 0.012f * p.Life + p.Hop * 0.18f;
-        var pivot = model.Center;
-        var world = Matrix.CreateTranslation(-pivot)
-                  * Matrix.CreateFromYawPitchRoll(yaw, pitch, roll)
-                  * Matrix.CreateTranslation(pivot + new Vector3(0f, bob, 0f));
-
-        // Stylized soft 3-point lighting matching Live2D brightness and Userdive's #5B4BFF accent rim.
-        var night = req.IsNight ? 0.85f : 1.0f;
-        effect.View = view;
-        effect.Projection = proj;
-        effect.World = world;
-        effect.AmbientLightColor = new Vector3(0.58f, 0.59f, 0.68f) * night;
-        effect.DirectionalLight0.Enabled = true;
-        effect.DirectionalLight0.Direction = Vector3.Normalize(new Vector3(-0.35f, -0.45f, -0.82f));
-        effect.DirectionalLight0.DiffuseColor = new Vector3(0.42f, 0.40f, 0.46f) * night;
-        effect.DirectionalLight0.SpecularColor = new Vector3(0.10f, 0.10f, 0.16f);
-        effect.DirectionalLight1.Enabled = true;
-        effect.DirectionalLight1.Direction = Vector3.Normalize(new Vector3(0.65f, 0.25f, -0.4f));
-        effect.DirectionalLight1.DiffuseColor = new Vector3(0.18f, 0.20f, 0.30f);
-        effect.DirectionalLight2.Enabled = true;
-        effect.DirectionalLight2.Direction = Vector3.Normalize(new Vector3(0.0f, 0.35f, 0.9f));
-        effect.DirectionalLight2.DiffuseColor = new Vector3(0.28f, 0.24f, 0.72f) * (req.IsNight ? 0.8f : 0.35f);
-
-        var hairColor = AvatarCamera.ParseHex(req.Config.HairColorHex, new Color(123, 120, 216));
-        var accentColor = AvatarCamera.ParseHex(req.Config.AccentColorHex, new Color(91, 75, 255));
-        var skinColor = AvatarCamera.ParseHex(req.Config.SkinColorHex, new Color(255, 242, 236));
-        var eyeColor = AvatarCamera.ParseHex(req.Config.EyeColorHex, new Color(92, 104, 226));
-
-        // Pass 1: normal-extruded inverted-hull outline for crisp 2D/Live2D silhouette clarity.
-        device.RasterizerState = RasterizerState.CullClockwise;
-        var prevAmbient = effect.AmbientLightColor;
-        effect.LightingEnabled = false;
-        effect.DiffuseColor = new Vector3(0.086f, 0.106f, 0.20f); // #161B33 ink outline
-        effect.World = world;
-        foreach (var mesh in meshes)
-        {
-            if (mesh.Role is "eyes" or "mouth") continue;
-            DrawMesh(device, effect, mesh, useOutline: true);
-        }
-
-        // Pass 2: cel-inspired lit body pass.
-        device.RasterizerState = RasterizerState.CullCounterClockwise;
-        effect.LightingEnabled = true;
-        effect.AmbientLightColor = prevAmbient;
-        effect.World = world;
-        foreach (var mesh in meshes)
-        {
-            var tint = mesh.Role switch
-            {
-                "hair" => hairColor.ToVector3(),
-                "accent" => accentColor.ToVector3(),
-                "skin" => skinColor.ToVector3(),
-                "eyes" => eyeColor.ToVector3(),
-                _ => new Vector3(mesh.BaseColor.X, mesh.BaseColor.Y, mesh.BaseColor.Z),
-            };
-            var localWorld = world;
-            if (mesh.Role == "eyes" && p.Blink > 0.05f)
-            {
-                var scaleY = MathF.Max(0.12f, 1f - p.Blink * 0.88f);
-                localWorld = Matrix.CreateTranslation(-mesh.BoundsCenter)
-                           * Matrix.CreateScale(1f, scaleY, 1f)
-                           * Matrix.CreateTranslation(mesh.BoundsCenter)
-                           * world;
-            }
-            else if (mesh.Role == "mouth" && p.Talk > 0.05f)
-            {
-                var scaleY = 1f + p.Talk * 1.4f;
-                localWorld = Matrix.CreateTranslation(-mesh.BoundsCenter)
-                           * Matrix.CreateScale(1f, scaleY, 1f)
-                           * Matrix.CreateTranslation(mesh.BoundsCenter)
-                           * world;
-            }
-            effect.World = localWorld;
-            effect.DiffuseColor = tint;
-            DrawMesh(device, effect, mesh, useOutline: false);
-        }
-        device.SetRenderTarget(null);
-    }
-
-    private static void DrawMesh(GraphicsDevice device, BasicEffect effect, GpuMesh mesh, bool useOutline)
-    {
-        device.SetVertexBuffer(useOutline ? mesh.OutlineVertices : mesh.Vertices);
-        device.Indices = mesh.Indices;
-        foreach (var pass in effect.CurrentTechnique.Passes)
-        {
-            pass.Apply();
-            device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, mesh.PrimitiveCount);
-        }
-    }
-
-    private static byte[] ToPremultipliedRgba(Color[] colors)
-    {
-        var bytes = new byte[colors.Length * 4];
-        for (var i = 0; i < colors.Length; i++)
-        {
-            var c = colors[i];
-            var a = c.A;
-            var at = i * 4;
-            bytes[at] = (byte)(c.R * a / 255);
-            bytes[at + 1] = (byte)(c.G * a / 255);
-            bytes[at + 2] = (byte)(c.B * a / 255);
-            bytes[at + 3] = a;
-        }
-        return bytes;
-    }
-
-    private static string SlotKey(AvatarFrameRequest req) =>
-        $"{req.Variant}|{(req.FaceCrop ? 1 : 0)}|{req.Width}x{req.Height}";
-
-    private static string BuildCacheKey(AvatarFrameRequest req) =>
-        $"{req.Config.OutfitId}|{req.Config.HairColorHex}|{req.Config.AccentColorHex}|{req.Config.SkinColorHex}|{req.Config.EyeColorHex}|{req.Look}|{req.IsNight}|{req.Pose.Look.X:F2},{req.Pose.Look.Y:F2}|{req.Pose.Blink:F2}|{req.Pose.Talk:F2}|{req.Pose.Hop:F2}|{req.Pose.Time:F1}";
-
-    private sealed class GpuMesh(string role, Vector4 baseColor, Vector3 boundsCenter, VertexBuffer vertices, VertexBuffer outlineVertices, IndexBuffer indices, int primitiveCount) : IDisposable
-    {
-        public string Role { get; } = role;
-        public Vector4 BaseColor { get; } = baseColor;
-        public Vector3 BoundsCenter { get; } = boundsCenter;
-        public VertexBuffer Vertices { get; } = vertices;
-        public VertexBuffer OutlineVertices { get; } = outlineVertices;
-        public IndexBuffer Indices { get; } = indices;
-        public int PrimitiveCount { get; } = primitiveCount;
-        public void Dispose()
-        {
-            Vertices.Dispose();
-            OutlineVertices.Dispose();
-            Indices.Dispose();
-        }
-    }
-
-    private sealed class RenderJob(AvatarFrameRequest request)
-    {
-        public AvatarFrameRequest Request { get; } = request;
-        public ManualResetEventSlim Done { get; } = new(false);
-        public bool Success { get; private set; }
-        public AvatarFrame Frame { get; private set; }
-
-        public void Complete(bool ok, AvatarFrame frame)
-        {
-            Success = ok;
-            Frame = frame;
-            Done.Set();
-        }
-    }
-
-    private sealed class HiddenHostGame : Game
-    {
-        private readonly GraphicsDeviceManager _gdm;
-
-        public HiddenHostGame()
-        {
-            _gdm = new GraphicsDeviceManager(this)
-            {
-                PreferredBackBufferWidth = 64,
-                PreferredBackBufferHeight = 64,
-                GraphicsProfile = GraphicsProfile.HiDef,
-                PreferMultiSampling = true,
-            };
-            Window.IsBorderless = true;
-            RunOneFrame();
-        }
-
-        protected override void Initialize()
-        {
-            base.Initialize();
-            SuppressDraw();
-        }
-    }
+    private static string Key(AvatarFrameRequest r) =>
+        $"{r.Width}x{r.Height}|{r.Variant}|{r.FaceCrop}|{r.Look}|{r.IsNight}|{r.Pose}|{r.Config.OutfitId}|{r.Config.HairColorHex}|{r.Config.AccentColorHex}|{r.Config.SkinColorHex}|{r.Config.EyeColorHex}|{r.Config.FullModelPath}|{r.Config.BustModelPath}|{string.Join(',', r.Config.Parts.Select(p => p.Key + "=" + p.Value))}";
 }

@@ -87,6 +87,7 @@ public sealed class Figure : Control
         base.OnAttachedToVisualTree(e);
         Wardrobe.Changed += InvalidateVisual;
         AvatarPipeline.Changed += InvalidateVisual;
+        AvatarPipeline.FrameReady += Fresh;
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(PointerMovedEvent, Moved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         (_shown, _before) = (Look, Look);
@@ -98,6 +99,7 @@ public sealed class Figure : Control
         base.OnDetachedFromVisualTree(e);
         Wardrobe.Changed -= InvalidateVisual;
         AvatarPipeline.Changed -= InvalidateVisual;
+        AvatarPipeline.FrameReady -= Fresh;
         _top?.RemoveHandler(PointerMovedEvent, Moved);
         _top = null;
         _timer.Stop();
@@ -121,6 +123,21 @@ public sealed class Figure : Control
         if (IsCalm || Still is not null || _top is null) _timer.Stop(); else _timer.Start();
         InvalidateVisual();
     }
+
+    /// <summary>A picture of the 3D figure is ready. Whoever moves asks for it in any case; one who stands still has to be told, and once is enough.</summary>
+    private void Fresh()
+    {
+        if (_told) return;
+        _told = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _told = false;
+            if (!_timer.IsEnabled || !_seen3D) InvalidateVisual();
+        }, DispatcherPriority.Render);
+    }
+
+    private volatile bool _told;
+    private bool _seen3D;
 
     private void Turn(string face)
     {
@@ -240,12 +257,13 @@ public sealed class Figure : Control
                 var pxW = Math.Clamp((int)Math.Round(size.Width * scalePx), 32, 1024);
                 var pxH = Math.Clamp((int)Math.Round(size.Height * scalePx), 32, 1024);
                 var isNight = Ground.R + Ground.G + Ground.B < 256;
-                var req = AvatarPipeline.BuildRequest(Part, Outfit, moves ? _shown : Look, pose, pxW, pxH, Loud, isNight);
-                if (AvatarPipeline.TryRender3D(req, out var frame))
+                var req = AvatarPipeline.BuildRequest(Part, Outfit, moves ? _shown : Look, pose, pxW, pxH, Loud, isNight, this);
+                if (_seen3D = AvatarPipeline.TryRender3D(req, out var frame))
                 {
                     c.Custom(new Avatar3DDrawOp(place, frame, fades));
                     return;
                 }
+                if (AvatarPipeline.IsComing(req)) return;
             }
             c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
         }

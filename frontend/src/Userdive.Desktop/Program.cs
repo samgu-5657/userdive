@@ -64,7 +64,7 @@ internal sealed class DesktopApp(bool checking) : Application
         var places = Places.Find();
         if (checking) places = places with { Data = Path.Combine(Path.GetTempPath(), $"userdive-check-{Environment.ProcessId}") };
         var taste = Taste.Load(Path.Combine(places.Data, "config", "front.json"));
-        var avatarRenderer = new MonoGameAvatarRenderer(places.Data);
+        var avatarRenderer = new MonoGameAvatarRenderer();        // the models lie beside the program, in every installation
         AvatarPipeline.Renderer3D = avatarRenderer;
         AvatarPipeline.Mode = AvatarModeNames.FromStorage(taste.AvatarMode);
         if (taste.Avatar is not null) AvatarPipeline.ApplyConfig(taste.Avatar);
@@ -74,6 +74,7 @@ internal sealed class DesktopApp(bool checking) : Application
         (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit) = (taste.Night, taste.Calm, Wardrobe.Find(taste.Outfit));
         desk.Settings.AvatarMode = AvatarPipeline.Mode;
         desk.Settings.RefreshAvatarStatus();
+        avatarRenderer.FrameReady += () => Dispatcher.UIThread.Post(desk.Settings.RefreshAvatarStatus, DispatcherPriority.Background);
         RequestedThemeVariant = taste.Night ? ThemeVariant.Dark : ThemeVariant.Light;
         desk.Settings.PropertyChanged += (_, e) =>
         {

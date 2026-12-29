@@ -20,4 +20,7 @@
     <ProjectReference Include="../Userdive.App/Userdive.App.csproj" />
     <ProjectReference Include="../Userdive.Avatar3D/Userdive.Avatar3D.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../../assets/avatar/**/*.vrm;../../../assets/avatar/**/*.glb;../../../assets/avatar/*.json" CopyToOutputDirectory="PreserveNewest" Link="assets/avatar/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

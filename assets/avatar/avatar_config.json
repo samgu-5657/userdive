@@ -1,0 +1,13 @@
+{
+  "outfit_id": "tide",
+  "hair_color": "#7B78D8",
+  "accent_color": "#5B4BFF",
+  "skin_color": "#FFF2EC",
+  "eye_color": "#5C68E2",
+  "full_model": "assets/avatar/full.vrm",
+  "bust_model": "assets/avatar/bust.vrm",
+  "parts": {
+    "hair": "long_wave_01",
+    "accessory": "shell_pearl_pin"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "Lingxi (Userdive)",
+  "license": "MIT",
+  "sourceEditor": "https://github.com/M3-org/CharacterStudio",
+  "editorLicense": "MIT",
+  "vrmSpecVersion": "1.0",
+  "defaultMeta": {
+    "authors": ["Userdive Contributors"],
+    "copyrightInformation": "Copyright (c) 2026 Userdive Contributors (MIT License)",
+    "licenseUrl": "https://opensource.org/licenses/MIT",
+    "avatarPermission": "everyone",
+    "commercialUsage": "personalProfit",
+    "creditNotation": "unnecessary",
+    "allowRedistribution": true,
+    "modification": "allowModificationRedistribution"
+  },
+  "variants": {
+    "full": {
+      "description": "全身模型（主页、官网主视觉与换装预览）",
+      "outputVrm": "assets/avatar/full.vrm",
+      "outputGlb": "assets/avatar/full.glb",
+      "includedTraits": ["body", "head", "hair", "eyes", "mouth", "capelet", "skirt", "legs", "boots", "accessory"]
+    },
+    "bust": {
+      "description": "上半身模型（悬浮球、确认框、导航/语音条头像、指南/记忆/设置缩略图）",
+      "outputVrm": "assets/avatar/bust.vrm",
+      "outputGlb": "assets/avatar/bust.glb",
+      "includedTraits": ["head", "hair", "eyes", "mouth", "capelet", "upper_torso", "accessory"]
+    }
+  },
+  "colorPresets": {
+    "tide":    { "label": "初汐", "hair": "#7B78D8", "accent": "#5B4BFF", "eye": "#5C68E2" },
+    "spray":   { "label": "浪花", "hair": "#6E8EE6", "accent": "#4F6BFF", "eye": "#477AE6" },
+    "cloud":   { "label": "云海", "hair": "#8AA7EE", "accent": "#5B6DFF", "eye": "#5A89E8" },
+    "star":    { "label": "星澜", "hair": "#6C5BD8", "accent": "#5B4BFF", "eye": "#6855E8" },
+    "blossom": { "label": "落樱", "hair": "#C5A7E8", "accent": "#7A62F5", "eye": "#7B6BE0" },
+    "shell":   { "label": "晴贝", "hair": "#9889DF", "accent": "#6254F0", "eye": "#6971DF" },
+    "snow":    { "label": "暮雪", "hair": "#B3BAE8", "accent": "#5E6CE0", "eye": "#6E7CE0" }
+  },
+  "modularTraits": [
+    { "id": "hair", "label": "发型", "supportsCustomGlb": true, "supportsCustomTexture": true },
+    { "id": "outfit", "label": "衣装", "supportsCustomGlb": true, "supportsCustomTexture": true },
+    { "id": "accessory", "label": "发饰/贝壳珍珠", "supportsCustomGlb": true, "supportsCustomTexture": true },
+    { "id": "eyes", "label": "眼瞳", "supportsCustomGlb": false, "supportsCustomTexture": true }
+  ],
+  "optimizer": {
+    "mergeSkinnedMeshes": true,
+    "atlasTextures": false,
+    "autoCullHiddenFaces": true,
+    "note": "性能预算充裕，默认保留高分辨率独立贴图以获得更细腻光照；导出时可按需开启合批。"
+  }
+}

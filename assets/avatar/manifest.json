@@ -1,0 +1,40 @@
+{
+  "license": "MIT",
+  "variants": {
+    "full": {
+      "vrm": "full.vrm",
+      "glb": "full.glb",
+      "vertices": 8660,
+      "triangles": 15392,
+      "parts": [
+        "HeadSkin",
+        "Eyes",
+        "Mouth",
+        "Hair",
+        "AccentShellRibbon",
+        "OutfitUpper",
+        "OutfitSkirt",
+        "Legs",
+        "AccentBoots"
+      ],
+      "vrm_bytes": 470752,
+      "glb_bytes": 470140
+    },
+    "bust": {
+      "vrm": "bust.vrm",
+      "glb": "bust.glb",
+      "vertices": 7579,
+      "triangles": 13584,
+      "parts": [
+        "HeadSkin",
+        "Eyes",
+        "Mouth",
+        "Hair",
+        "AccentShellRibbon",
+        "OutfitUpper"
+      ],
+      "vrm_bytes": 411812,
+      "glb_bytes": 411200
+    }
+  }
+}

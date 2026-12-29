@@ -212,6 +212,15 @@ class Trail:
         return again + (f"Already done here, it did not get you there: {'; '.join(tried[-6:])}. Choose something else.\n" if tried else "\n")
 
 
+MORE = re.compile(r"[和跟与及、，,；;。]|再|然后|接着|并|还|都|全|所有|另外|顺便|除了|之后|以后|\b(and|then|also|all|both|after)\b", re.I)
+
+
+def only_this(words: str, switch: str) -> bool:
+    """The user named this very switch and asked for nothing besides. In doubt no: then the mind looks once more."""
+    plain = lambda t: re.sub(r"\W", "", t).lower()  # noqa: E731
+    return len(plain(switch)) > 1 and plain(switch) in plain(words) and not MORE.search(words.strip().rstrip("。.!！"))
+
+
 class Mind:
     def __init__(self, client, *, max_tokens: int = 220, effort: str | None = "low"):
         self.client, self.max_tokens = client, max_tokens
@@ -304,7 +313,8 @@ class Mind:
                 if name == "done":
                     return Outcome("unsure", f"看起来做到了：{words}（这是我看屏幕判断的，请看一眼）")
                 return failed(words or "在这里做不到")
-            says, act = self._move(hands, wanted, name, args, {c.number: c for c in [*items, *tabs] if c.number is not None})
+            by = {c.number: c for c in [*items, *tabs] if c.number is not None}
+            says, act = self._move(hands, wanted, name, args, by)
             hands.progress(f"第 {i} 步：{says}")
             r = act()
             if r.status == "refused":
@@ -319,6 +329,9 @@ class Mind:
             if name in ("click", "look", "press", "scroll", "search", "open"):                 # not what was written
                 trail.move(page, says)
             verified = r.message if name == "set" and r.status == "done" else ""
+            if verified and only_this(ctx.words, by[args[0]].name):       # read back, and nothing else was asked for
+                hands.moves, hands.arrived = [m for _, m in trail.path], title
+                return Outcome("done", verified)
             stuck = stuck + 1 if (name, args) == last and (r.status != "done" or name != "scroll") else 0       # also if it "works" each time
             last = (name, args)
             if stuck >= SAME:

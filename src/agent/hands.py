@@ -360,7 +360,7 @@ class Hands:
         if state in ("on", "off", "partly on") and wanted in ("on", "off"):
             if state == wanted:
                 return Outcome("done", f"{what}本来就是{'开' if wanted == 'on' else '关'}着的")
-            r = self._click({"target": element["name"] or "这个开关", "control": element})
+            r = self._click({"target": element["name"] or "这个开关", "control": element, "until": lambda: now() == wanted})
             if r.status == "failed":
                 return r
             return Outcome("done", f"{what}已{'打开' if wanted == 'on' else '关掉'}") if self._wait(lambda: now() == wanted, 4.0) else \
@@ -1127,7 +1127,8 @@ class Hands:
         if name and "instead" not in found and name not in wanted and wanted.removesuffix("按钮").strip() not in name:
             extra.append(f"上面写的是{quoted(found['name'].strip())}")          # found by its looks: say what it really was
         note = "".join(f"（{x}）" for x in extra)
-        if not self._wait(lambda: self._changed(found["before"], self._state(hwnd), found["point"]), 3.0):
+        reached = s.get("until", lambda: False)                      # a switch that turns looks the same to _changed
+        if not self._wait(lambda: reached() or self._changed(found["before"], self._state(hwnd), found["point"]), 3.0):
             return Outcome("unsure", f"已点击{quoted(target)}，但没有看到界面变化{note}")
         new = {name for _, name, _, _ in self._state(hwnd)[1]} - {name for _, name, _, _ in found["before"][1]}
         problem = next((n for n in sorted(new, key=len) if PROBLEM.search(n) and len(n) <= 120), None)

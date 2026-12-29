@@ -575,7 +575,7 @@ def test_the_mind_sees_states_and_sets_them(thinking, monkeypatch):
     r = thinking(["x"], *moves(["set", 1, "off"], ["done", "关了"]))
     states(r, monkeypatch, "蓝牙", "Button", "on", lambda s, n: "off")
     monkeypatch.setattr(r.hands, "settled", lambda *a: None)
-    assert see(r, "关掉蓝牙").status == "done" and "1 button 蓝牙 [on]" in r.model.asked[0] and "“蓝牙”已关掉" in r.model.asked[1] and "[off]" in r.model.asked[1]
+    assert see(r, "关掉蓝牙，然后看看还连着什么").status == "done" and "1 button 蓝牙 [on]" in r.model.asked[0] and "“蓝牙”已关掉" in r.model.asked[1] and "[off]" in r.model.asked[1]
 
 
 def test_reminders_and_screenshots(rig, tmp_path):  # noqa: F811
@@ -619,3 +619,28 @@ def test_a_settings_window_in_front_is_not_waited_for_as_if_it_were_new(rig, mon
     assert r.hands._launch("颜色", "颜色", 4.0, "设置").status == "done" and waited == [1.5, 1.5]                         # it was that page already
     seen["title"] = "记事本"
     assert r.hands._launch("颜色", "颜色", 4.0, "设置").status == "unsure" and waited[-1] == 4.0
+
+
+def test_one_switch_that_was_read_back_needs_no_second_look(thinking, monkeypatch):
+    r = thinking(["x"], *moves(["set", 1, "off"]))
+    states(r, monkeypatch, "蓝牙", "Button", "on", lambda s, n: "off")
+    monkeypatch.setattr(r.hands, "settled", lambda *a: None)
+    assert see(r, "帮我把蓝牙关了") == Outcome("done", "“蓝牙”已关掉") and len(r.model.asked) == 1
+
+
+@pytest.mark.parametrize("words,switch,alone", [
+    ("把透明效果关掉", "透明效果", True), ("把透明效果关掉。", "透明效果", True), ("turn off Bluetooth", "Bluetooth", True),
+    ("把蓝牙和 WLAN 关了", "蓝牙", False), ("关掉蓝牙，再打开飞行模式", "蓝牙", False), ("把通知都关了", "通知", False),
+    ("连上我的手机热点", "WLAN", False), ("开一下护眼那个", "夜间模式", False), ("关掉", "", False)])
+def test_when_a_switch_was_all_that_was_asked(words, switch, alone):
+    from agent.mind import only_this
+    assert only_this(words, switch) is alone
+
+
+def test_a_click_ends_as_soon_as_its_switch_has_turned(rig, env, monkeypatch):  # noqa: F811
+    import time
+    r = rig(["保存"])
+    monkeypatch.setattr(r.hands, "_changed", lambda *a: False)
+    began = time.monotonic()
+    assert r.hands._click({"target": "保存", "until": lambda: True}).status == "done" and clicks(env) > 0
+    assert time.monotonic() - began < 2.5

@@ -31,7 +31,7 @@ public sealed partial class DeskModel : ObservableObject
     public string[] Ideas { get; } = ["打开记事本，写上明天下午三点开会，然后保存", "把网页上的会议时间抄到记事本里", "改成深色模式"];
 
     // ---------------------------------------------------------------- what is shown
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHome), nameof(IsModels), nameof(IsMemory), nameof(IsSettings), nameof(IsGuide))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHome), nameof(IsModels), nameof(IsMemory), nameof(IsSettings), nameof(IsGuide), nameof(PageWord))]
     public partial Page Page { get; set; }
 
     [ObservableProperty] public partial string Draft { get; set; } = "";
@@ -92,6 +92,7 @@ public sealed partial class DeskModel : ObservableObject
     public bool IsMemory => Page == Page.Memory;
     public bool IsSettings => Page == Page.Settings;
     public bool IsGuide => Page == Page.Guide;
+    public string PageWord => Page switch { Page.Models => "模型", Page.Memory => "记忆", Page.Settings => "设置", Page.Guide => "指南", _ => "主页" };
     public bool IsVoice => Mode == "voice";
     public bool IsType => Mode == "type";
     public bool IsPlan => Mode == "plan";

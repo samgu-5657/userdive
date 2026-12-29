@@ -45,6 +45,7 @@ public static class Wardrobe
 
     private static readonly Dictionary<string, SKImage> Pictures = [];
     private static readonly Lock Reading = new();
+    private static readonly Dictionary<string, Relief> Reliefs = [];
     private static Outfit _worn = All[0];
 
     /// <summary>What she wears now, everywhere.</summary>
@@ -61,9 +62,21 @@ public static class Wardrobe
 
     public static event Action? Changed;
 
+    /// <summary>How near each part of her is; made by packaging/depth.py.</summary>
+    internal static Relief Depth(Outfit outfit)
+    {
+        lock (Reading)
+        {
+            if (Reliefs.TryGetValue(outfit.Id, out var known)) return known;
+            using var stream = AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Portrait/{outfit.Id}/depth.png"));
+            using var picture = SKBitmap.Decode(stream);
+            return Reliefs[outfit.Id] = new Relief(picture);
+        }
+    }
+
     public static Outfit Find(string? id) => Array.Find(All, o => o.Id == id) ?? All[0];
 
-    /// <summary>name: figure, blink, a mood, or small, the bust for a row of thumbnails: seven whole figures at once fill the memory of the
+    /// <summary>name: figure, a mood, or small, the bust for a row of thumbnails: seven whole figures at once fill the memory of the
     /// graphics card that Avalonia allows itself, and then every picture is sent there again for every frame. Read when it is needed for the first time, in whatever thread that is.</summary>
     public static SKImage Picture(Outfit outfit, string name)
     {
@@ -76,5 +89,29 @@ public static class Wardrobe
             using var packed = SKImage.FromEncodedData(data);
             return Pictures[path] = packed.ToRasterImage(true);        // unpacked once, not for every frame
         }
+    }
+}
+
+/// <summary>A coarse map of a figure: 0 is far behind, 1 is nearest. One value for every 8 pixels, and smooth in between.</summary>
+internal sealed class Relief
+{
+    private const float Step = 8;
+    private readonly float[] _near;
+    private readonly int _w, _h;
+
+    public Relief(SKBitmap picture)
+    {
+        (_w, _h) = (picture.Width, picture.Height);
+        _near = new float[_w * _h];
+        for (var y = 0; y < _h; y++) for (var x = 0; x < _w; x++) _near[y * _w + x] = picture.GetPixel(x, y).Red / 255f;
+    }
+
+    public float At(float x, float y)
+    {
+        x = Math.Clamp(x / Step - 0.5f, 0, _w - 1.001f);
+        y = Math.Clamp(y / Step - 0.5f, 0, _h - 1.001f);
+        int i = (int)x, j = (int)y, n = j * _w + i;
+        float u = x - i, v = y - j;
+        return (_near[n] * (1 - u) + _near[n + 1] * u) * (1 - v) + (_near[n + _w] * (1 - u) + _near[n + _w + 1] * u) * v;
     }
 }

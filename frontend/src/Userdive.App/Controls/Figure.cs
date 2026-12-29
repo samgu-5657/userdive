@@ -168,8 +168,16 @@ public sealed class Figure : Control
             _hairSpeed += (-_speed * 9 - _hair * 60 - _hairSpeed * 4.6) * d;
             _hair += _hairSpeed * d;
         }
-        if (now > _blinkAt + 0.2) _blinkAt = now + (_chance.NextDouble() < 0.18 ? 0.12 : 1.8 + _chance.NextDouble() * 3.6);
+        if (now > _blinkAt + 0.26) _blinkAt = now + (_chance.NextDouble() < 0.1 ? 0.1 : 2.6 + _chance.NextDouble() * 3.8);
         InvalidateVisual();
+    }
+
+    /// <summary>A lid falls quickly, stays shut for a moment and rises more slowly. t: seconds since it began to fall.</summary>
+    private static double Lid(double t)
+    {
+        var part = t < 0.07 ? t / 0.07 : t < 0.11 ? 1 : 1 - (t - 0.11) / 0.13;
+        part = Math.Clamp(part, 0, 1);
+        return part * part * (3 - 2 * part);
     }
 
     private Pose Now_()
@@ -180,7 +188,7 @@ public sealed class Figure : Control
         if (now - _hoppedAt is >= 0 and < 0.75 and var h)
             hop = h < 0.1 ? -0.025 * Math.Sin(h / 0.1 * Math.PI) : h < 0.45 ? 0.028 * Math.Sin((h - 0.1) / 0.35 * Math.PI) : -0.018 * Math.Sin((h - 0.45) / 0.3 * Math.PI) * (1 - (h - 0.45) / 0.3);
         var open = _shown is "off" or "listening" or "thinking" or "acting" or "ask" or "halted";
-        var blink = open && now > _blinkAt ? Math.Clamp(1.6 - Math.Abs((now - _blinkAt) / 0.085 - 1.1) * 1.5, 0, 1) : 0;
+        var blink = open && now > _blinkAt ? Lid(now - _blinkAt) : 0;
         var talk = _shown == "speaking" ? Math.Max(0, Math.Sin(now * 11) * 0.6 + Math.Sin(now * 7.3) * 0.5) : 0;
         var tilt = _shown switch { "ask" => 0.075, "thinking" => -0.04, "speaking" => Math.Sin(now * 3.4) * 0.028, "gone" => 0.06, _ => 0 };
         return new Pose((float)now, life, new((float)_look.X, (float)_look.Y), new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.4, 1.4)),
@@ -243,12 +251,53 @@ public sealed class Figure : Control
             using (c.PushGeometryClip(new EllipseGeometry(place))) Puppet(false);
             c.DrawEllipse(null, new Pen(new SolidColorBrush(Accent), 2), place.Center, r - 0.5, r - 0.5);
         }
-        else Puppet(Part != "full");
+        else if (Part == "full")
+        {
+            Ground_(c, place, pose);
+            Pearls(c, place, pose, front: false);
+            Puppet(false);
+            Pearls(c, place, pose, front: true);
+        }
+        else Puppet(true);
         if (Part == "ball" || Part != "full" && size.Width >= 60) Sign(c, place, t);
         else if (Part == "full" && Look == "listening")                              // the only one that also tells how loud it is
             Sign(c, new Rect(place.X + (worn.FaceAt.X - 200) * scale, place.Y + (worn.FaceAt.Y - 188) * scale, 400 * scale, 400 * scale), t);
 
         void Puppet(bool fades) => c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
+    }
+
+    /// <summary>The shadow at her feet: she stands on something. Away from the light she looks to, and smaller while she is in the air.</summary>
+    private void Ground_(DrawingContext c, Rect place, Pose pose)
+    {
+        var size = 1 - Math.Max(0, pose.Hop) * 4;
+        var brush = new RadialGradientBrush { GradientStops = { new GradientStop(new Color(70, Ink.R, Ink.G, Ink.B), 0), new GradientStop(new Color(26, Ink.R, Ink.G, Ink.B), 0.55), new GradientStop(new Color(0, Ink.R, Ink.G, Ink.B), 1) } };
+        c.DrawEllipse(brush, null, new Point(place.Center.X - pose.Look.X * place.Width * 0.018, place.Bottom - place.Height * 0.022), place.Width * 0.3 * size, place.Height * 0.021 * size);
+    }
+
+    // x and y in parts of the picture, size in parts of its width, and how fast it rises
+    private static readonly (double X, double Y, double Size, double Rise)[] Behind =
+        [(0.06, 0.62, 0.012, 0.010), (0.13, 0.22, 0.016, 0.013), (0.24, 0.08, 0.009, 0.011), (0.80, 0.10, 0.013, 0.012), (0.93, 0.34, 0.017, 0.009), (0.97, 0.70, 0.010, 0.014)];
+    private static readonly (double X, double Y, double Size, double Rise)[] Before =
+        [(0.03, 0.40, 0.021, 0.020), (0.16, 0.86, 0.027, 0.017), (0.90, 0.55, 0.024, 0.021), (0.78, 0.93, 0.018, 0.024)];
+
+    /// <summary>Pearls in the air. Those in front move with the look much more than she does, those behind her the other way: that is what depth looks like.</summary>
+    private void Pearls(DrawingContext c, Rect place, Pose pose, bool front)
+    {
+        foreach (var (x, y, size, rise) in front ? Before : Behind)
+        {
+            var high = (y - pose.Time * rise) % 1;
+            if (high < 0) high += 1;
+            var seen = Math.Clamp(Math.Min(high, 1 - high) * 8, 0, 1) * (front ? 0.9 : 0.5);       // they come and go softly
+            var way = front ? 0.055 : -0.02;
+            var at = new Point(place.X + (x + pose.Look.X * way + Wave(pose.Time, 7, x) * 0.012) * place.Width, place.Y + (high + pose.Look.Y * way * 0.5) * place.Height);
+            var r = size * place.Width;
+            var skin = new RadialGradientBrush
+            {
+                GradientOrigin = new RelativePoint(0.32, 0.3, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(new Color(255, 0xE3, 0xE1, 0xFD), 0.55), new GradientStop(new Color(255, (byte)((Accent.R + 510) / 3), (byte)((Accent.G + 510) / 3), 255), 1) },
+            };
+            using (c.PushOpacity(seen)) c.DrawEllipse(skin, null, at, r, r);
+        }
     }
 
     /// <summary>Beside her head, for small sizes: the face alone would be too small to read.</summary>

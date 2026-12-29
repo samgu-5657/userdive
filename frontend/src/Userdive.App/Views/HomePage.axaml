@@ -122,7 +122,7 @@
       <ScrollViewer.OpacityMask>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0.94" Color="Black" /><GradientStop Offset="1" Color="Transparent" /></LinearGradientBrush>
       </ScrollViewer.OpacityMask>
-      <ItemsControl ItemsSource="{Binding Talk}" MaxWidth="760" Margin="24,20,16,40">
+      <ItemsControl ItemsSource="{Binding Talk}" MaxWidth="900" Margin="24,20,16,40">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -159,7 +159,7 @@
     </Border>
 
     <!-- where one speaks to it: floats above the conversation, which shines through -->
-    <StackPanel VerticalAlignment="Bottom" MaxWidth="940" Margin="24,0,24,20" Spacing="10">
+    <StackPanel VerticalAlignment="Bottom" MaxWidth="1500" Margin="24,0,24,20" Spacing="10">
       <StackPanel Orientation="Horizontal" Spacing="14">
         <StackPanel Orientation="Horizontal">
           <Button Classes="pearl" Classes.on="{Binding IsVoice}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="voice" Tag="用说的"

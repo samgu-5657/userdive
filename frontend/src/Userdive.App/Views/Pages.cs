@@ -3,11 +3,14 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Userdive.App.Controls;
 using Userdive.App.Models;
 using Page = Userdive.App.Models.Page;
@@ -19,10 +22,35 @@ public partial class MainView : UserControl
 {
     private readonly Dictionary<Page, Control> _pages = [];
     private readonly TransitioningContentControl _shown;
+    private readonly Button _me;
+    private readonly Border _way;
+    private IDisposable? _later;
+    private bool _held;                          // opened by a click: it stays until the next one, wherever the mouse goes
 
     public MainView()
     {
         AvaloniaXamlLoader.Load(this);
+        _me = this.FindControl<Button>("Me")!;
+        _way = this.FindControl<Border>("Way")!;
+        foreach (var part in (Control[])[_me, _way])
+        {
+            part.PointerEntered += (_, e) => { if (e.Pointer.Type == PointerType.Mouse) Unfold(true); };
+            part.PointerExited += (_, _) => { if (!_held) Unfold(false, 280); };              // a moment to get from one to the other
+        }
+        _me.Click += (_, _) => { _held = !_held; Unfold(_held); };
+        _way.AddHandler(Button.ClickEvent, (_, e) =>
+        {
+            if (e.Source is ToggleButton) return;                                          // day and night: one may want to look
+            _held = false;
+            Unfold(false, 120);
+        });
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!_held || e.Source is Visual at && (_way.IsVisualAncestorOf(at) || _me.IsVisualAncestorOf(at) || at == _way || at == _me)) return;
+            _held = false;
+            Unfold(false);
+        }, RoutingStrategies.Tunnel);
+        KeyDown += (_, e) => { if (e.Key == Key.Escape && _way.IsVisible) { _held = false; Unfold(false); } };
         _shown = this.FindControl<TransitioningContentControl>("Pages")!;
         DataContextChanged += (_, _) =>
         {
@@ -34,10 +62,30 @@ public partial class MainView : UserControl
         };
     }
 
+    public bool IsWayOpen => _way.IsVisible && _way.Opacity > 0;
+
+    /// <summary>Lets the way around come out from under her picture, or go back, perhaps after a moment.</summary>
+    private void Unfold(bool open, int after = 0)
+    {
+        _later?.Dispose();
+        _later = null;
+        if (after > 0) _later = DispatcherTimer.RunOnce(() => Unfold(open), TimeSpan.FromMilliseconds(after));
+        else if (open)
+        {
+            _way.IsVisible = true;
+            (_way.Opacity, _way.RenderTransform) = (1, TransformOperations.Parse("translateY(0px)"));
+        }
+        else
+        {
+            (_way.Opacity, _way.RenderTransform) = (0, TransformOperations.Parse("translateY(-10px)"));
+            _later = DispatcherTimer.RunOnce(() => _way.IsVisible = false, TimeSpan.FromMilliseconds(170));
+        }
+    }
+
     /// <summary>Room for the buttons of the window at the right end of the bar, or at the left end of the page.</summary>
     public void LeaveRoom(double right, double top = 0)
     {
-        this.FindControl<DockPanel>("Bar")!.Margin = new Thickness(18, 14, 18 + right, 0);
+        this.FindControl<DockPanel>("Bar")!.Margin = new Thickness(150, 14, 18 + right, 0);
         if (top > 0) Padding = new Thickness(0, top, 0, 0);
     }
 

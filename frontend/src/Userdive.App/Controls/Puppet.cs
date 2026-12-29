@@ -24,6 +24,7 @@ public readonly record struct Pose(float Time, float Life, SKPoint Look, SKPoint
 /// </summary>
 internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, string look, float part, Pose pose, bool fades) : ICustomDrawOperation
 {
+    private readonly Relief _relief = Wardrobe.Depth(worn);
     private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     public Rect Bounds => place.Inflate(new Thickness(place.Width * 0.12, place.Height * 0.12));
@@ -42,7 +43,6 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         bool had = Has(before), has = Has(look);
         if (part < 1 && had) Draw(canvas, before, worn.FaceRect, has ? 1 : 1 - part);
         if (has) Draw(canvas, look, worn.FaceRect, part);
-        if (pose.Blink > 0) Draw(canvas, "blink", worn.FaceRect, pose.Blink);
     }
 
     private static bool Has(string mood) => Array.IndexOf(Wardrobe.Moods, mood) >= 0;
@@ -50,7 +50,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
     private void Draw(SKCanvas canvas, string name, Rect area, float opacity)
     {
         var picture = Wardrobe.Picture(worn, name);
-        var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X), Lines(area.Y, area.Bottom, worn.FaceAt.Y));
+        var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X, pose.Blink > 0), Lines(area.Y, area.Bottom, worn.FaceAt.Y, pose.Blink > 0));
         int w = xs.Count, h = ys.Count;
         var (points, texture, colors) = (new SKPoint[w * h], new SKPoint[w * h], new SKColor[w * h]);
         var (dx, dy) = name == "figure" ? (0f, 0f) : ((float)area.X, (float)area.Y);
@@ -85,14 +85,14 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         canvas.DrawVertices(net, SKBlendMode.Modulate, paint);
     }
 
-    /// <summary>The lines of the net: every 7 pixels near the face, every 34 elsewhere.</summary>
-    private static List<float> Lines(double from, double to, double face)
+    /// <summary>The lines of the net: every 7 pixels near the face, every 22 elsewhere.</summary>
+    private static List<float> Lines(double from, double to, double face, bool fine)
     {
         var lines = new List<float> { (float)from };
         while (lines[^1] < to - 0.01)
         {
             var near = Math.Abs(lines[^1] - face) < 96;
-            var next = lines[^1] + (near ? 7f : 34f);
+            var next = lines[^1] + (!near ? 22f : fine && Math.Abs(lines[^1] - face) < 68 ? 3f : 7f);
             if (!near && lines[^1] < face && next > face - 92) next = (float)Math.Max(lines[^1] + 1, face - 92);
             lines.Add((float)Math.Min(next, to));
         }
@@ -117,9 +117,18 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         {
             foreach (var eye in (ReadOnlySpan<Point>)[eyes.Left, eyes.Right])
             {
-                float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y, near = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.7f), 11, 22);
-                x += pose.Look.X * 2.6f * near;
-                y += pose.Look.Y * 1.5f * near;
+                float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y;
+                if (pose.Blink > 0)
+                {
+                    // The lid comes down: the lashes keep their shape, the open eye below them closes, the skin just above them stretches.
+                    const float low = 11, open = -8, lashes = -17, skin = -30;
+                    const float way = (low - open) * 0.97f;
+                    var down = ey >= low ? 0 : ey >= open ? (low - ey) * 0.97f : ey >= lashes ? way : ey > skin ? way * (ey - skin) / (lashes - skin) : 0;
+                    y += down * pose.Blink * Soft(MathF.Abs(ex), 19, 31);
+                }
+                var iris = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.7f), 11, 22);
+                x += pose.Look.X * 2.6f * iris;
+                y += pose.Look.Y * 1.5f * iris;
             }
         }
         if (pose.Talk > 0)
@@ -128,19 +137,22 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             y += (my + 5) * pose.Talk * 0.4f * Soft(MathF.Sqrt(mx * mx * 0.6f + my * my), 5, 22);
         }
 
-        // She leans from the waist: head, neck and shoulders go together, and nothing is pulled off the body.
-        var up = Math.Clamp((430 - oy) / 480, 0, 1);
-        var lean = up * up * (3 - 2 * up);
-        x += pose.Look.X * 6.5f * lean;
-        y += pose.Look.Y * 2.5f * lean;
+        // She turns: what is near goes with the look, what is far behind goes the other way, and the feet stay where they are.
+        // The head as a whole hardly leaves its place, so it is not pulled off the body.
+        var up = Math.Clamp((900 - oy) / 900, 0, 1);
+        var turn = 0.25f + 0.75f * up * up * (3 - 2 * up);
+        var near = _relief.At(p.X, p.Y) - 0.52f;
+        x += pose.Look.X * 22 * near * turn;
+        y += pose.Look.Y * 12 * near * turn;
+        // and she leans a very little into it
+        var bow = Math.Clamp((430 - oy) / 480, 0, 1);
+        var lean = bow * bow * (3 - 2 * bow);
+        x += pose.Look.X * 2.5f * lean;
+        y += pose.Look.Y * 1.2f * lean;
         var tilt = (pose.Tilt * 0.6f + pose.Look.X * 0.012f + MathF.Sin(t * 0.9f) * 0.008f * life) * lean;
         float nx = x - fx, ny = y - (fy + 210);
         x += -ny * tilt;
         y += nx * tilt;
-        // the face a very little more than the hair around it: enough for the eye to see a turn
-        var front = Soft(MathF.Sqrt(ox * ox * 0.9f + oy * oy), 30, 110);
-        x += pose.Look.X * 2.4f * front;
-        y += pose.Look.Y * 1.8f * front;
 
         // breath: the chest rises, the shoulders with it
         var breath = MathF.Sin(t * 1.7f) * life;
@@ -151,11 +163,11 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         // hair and cloth: the further out and down, the freer
         var free = Math.Clamp((MathF.Abs(ox) - 85) / 230, 0, 1) * Math.Clamp((oy + 40) / 260, 0, 1);
         var side = ox < 0 ? 0f : 1.4f;
-        x += (MathF.Sin(t * 1.35f - p.Y * 0.0105f + side) * 9f * life + pose.Lag.X * 24) * free;
-        y += (MathF.Cos(t * 1.1f - p.Y * 0.008f + side) * 4f * life + pose.Lag.Y * 12) * free;
+        x += ((MathF.Sin(t * 1.35f - p.Y * 0.014f + side) * 5f + MathF.Sin(t * 2.1f - p.Y * 0.031f + p.X * 0.013f + side) * 3f) * life + pose.Lag.X * 24) * free;
+        y += (MathF.Cos(t * 1.2f - p.X * 0.012f + side) * 3.5f * life + pose.Lag.Y * 12) * free;
         var skirt = Math.Clamp((oy - 330) / 420, 0, 1) * (1 - 0.8f * Soft(MathF.Abs(ox), 30, 110) * Math.Clamp((oy - 800) / 60, 0, 1));
-        x += (MathF.Sin(t * 1.05f + p.X * 0.006f - p.Y * 0.004f) * 8f * life + pose.Lag.X * 18) * skirt;
-        y += MathF.Sin(t * 1.3f + p.X * 0.012f) * 2.4f * life * skirt;
+        x += ((MathF.Sin(t * 1.05f + p.X * 0.009f - p.Y * 0.006f) * 4.5f + MathF.Sin(t * 1.7f + p.X * 0.021f - p.Y * 0.011f) * 2f) * life + pose.Lag.X * 18) * skirt;
+        y += MathF.Sin(t * 1.3f + p.X * 0.019f) * 3f * life * skirt;
 
         // the one lock that never lies down
         var lock_ = Math.Clamp((-oy - 112) / 70, 0, 1) * Soft(MathF.Abs(ox), 40, 170);

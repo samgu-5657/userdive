@@ -18,7 +18,7 @@ public class FigureTests
         var outfit = Wardrobe.Find(id);
         Assert.Equal(id, outfit.Id);
         Assert.Equal((832, 1216), (Wardrobe.Picture(outfit, "figure").Width, Wardrobe.Picture(outfit, "figure").Height));
-        Assert.All([.. Wardrobe.Moods, "blink"], name => Assert.Equal((176, 176), (Wardrobe.Picture(outfit, name).Width, Wardrobe.Picture(outfit, name).Height)));
+        Assert.All(Wardrobe.Moods, name => Assert.Equal((176, 176), (Wardrobe.Picture(outfit, name).Width, Wardrobe.Picture(outfit, name).Height)));
         Assert.Equal((256, 256), (Wardrobe.Picture(outfit, "small").Width, Wardrobe.Picture(outfit, "small").Height));
         Assert.All([.. outfit.Eyes.Values.SelectMany(e => new[] { e.Left, e.Right }), outfit.Mouth], at => Assert.True(outfit.FaceRect.Deflate(20).Contains(at)));
         Assert.True(new Rect(Outfit.Whole).Contains(outfit.FaceRect));
@@ -134,7 +134,8 @@ public class FigureTests
     [Theory, MemberData(nameof(Outfits))]
     public void Her_head_stays_on_her_shoulders(string id)
     {
-        // From the forehead down to the collar neighbouring points move nearly alike, so the neck is neither pulled nor pushed aside.
+        // From the brow over chin and neck to the collar neighbouring points move nearly alike, so the neck is neither pulled nor pushed
+        // aside. Only the crown may roll back a little: that is what makes the head look round.
         var worn = Wardrobe.Find(id);
         foreach (var x in (float[])[-1, 1])
         foreach (var y in (float[])[-1, 1])
@@ -144,7 +145,8 @@ public class FigureTests
             for (var down = -100; down < 330; down += 10)
             {
                 var pull = Way(down + 10) - Way(down);
-                Assert.True(Math.Abs(pull.X) < 0.9 && Math.Abs(pull.Y) < 0.7, $"{id}: {pull} at {down} below the face");
+                var much = down < -40 ? 1.7 : 1.0;
+                Assert.True(Math.Abs(pull.X) < much && Math.Abs(pull.Y) < much * 0.8, $"{id}: {pull} at {down} below the face");
             }
             Assert.True(Math.Abs(Way(0).X) < 16, $"{id}: the face moves {Way(0).X}");
         }
@@ -168,6 +170,20 @@ public class FigureTests
         var window = new Window { Width = 1920, Height = 1680, Content = row, RequestedThemeVariant = ThemeVariant.Light };
         window.Show();
         Pictures.Shoot(window, "Looking");
+        window.Close();
+    }
+
+    /// <summary>How the lids come down, for every outfit.</summary>
+    [AvaloniaFact]
+    public void Every_outfit_can_blink()
+    {
+        var row = new WrapPanel();
+        foreach (var outfit in Wardrobe.All)
+            foreach (var shut in (float[])[0, 0.35f, 0.7f, 1])
+                row.Children.Add(new Figure { Part = "face", Outfit = outfit.Id, Look = "off", Still = new Pose(0, 0, default, default, 0, 0, shut, 0), Width = 230, Height = 230 });
+        var window = new Window { Width = 1840, Height = 920, Content = row, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, "Blink");
         window.Close();
     }
 

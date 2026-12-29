@@ -175,6 +175,44 @@ public class DeskTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task The_way_around_comes_out_from_under_her_picture(bool night)
+    {
+        var (desk, _) = New();
+        desk.Settings.IsCalm = true;
+        var view = new MainView();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = view, RequestedThemeVariant = night ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
+        window.Show();
+        async Task Later(int ms) { await Task.Delay(ms); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        await Later(20);
+        Assert.False(view.IsWayOpen);
+        window.MouseMove(new Point(40, 30));                                                 // resting on her picture
+        await Later(400);
+        Assert.True(view.IsWayOpen);
+        Pictures.Shoot(window, night ? "Menu-night" : "Menu");
+        window.MouseMove(new Point(50, 130));                                                // down into what came out
+        await Later(400);
+        Assert.True(view.IsWayOpen);
+        window.MouseMove(new Point(700, 400));
+        await Later(600);
+        Assert.False(view.IsWayOpen);
+
+        window.MouseMove(new Point(40, 30));
+        window.MouseDown(new Point(40, 30), MouseButton.Left);
+        window.MouseUp(new Point(40, 30), MouseButton.Left);
+        window.MouseMove(new Point(700, 400));
+        await Later(600);
+        Assert.True(view.IsWayOpen);                                                         // a click holds it
+        window.MouseDown(new Point(700, 300), MouseButton.Left);
+        window.MouseUp(new Point(700, 300), MouseButton.Left);
+        await Later(300);
+        Assert.False(view.IsWayOpen);
+        desk.OpenCommand.Execute(Page.Settings);
+        Assert.Equal("设置", desk.PageWord);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void The_switches_on_the_home_page_turn_on_and_off()
     {

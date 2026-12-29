@@ -111,7 +111,11 @@ Answer with one JSON object without any spaces and nothing else. Each step is a 
 above, and only if there are more slots an object with them:
 {"steps":[["open_url","example.com"],["copy_text","价格"],["type_text","{copied}",{"target":"备注框"}],["save"]]}
 Use one step per action, in order, and nothing the user did not ask for.
-If something needed is missing or it is unclear what is meant ("open that thing", "delete it", "send it to him"),
+Words listed under "On the screen now" are the user's own words that also stand there. Opening or choosing such a thing
+means that one: {"steps":[["see"]]}, not a search and not a program of that name, unless they say to search.
+To get rid of a window, page or tab, however it is said ("删了", "去掉", "叉掉", "不要了"), is close.
+If the user is unclear but something is on the screen, do not ask: see can look first and find out what is meant.
+Only if something needed is missing and the screen cannot help ("send it to him", "delete that file"),
 answer {"ask": "<one short question to the user, in the user's language>"} instead.
 If the user only talks to you, or asks something you can answer without the screen and the internet (what you can do, the
 time, arithmetic, a translation, general knowledge), answer {"say": "<short answer, in the user's language>"} instead. You
@@ -257,6 +261,7 @@ class Interpreter:
         sees: there is a mind that looks at the screen, so nothing has to be thought out beforehand.
         depth() decides beforehand: vague commands are thought about, goals without a way there thoroughly."""
         self.client, self.max_tokens, self.quick, self.sees = client, max_tokens, quick, sees
+        self.screen: Callable[[str], str] = lambda text: ""            # which of these words stand on the screen (Hands.glance)
         self.vocabulary: Callable[[], list[str]] = lambda: []          # names this user says; the recogniser often garbles them
         self.prompt = (PROMPT.removesuffix("Command: ") + SPOKEN if spoken else PROMPT).removesuffix("Command: ")
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
@@ -265,9 +270,11 @@ class Interpreter:
     def _messages(self, text: str, hint: str = "", quick: bool = False, past=()) -> list[dict]:
         now = time.strftime("\nNow: %Y-%m-%d %H:%M, %A\n")          # after the long part, which the server can then reuse
         start = [{"role": "assistant", "content": "{"}] if quick else []
+        there = self.screen(text)
+        there = f"\nOn the screen now: {there}\n" if there else ""
         words = self.vocabulary()
         known = "\nNames this user often says (a similar-sounding garbled word probably means one of them): " + json.dumps(words, ensure_ascii=False) + "\n" if words else ""
-        return [user_message(self.prompt + known + past_lines(past) + now + "Command: " + json.dumps(text, ensure_ascii=False) + hint), *start]
+        return [user_message(self.prompt + known + past_lines(past) + there + now + "Command: " + json.dumps(text, ensure_ascii=False) + hint), *start]
 
     def _depth(self, text: str, past) -> str:
         level = depth(text)

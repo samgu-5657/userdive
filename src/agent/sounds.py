@@ -59,6 +59,22 @@ def misheard(said: str, there: list[str], most: int = 2) -> dict[str, list[str]]
     return out
 
 
+_FILLER = re.compile(r"不是|我的意思是|我是说|我说的是|我想|我要|帮我|麻烦|请|你|您|给我|把|给|在|有|叫做|叫|名字|打开|点开|点击|点一下|点|按一下|按|摁|选择|选|找到|找|看看|看|进入|进|去|"
+                     r"切换到|切到|切换|关掉|关闭|关|删掉|删了|删|搜索|搜|那个|这个|那|这|一个|一下|里面|里|上面|下面|中间|左边|右边|最上面|的|了|吧|呢|啊|和|网页|页面|标签页?|"
+                     r"窗口|按钮|链接|浏览器|edge|chrome|第.个|[一二两三四五]个|整|现在|[\s，。、！？,.!?“”\"]+", re.I)
+
+
+def on_screen(said: str, names: list[str], most: int = 5) -> list[str]:
+    """The user's own words, as they said them, that also stand on the screen. Nothing else from the screen is passed on."""
+    plain = [re.sub(r"\s", "", n.lower()) for n in names]
+    out = []
+    for piece in dict.fromkeys(p.strip() for p in _FILLER.split(said)):
+        low = re.sub(r"\s", "", piece.lower())
+        if len(low) >= 2 and any(low in n for n in plain):
+            out.append(piece)
+    return out[:most]
+
+
 def meant(said: str, name: str) -> str | None:
     """If the name on a page is what was said, or sounds like it: the words of the name that match, spelled as there."""
     heard, there = words(said), words(name)

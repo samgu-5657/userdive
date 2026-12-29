@@ -357,11 +357,11 @@ class Desk:
 
     def _note(self, kind: str, text: str) -> None:
         """A diary of what was heard and how it ended, for finding out why something went wrong. Stays in logs/; results
-        are left out, they may contain text from the screen."""
+        are left out, they may contain text from the screen; only why something failed is kept."""
         if kind in ("hearing", "told", "again"):
             return
         s = self.session
-        line = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "text": text[:4] if kind == "result" else text[:200],
+        line = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "text": (text[:90] if text.startswith(("卡在", "没有", "超过", "出错")) else text[:4]) if kind == "result" else text[:200],
                 "level": round(s.talk.loudest, 3) if s and s.talk.listening else None}
         try:
             self._diary.parent.mkdir(parents=True, exist_ok=True)

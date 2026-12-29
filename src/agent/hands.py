@@ -21,7 +21,8 @@ from locator.match import clean
 
 from .plan import COPIED, SOUNDS, WINDOWS, Step, quoted, web_address
 from .project import asks_for_trust, describe, editor_says, look_through, report
-from .reading import inside, page_area
+from .reading import browser_tabs, inside, page_area
+from .sounds import on_screen
 
 KEYS = {"enter": ("enter",), "回车": ("enter",), "return": ("enter",), "escape": ("escape",), "esc": ("escape",), "tab": ("tab",), "space": ("space",),
         "空格": ("space",), "backspace": ("backspace",), "退格": ("backspace",), "up": ("up",), "down": ("down",), "left": ("left",), "right": ("right",),
@@ -461,6 +462,26 @@ class Hands:
         self.arrived = ""
         return self.mind.work(self, self.context)
 
+    def glance(self, said: str) -> str:
+        """For the first glance, which must not read text from the screen: what kind of window is in front, and which of the
+        user's own words stand in it."""
+        there = {w["hwnd"]: w for w in (self._read("list_windows") or {}).get("windows", [])}
+        hwnd = self.window if self.window in there else self._in_view()
+        if hwnd is None:
+            return ""
+        own, self.window = self.window, hwnd
+        try:
+            els = self.everything()
+        finally:
+            self.window = own
+        browser = (there.get(hwnd, {}).get("process_name") or "").lower() in (PROCESSES["edge"], PROCESSES["chrome"])
+        tabs = browser_tabs(els) if browser else []
+        kind = f"a web page, {len(tabs)} tabs are open in this browser" if tabs else "a web page" if browser else "a window of a program"
+        words = on_screen(said, [e["name"] for e in els if e["name"]])
+        programs = {clean(p["name"]) for p in self.programs.values()} | {w for names in APPS.values() for w in names}
+        words = [w for w in words if clean(w) not in programs]           # "打开微信" is the program, also if a page mentions it
+        return kind + ("; these of the user's words stand there: " + ", ".join(f'"{w}"' for w in words) if words else "")
+
     def everything(self) -> list[dict]:
         """The window's elements, also those out of sight, each marked "visible"."""
         if self.whole is not None:
@@ -632,6 +653,9 @@ class Hands:
 
     def _close(self, s) -> Outcome:
         """A window we did not open, or that also holds the user's tabs, is closed only after they confirm it."""
+        if re.fullmatch(r"(这个|那个|现在|当前|的|整个|\s)*(网页|页面|标签页?|窗口|window|page|tab)", s.get("app", ""), re.I):
+            thing = s["app"]                 # "网页" is no program
+            s = {k: v for k, v in s.items() if k != "app"} | ({} if re.search("窗口|window", thing, re.I) else {"target": "网页"})
         what = s.get("app") or s.get("target") or "当前窗口"
         if re.search(r"标签|笔记|文件|文档", s.get("target", "")) and "app" not in s:
             if self.note is None:

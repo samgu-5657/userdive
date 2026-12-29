@@ -32,6 +32,15 @@ def page_area(elements: list[dict]) -> list[int] | None:
     return max(docs, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]), default=None)
 
 
+def browser_tabs(elements: list[dict]) -> list[dict]:
+    """The browser's own tabs, from left to right: tab items that lie outside of the page."""
+    area = page_area([e for e in elements if e.get("visible", True)])
+    if area is None:
+        return []
+    return sorted((e for e in elements if e["control_type"] == "TabItem" and e["name"] and not inside(e["rect"], area) and e["rect"][3] <= area[1] + 5),
+                  key=lambda e: e["rect"][0])
+
+
 def inside(rect, area) -> bool:
     x, y = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
     return area is None or (area[0] <= x < area[2] and area[1] <= y < area[3])

@@ -21,7 +21,7 @@ from executor.safety import SafetyState
 from model_client import user_message
 
 from .plan import SECRET, quoted
-from .reading import inside, page_area
+from .reading import browser_tabs, inside, page_area
 from .sounds import misheard
 
 MOVES, SAME = 15, 2                          # moves per command; how often the same move without effect is tolerated
@@ -44,9 +44,10 @@ Moves:
 ["scroll","down"] or "up": only to load more of an endless page, or because the user wants to see another part
 ["search","words"] look for something on the internet
 ["open","address"] only an address the user gave
+["close_tab"] close the page that is in front, if the user wants it gone. Ends the work
 ["note","words"] write this into the user's note in Notepad and save it, all of it at once; only if they asked for something to be written down. Ends the work
 ["tell","the answer"] the user wanted to know something and the screen shows it: say it, in the user's language. Ends the work
-["done","what was reached"] the screen shows that what the user wants is reached. Never because you hope so. Ends the work
+["done","what was reached, in the user's language"] the screen shows that what the user wants is reached. Never because you hope so. Ends the work
 ["ask","one short question"] only the user can decide or knows this, or they must sign in themselves. Ends the work
 ["fail","why"] it cannot be done here, in the user's language. Ends the work
 
@@ -59,6 +60,12 @@ The words were heard through a microphone: names are often written wrongly, but 
 number in a name is a strong hint. Choose what is on the screen and fits, instead of looking for the wrong spelling.
 The list below is the whole page, also the parts out of sight. If something is not in it, scrolling will not find it: think
 of another name for it, another page, or go back. If a move did not help, do something else, never the same again.
+If the user is unclear, take the most likely meaning from the conversation and the screen and do it, as long as it can be undone
+(opening, switching, going back, scrolling). Ask only if the meanings lead to really different things: then name two or
+three of them as they stand on the screen ("你要 A，还是 B？"). Before fail, try another way; if something similar is there, ask
+whether that is meant. Never answer only that you did not understand.
+Pages the user talks about may be in another browser tab: a search or an opened address is a new tab, and the page before
+is still open in its own. Press the tab to go there; "back" does not lead there.
 After typing into a search field press enter. Search results: prefer the official page, skip advertisements and pictures.
 """
 STATE = """
@@ -262,8 +269,12 @@ class Mind:
             hints += "What worked for this before: " + "; ".join(known) + "\n" if known else ""
             hints += trail.note(page)
             wanted += " " + " ".join(w for near in sounds.values() for w in near)
+            tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
             items = shortened(items, wanted)
-            move = self._next(self.prompt(ctx, meanwhile, did, hints, title, shown(items, area) or "(nothing readable; use look)"))
+            screen = shown(items, area) or "(nothing readable; use look)"
+            if tabs:
+                screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
+            move = self._next(self.prompt(ctx, meanwhile, did, hints, title, screen))
             if ctx.news:                                         # said while it was thinking: that thought is out of date
                 continue
             if move is None:
@@ -283,11 +294,13 @@ class Mind:
                 if name == "done":
                     return Outcome("unsure", f"看起来做到了：{words}（这是我看屏幕判断的，请看一眼）")
                 return failed(words or "在这里做不到")
-            says, act = self._move(hands, wanted, name, args, {c.number: c for c in items if c.number is not None})
+            says, act = self._move(hands, wanted, name, args, {c.number: c for c in [*items, *tabs] if c.number is not None})
             hands.progress(f"第 {i} 步：{says}")
             r = act()
             if r.status == "refused":
                 return failed(r.message)
+            if name == "close_tab" and r.status == "done":
+                return Outcome("done", r.message or "已关闭这个网页")
             if name == "note" and r.status == "done":
                 hands.moves, hands.arrived = [m for _, m in trail.path], title
                 return Outcome("done", f"已记到记事本：{str(args[-1])[:120]}")
@@ -337,6 +350,8 @@ class Mind:
                 element = c.element if c.visible else hands.bring_into_view(c.element)
                 return hands.write_into(element, text) if element else failed("could not scroll it into view")
             return f"在{quoted(c.name[:20] or '输入框')}里写“{text[:30]}”", write
+        if name == "close_tab":
+            return "关掉这个网页", lambda: hands._close({"target": "网页"})
         if name == "note" and text:
             def note():
                 page, out = hands.window, hands._type_text({"text": text})

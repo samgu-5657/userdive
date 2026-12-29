@@ -109,6 +109,7 @@ class Session:
             agent = Agent(self.ctl, Interpreter(self.client, spoken=True, quick=True, sees=True), hands,
                           typed=Interpreter(self.client, quick=True, sees=True),
                           on_status=self._status)
+            agent.interpreter.screen = agent.typed.screen = hands.glance
             if memory:
                 agent.memory, agent.context.ways = memory, memory.way
                 agent.interpreter.vocabulary = agent.typed.vocabulary = memory.vocabulary

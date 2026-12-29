@@ -72,7 +72,8 @@ class Agent:
         else:
             return
         self.past.append((text, did if len(did) <= 600 else did[:600] + "…"))
-        self.story.append((text, f"{ended}: {result.message[:160]}" if plan.kind == "steps" else did[:200]))
+        new = " (in a new browser tab; the page before is still open in its own tab)" if any(s.intent in ("search", "open_url") for s in plan.steps) else ""
+        self.story.append((text, f"{ended}: {result.message[:160]}{new}" if plan.kind == "steps" else did[:200]))
 
     # ------------------------------------------------------------ said while a task is running
     def interject(self, text: str) -> bool:

@@ -14,6 +14,7 @@ passed on the standard input of the new process.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -145,8 +146,11 @@ def main() -> int:
     ctl = ExecutorController(ExecutorConfig.load(), dry_run=True)
     for app, args in told["app_args"].items():               # e.g. a throw-away browser profile for tests
         ctl._apps.specs[app] = dataclasses.replace(ctl._apps.specs[app], args=args)
+    # pages of the Windows settings; those about security, accounts, permissions and resetting never
+    ms_settings = re.compile(r"ms-settings:(?!.*(defender|recovery|sign|develop|remote|account|user|privacy|activation|workplace|encrypt))[a-z-]+")
     for app, more in told.get("programs", {}).items():       # from the Start menu; opened by Windows itself, nothing else can be passed
-        if app not in ctl._apps.specs and more["args"][0].startswith("shell:AppsFolder\\") and len(more["args"]) == 1:
+        fits = len(more["args"]) == 1 and (more["args"][0].startswith("shell:AppsFolder\\") or ms_settings.fullmatch(more["args"][0]))
+        if app not in ctl._apps.specs and fits:
             ctl._apps.specs[app] = AppSpec(app, more["name"], [r"%SystemRoot%\explorer.exe"], args=more["args"])
     with Listener(told["pipe"], "AF_PIPE" if os.name == "nt" else None, authkey=bytes.fromhex(told["key"])) as listener:
         print("ready", flush=True)

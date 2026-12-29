@@ -8,7 +8,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 from urllib.parse import quote_plus, urlsplit
@@ -95,6 +95,7 @@ class Hands:
         self.spare = spare                   # used when folder cannot be made (drive gone, no permission)
         self.settle_s, self.wait_s, self.search_page = settle_s, wait_s, search_page
         self.copied: list[str] = []          # texts copied in this task, in memory only
+        self.remind: Callable | None = None  # (when, text): the home window rings
         self.programs: dict[str, dict] = {}  # other programs that may be opened (app.programs)
         self.mind = None                     # goes on by looking at the screen (agent.mind.Mind)
         self.context = None                  # what it knows besides the screen (agent.mind.Context)
@@ -220,10 +221,13 @@ class Hands:
             return None
         if len(hits) > 1:
             return failed("有几个名字像的：" + "、".join(self.programs[i]["name"] for i in hits[:4]) + "。请说全名")
-        title = self.programs[hits[0]]["name"]
+        return self._launch(hits[0], self.programs[hits[0]]["name"])
+
+    def _launch(self, app: str, title: str, wait_s: float = 15.0, named: str = "") -> Outcome:
+        """named: title of a window that may already be there and is only taken to another page."""
         windows = lambda: (self._read("list_windows") or {}).get("windows", [])  # noqa: E731
         before, front = {w["hwnd"] for w in windows()}, self._front().get("hwnd")
-        r = self.ctl.launch_application(hits[0], wait=False)
+        r = self.ctl.launch_application(app, wait=False)
         if not r.success:
             return failed(f"没能打开{title}：{r.error}")
 
@@ -234,14 +238,93 @@ class Hands:
                 return now["hwnd"] if now.get("hwnd") in new else new[0]
             other = now.get("hwnd")
             return other if other and other != front and now.get("class_name") not in DESKTOP and now.get("pid") != os.getpid() else None
-        hwnd = self._wait(came, max(self.wait_s, 15.0))
+        hwnd = self._wait(came, wait_s)
         if not hwnd:
-            already = [w["hwnd"] for w in windows() if title.lower() in w["title"].lower()]
+            already = [w["hwnd"] for w in windows() if (named or title).lower() in w["title"].lower()]
             if not already:
                 return Outcome("unsure", f"已让 Windows 打开{title}，但还没看到它的窗口，可能还在启动")
             hwnd = already[0]
         self.window = self.used[title] = hwnd
         return Outcome("done", f"已打开{title}")
+
+    def _settings(self, s) -> Outcome:
+        from app.windows_settings import OWN_HANDS, page_for
+        if OWN_HANDS.search(s["text"]):
+            return failed("安全、账户、权限和重置电脑这类设置，请你自己改")
+        page = page_for(s["text"])
+        if page is None or page not in self.programs:
+            return self._open_program("设置") or failed("没有找到 Windows 的设置")
+        name = self.programs[page]["name"]
+        out = self._launch(page, name, 4.0, "设置")          # one window for all pages: it may only turn to another one
+        if out.status == "done":
+            self.settled()
+        return out
+
+    def _remind(self, s) -> Outcome:
+        if self.remind is None:
+            return failed("现在不能设提醒")
+        when, now = s["when"].strip(), datetime.now()
+        clock = re.fullmatch(r"(\d{1,2})[:：](\d{2})", when)
+        if clock and int(clock[1]) < 24 and int(clock[2]) < 60:
+            at = now.replace(hour=int(clock[1]), minute=int(clock[2]), second=0, microsecond=0)
+            at += timedelta(days=1) if at <= now else timedelta(0)
+        elif re.fullmatch(r"\d{1,4}(\.\d+)?", when) and 0 < float(when) <= 1440:
+            at = now + timedelta(minutes=float(when))
+        else:
+            return failed(f"没有听懂要在什么时候提醒：{when}")
+        self.remind(at, s.get("text") or "时间到了")
+        return Outcome("done", f"好，{at:%H:%M} 提醒你：{s.get('text') or '时间到了'}（要让我一直开着）")
+
+    def _screenshot(self, s) -> Outcome:
+        shot = self._read("screenshot")
+        if not shot:
+            return failed("没有截成图")
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            path = self.folder / f"截图_{datetime.now():%Y%m%d_%H%M%S}.png"
+            shot["capture"].image.save(path)
+        except OSError as e:
+            return failed(f"截图没有存成：{type(e).__name__}")
+        return Outcome("done", f"截图存到了 {path}")
+
+    def set_control(self, element: dict, wanted: str) -> Outcome:
+        """Bring a switch or slider to a state, whatever it is now, and read it back."""
+        kind = lambda e: (e["name"], e["control_type"], e.get("automation_id", ""))  # noqa: E731
+
+        def now() -> str | None:
+            same = [e for e in self.everything() if kind(e) == kind(element)]
+            near = min(same, key=lambda e: abs(e["rect"][1] - element["rect"][1]), default=None)
+            return near.get("state", "") if near else None
+        state, what = now(), quoted(element["name"] or "这个开关")
+        wanted = {"开": "on", "关": "off", "打开": "on", "关闭": "off", "true": "on", "false": "off"}.get(wanted.strip().lower(), wanted.strip().lower())
+        if state in ("on", "off", "partly on") and wanted in ("on", "off"):
+            if state == wanted:
+                return Outcome("done", f"{what}本来就是{'开' if wanted == 'on' else '关'}着的")
+            r = self._click({"target": element["name"] or "这个开关", "control": element})
+            if r.status == "failed":
+                return r
+            return Outcome("done", f"{what}已{'打开' if wanted == 'on' else '关掉'}") if self._wait(lambda: now() == wanted, 4.0) else \
+                Outcome("unsure", f"点了{what}，但它没有变成你要的样子")
+        slider = re.fullmatch(r"(-?[\d.]+) of (-?[\d.]+) to (-?[\d.]+)", state or "")
+        if slider and re.fullmatch(r"-?[\d.]+%?", wanted):
+            low, high, target = float(slider[2]), float(slider[3]), float(wanted.rstrip("%"))
+            if not low <= target <= high:
+                return failed(f"{what}只能在 {low:g} 到 {high:g} 之间")
+            at = {"hwnd": self.window, "control_type": element["control_type"], **({"name": element["name"]} if element["name"] else {"automation_id": element["automation_id"]})}
+            if not self._focus(self.window) or not self.ctl.execute({"action": "uia_focus", "parameters": at}).success:
+                return failed(f"没能选中{what}")
+            value = lambda: float((now() or "nan").split(" ")[0])  # noqa: E731
+            here, step = value(), 1.0
+            for _ in range(6):               # arrow keys; how far one goes is seen from the first
+                if abs(target - here) < step / 2 + 1e-6:
+                    return Outcome("done", f"{what}已调到 {here:g}")
+                times = max(1, min(50, round(abs(target - here) / step)))
+                self.ctl.execute({"action": "press", "parameters": {"key": "right" if target > here else "left", "repeat": times, "allow_repeat": True}})
+                self._wait(lambda: value() != here, 1.5)
+                moved, here = abs(value() - here), value()
+                step = moved / times if moved else step
+            return Outcome("unsure", f"{what}现在是 {here:g}，没有正好调到 {target:g}")
+        return failed("it is not a switch or slider that can be set this way; click it")
 
     def _open_folder(self, s) -> Outcome:
         said = s["folder"].strip().strip("“”\"")

@@ -217,3 +217,11 @@ def test_the_diary_keeps_what_was_heard_but_no_results(desk):
     desk._heard("result", "完成：秘密内容")
     text = desk._diary.read_text(encoding="utf-8")
     assert "网页上写了什么" in text and "秘密" not in text and "完成" in text
+
+
+def test_a_reminder_rings_when_it_is_time(desk):
+    from datetime import datetime, timedelta
+    desk.remind(datetime.now() + timedelta(hours=1), "以后")
+    desk.remind(datetime.now() - timedelta(seconds=1), "关火")
+    desk.until(lambda: desk.speaker.read == ["提醒你：关火"])
+    assert ("hint", "提醒：关火") in desk.home.lines and [t for _, t in desk.reminders] == ["以后"]

@@ -28,10 +28,10 @@ MOVES, SAME = 15, 2                          # moves per command; how often the 
 LONGEST, NAME = 3000, 70                     # characters of the list shown to the model, and per line
 FIELDS = {"Edit", "ComboBox"}
 KINDS = {"Button": "button", "Hyperlink": "link", "Edit": "field", "ComboBox": "field", "ListItem": "item", "TabItem": "tab", "MenuItem": "menu item",
-         "CheckBox": "checkbox", "RadioButton": "option", "TreeItem": "item", "DataItem": "item", "SplitButton": "button", "Text": "", "Image": ""}
+         "CheckBox": "checkbox", "RadioButton": "option", "TreeItem": "item", "DataItem": "item", "SplitButton": "button", "Slider": "slider", "Spinner": "number", "Text": "", "Image": ""}
 # Not covered by the executor's own list, but nothing to agree to on somebody's behalf either.
 MONEY = re.compile(r"付款|支付|付钱|转账|汇款|充值|结账|买单|下单|购买|打赏|\bpay\b|payment|purchase|check ?out|transfer money|place (the |an )?order|\bbuy\b", re.I)
-COMMITS = re.compile(r"确认|注册|同意|接受|订阅|下载|报名|预订|预约|退课|选课|sign ?up|register|agree|accept|subscribe|download|enrol|book now|reserve", re.I)
+COMMITS = re.compile(r"确认|注册|同意|接受|订阅|下载|报名|预订|预约|退课|选课|sign ?up|register|agree|accept|subscribe|download|enrol|book now|reserve|重置|注销|断开|移除|暂停更新|\breset\b|sign out|disconnect|unpair", re.I)
 SIGN_IN = "这里要先登录。请你自己在屏幕上输入账号和密码，登录好了告诉我，我接着做。不要把密码告诉我"
 
 ASK = """You operate a Windows computer for its user, one small move at a time.
@@ -40,6 +40,8 @@ Moves:
 ["click",12] press the control with that number. If it is out of sight, it is scrolled into view by itself
 ["look","the blue gear icon at the top right"] press something that is visible but not in the list, described by its looks
 ["type",3,"words"] write into the field with that number. Only words the user gave
+["set",7,"on"] bring a switch to on or off, or a slider to a number. Its present state stands behind it: [on], [off],
+  [40 of 0 to 100]. If it is already as wanted, that is done
 ["press","enter"] keys: enter, escape, tab, down, up, back (the browser's previous page), refresh
 ["scroll","down"] or "up": only to load more of an endless page, or because the user wants to see another part
 ["search","words"] look for something on the internet
@@ -105,7 +107,8 @@ class Control:
 
     def line(self) -> str:
         name = self.name if len(self.name) <= NAME else self.name[:NAME] + "…"
-        return f"- {name}" if self.number is None else f"{self.number} {KINDS[self.kind]} {name or '(no name)'}"
+        state = f" [{self.element['state']}]" if self.element.get("state") and self.element["state"] != name else ""
+        return f"- {name}" if self.number is None else f"{self.number} {KINDS[self.kind]} {name or '(no name)'}{state}"
 
 
 def controls(elements: list[dict], window: list[int] | None = None) -> list[Control]:
@@ -242,7 +245,7 @@ class Mind:
             return failed("我不能替你输入密码或验证码，请你自己输入")
         if MONEY.search(ctx.words):
             return failed("付款、下单、转账这类事我不替你做，请你自己来")
-        did, meanwhile, trail, stuck, last, before = list(ctx.done), [], Trail(), 0, None, None
+        did, meanwhile, trail, stuck, last, before, verified = list(ctx.done), [], Trail(), 0, None, None, ""
         known = ctx.ways(ctx.words)
         for i in range(1, MOVES + 1):
             if hands.ctl.safety.state is not SafetyState.RUNNING:
@@ -291,6 +294,8 @@ class Mind:
                     if SECRET.search(words) or re.search(r"用户名|账号|user ?name|sign in|log ?in", words, re.I):      # never said aloud, never written down
                         return Outcome("ask", SIGN_IN)
                     return Outcome("ask", words)
+                if name == "done" and verified:              # the switch itself was read back: no guess
+                    return Outcome("done", words or verified)
                 if name == "done":
                     return Outcome("unsure", f"看起来做到了：{words}（这是我看屏幕判断的，请看一眼）")
                 return failed(words or "在这里做不到")
@@ -304,10 +309,11 @@ class Mind:
             if name == "note" and r.status == "done":
                 hands.moves, hands.arrived = [m for _, m in trail.path], title
                 return Outcome("done", f"已记到记事本：{str(args[-1])[:120]}")
-            effect = {"done": "worked", "unsure": "nothing changed"}.get(r.status, "did not work: " + r.message[:80])
+            effect = {"done": f"worked: {r.message[:60]}" if name == "set" else "worked", "unsure": "nothing changed"}.get(r.status, "did not work: " + r.message[:80])
             did.append(f"{says} -> {effect}")
             if name in ("click", "look", "press", "scroll", "search", "open"):                 # not what was written
                 trail.move(page, says)
+            verified = r.message if name == "set" and r.status == "done" else ""
             stuck = stuck + 1 if (name, args) == last and (r.status != "done" or name != "scroll") else 0       # also if it "works" each time
             last = (name, args)
             if stuck >= SAME:
@@ -360,6 +366,15 @@ class Mind:
                 hands.window = page          # the note is only a short detour
                 return out
             return "记到记事本里", note
+        if name == "set" and c and len(args) > 1:
+            wish = str(args[1])
+
+            def setting():
+                if COMMITS.search(c.name) and not agreed(f"把{quoted(c.name[:40])}改成 {wish}", "这可能不好撤销"):
+                    return no
+                element = c.element if c.visible else hands.bring_into_view(c.element)
+                return hands.set_control(element, wish) if element else failed("could not scroll it into view")
+            return f"把{quoted(c.name[:30])}调到 {wish}", setting
         if name == "press" and text:
             return f"按{text}", lambda: hands._press({"key": text})
         if name == "scroll" and text in ("up", "down"):

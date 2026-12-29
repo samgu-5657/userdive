@@ -61,6 +61,12 @@ PATTERN_AVAILABLE_PROPS = {"Invoke": 30031, "Value": 30043, "SelectionItem": 300
 P_NAME, P_CONTROL_TYPE, P_AUTOMATION_ID, P_CLASS_NAME = 30005, 30003, 30011, 30012
 P_VALUE, P_VALUE_READONLY = 30045, 30046
 P_RECT, P_ENABLED, P_OFFSCREEN = 30001, 30010, 30022
+# what a control is set to: is there such a state, and what is it
+P_HAS_TOGGLE, P_TOGGLE = 30041, 30086
+P_HAS_SELECTED, P_SELECTED = 30036, 30079
+P_HAS_RANGE, P_RANGE, P_RANGE_MIN, P_RANGE_MAX = 30033, 30047, 30049, 30050
+P_HAS_VALUE, P_IS_PASSWORD = 30043, 30019
+STATES = (P_HAS_TOGGLE, P_TOGGLE, P_HAS_SELECTED, P_SELECTED, P_HAS_RANGE, P_RANGE, P_RANGE_MIN, P_RANGE_MAX, P_HAS_VALUE, P_VALUE, P_IS_PASSWORD)
 TREE_SCOPE = {"children": 2, "descendants": 4, "subtree": 7}
 
 
@@ -250,6 +256,20 @@ class UIAElement:
         return self._call(lambda: p.DocumentRange.GetText(max_length))
 
 
+def _state(e, kind: str) -> str:
+    """on | off | selected | a number with its range | the value of a list or field; "" if it has none. Never a password."""
+    get = e.GetCachedPropertyValue
+    if get(P_HAS_TOGGLE):
+        return {0: "off", 1: "on"}.get(get(P_TOGGLE), "partly on")
+    if get(P_HAS_SELECTED):
+        return "selected" if get(P_SELECTED) else ""
+    if get(P_HAS_RANGE) and kind in ("Slider", "Spinner"):
+        return f"{get(P_RANGE):g} of {get(P_RANGE_MIN):g} to {get(P_RANGE_MAX):g}"
+    if get(P_HAS_VALUE) and kind in ("ComboBox", "Edit", "Slider", "Spinner") and not get(P_IS_PASSWORD):
+        return str(get(P_VALUE) or "")[:60]
+    return ""
+
+
 class UIAClient:
     def __init__(self, transaction_timeout_ms: int = 3000, connection_timeout_ms: int = 2000):
         self.transaction_timeout_ms = transaction_timeout_ms
@@ -333,9 +353,9 @@ class UIAClient:
 
     def snapshot(self, root: UIAElement, max_elements: int = 3000, *, everything: bool = False) -> list[dict]:
         """Every on-screen element below root in one cross-process call (find_all + info() needs ~12 per element).
-        everything: also what is scrolled out of sight, each element marked with "visible"."""
+        everything: also what is scrolled out of sight, each element marked with "visible", and what it is set to ("state")."""
         req = self.raw.CreateCacheRequest()
-        for pid in (P_NAME, P_CONTROL_TYPE, P_AUTOMATION_ID, P_CLASS_NAME, P_RECT, P_ENABLED, P_OFFSCREEN):
+        for pid in (P_NAME, P_CONTROL_TYPE, P_AUTOMATION_ID, P_CLASS_NAME, P_RECT, P_ENABLED, P_OFFSCREEN, *(STATES if everything else ())):
             req.AddProperty(pid)
         try:
             arr = root.ptr.FindAllBuildCache(TREE_SCOPE["subtree"], self.raw.CreateTrueCondition(), req)
@@ -353,7 +373,7 @@ class UIAClient:
                 out.append({"name": e.CachedName or "", "control_type": CONTROL_TYPES.get(ct, f"Unknown({ct})"),
                             "automation_id": e.CachedAutomationId or "", "class_name": e.CachedClassName or "",
                             "rect": [int(r.left), int(r.top), int(r.right), int(r.bottom)],
-                            "enabled": bool(e.CachedIsEnabled), **({"visible": not hidden} if everything else {})})
+                            "enabled": bool(e.CachedIsEnabled), **({"visible": not hidden, "state": _state(e, CONTROL_TYPES.get(ct, ""))} if everything else {})})
             except (COMError, OSError, ValueError):
                 continue                                  # the element vanished meanwhile
         return out

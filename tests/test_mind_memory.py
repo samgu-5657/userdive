@@ -500,3 +500,93 @@ def test_the_mind_is_told_that_a_search_opened_a_new_tab(rig, monkeypatch):  # n
     monkeypatch.setattr(r.hands, "_open_url", lambda s: Outcome("done", "已打开"))
     r.agent.run("点开 BBC")
     assert "new browser tab" in r.agent.story[-1][1] and "new browser tab" not in r.agent.past[-1][1]
+
+
+# ------------------------------------------------------------------ settings, reminders, screenshots
+def test_pages_of_the_settings_and_those_left_to_the_user():
+    from app.windows_settings import ALLOWED, PAGES, page_for, pages
+    assert page_for("把蓝牙关了") == "set_bluetooth" and page_for("屏幕亮度") == "set_display" and page_for("深色模式") == "set_personalization-colors"
+    assert page_for("今天吃什么") is None and all(ALLOWED.fullmatch(p["args"][0]) for p in pages().values()) and len(pages()) == len(PAGES)
+
+
+@pytest.mark.parametrize("arg,ok", [("ms-settings:display", True), ("ms-settings:windowsdefender", False), ("ms-settings:recovery", False), ("ms-settings:privacy-microphone", False),
+                                    ("ms-settings:signinoptions", False), ("ms-settings:display --x", False), ("--evil", False), ("shell:AppsFolder\\App", True)])
+def test_only_harmless_settings_pages_reach_the_executor(arg, ok):
+    import re
+    from executor import separate
+    src = Path(separate.__file__).read_text(encoding="utf-8")
+    rule = re.compile(re.search(r'ms_settings = re.compile\(r"(.*)"\)', src)[1])
+    assert (arg.startswith("shell:AppsFolder\\") or bool(rule.fullmatch(arg))) is ok
+
+
+def test_settings_open_their_page_but_not_those_about_security(rig, monkeypatch):  # noqa: F811
+    from app.windows_settings import pages
+    r = rig(["x"])
+    r.hands.programs = pages()
+    opened = []
+    monkeypatch.setattr(r.hands, "_launch", lambda app, title, wait, named: opened.append(app) or Outcome("done", "已打开"))
+    monkeypatch.setattr(r.hands, "settled", lambda *a: None)
+    assert r.hands.do(Step("settings", {"text": "蓝牙"})).status == "done" and opened == ["set_bluetooth"]
+    assert "你自己改" in r.hands.do(Step("settings", {"text": "关掉防火墙"})).message and len(opened) == 1
+
+
+def states(r, monkeypatch, name, kind, state, change):
+    """One control whose state changes when it is clicked or a key is pressed."""
+    at = SimpleNamespace(state=state, clicks=0)
+    monkeypatch.setattr(r.hands, "everything", lambda: [el(name, kind, state=at.state, visible=True)])
+    monkeypatch.setattr(r.hands, "_focus", lambda hwnd: True)
+
+    def click(s):
+        at.clicks += 1
+        at.state = change(at.state, 0)
+        return Outcome("done", "")
+    monkeypatch.setattr(r.hands, "_click", click)
+    real = r.ctl.execute
+
+    def execute(a, **k):
+        if a["action"] == "press":
+            at.state = change(at.state, a["parameters"]["repeat"] * (1 if a["parameters"]["key"] == "right" else -1))
+            return ActionResult(True, "press", 0.0)
+        return ActionResult(True, a["action"], 0.0) if a["action"] == "uia_focus" else real(a, **k)
+    monkeypatch.setattr(r.ctl, "execute", execute)
+    return at
+
+
+def test_a_switch_is_brought_to_a_state_not_just_pressed(rig, monkeypatch):  # noqa: F811
+    r = rig(["x"])
+    at = states(r, monkeypatch, "蓝牙", "Button", "on", lambda s, n: "off" if s == "on" else "on")
+    e = el("蓝牙")
+    assert "本来就是开" in r.hands.set_control(e, "on").message and at.clicks == 0                      # "打开蓝牙" must not switch it off
+    assert r.hands.set_control(e, "off") == Outcome("done", "“蓝牙”已关掉") and at.clicks == 1
+    at = states(r, monkeypatch, "蓝牙", "Button", "on", lambda s, n: s)
+    assert r.hands.set_control(e, "off").status == "unsure"                                          # pressed, but it did not change
+
+
+def test_a_slider_is_set_whatever_its_steps_are(rig, monkeypatch):  # noqa: F811
+    r = rig(["x"])
+    for step in (1, 2, 5):
+        at = states(r, monkeypatch, "亮度", "Slider", "80 of 0 to 100", lambda s, n, step=step: f"{max(0, min(100, float(s.split()[0]) + n * step)):g} of 0 to 100")
+        assert r.hands.set_control(el("亮度", "Slider"), "50%").message == "“亮度”已调到 50" and at.state.startswith("50 ")
+    assert "之间" in r.hands.set_control(el("亮度", "Slider"), "500").message
+    assert r.hands.set_control(el("亮度", "Slider"), "很亮").status == "failed"
+
+
+def test_the_mind_sees_states_and_sets_them(thinking, monkeypatch):
+    r = thinking(["x"], *moves(["set", 1, "off"], ["done", "关了"]))
+    states(r, monkeypatch, "蓝牙", "Button", "on", lambda s, n: "off")
+    monkeypatch.setattr(r.hands, "settled", lambda *a: None)
+    assert see(r, "关掉蓝牙").status == "done" and "1 button 蓝牙 [on]" in r.model.asked[0] and "“蓝牙”已关掉" in r.model.asked[1] and "[off]" in r.model.asked[1]
+
+
+def test_reminders_and_screenshots(rig, tmp_path):  # noqa: F811
+    from datetime import datetime
+    r = rig(["x"])
+    assert "不能设提醒" in r.hands.do(Step("remind", {"when": "10"})).message
+    set_ = []
+    r.hands.remind = lambda at, text: set_.append((at, text))
+    assert "提醒你：关火" in r.hands.do(Step("remind", {"when": "10", "text": "关火"})).message and 590 < (set_[0][0] - datetime.now()).total_seconds() < 610
+    r.hands.do(Step("remind", {"when": "00:00"}))
+    assert set_[1][0] > datetime.now() and set_[1][1] == "时间到了"
+    assert r.hands.do(Step("remind", {"when": "改天"})).status == "failed" and r.hands.do(Step("remind", {"when": "99999"})).status == "failed"
+    out = r.hands.do(Step("screenshot"))
+    assert out.status == "done" and list(r.hands.folder.glob("截图_*.png"))

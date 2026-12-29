@@ -19,6 +19,7 @@ from speech.conversation import Conversation
 
 from .programs import installed
 from .settings import DESKTOP, ENGINES, Settings
+from .windows_settings import pages
 
 
 class CannotStart(RuntimeError):
@@ -87,7 +88,7 @@ class WholeWindow:
 
 class Session:
     def __init__(self, settings: Settings, *, live: bool, looking: VisionOptions, show: Callable[[str, str], None],
-                 confirm: Callable[[str, str, str], bool], memory: Memory | None = None, heard_itself: Callable[[float], bool] = lambda at: False):
+                 confirm: Callable[[str, str, str], bool], memory: Memory | None = None, remind: Callable | None = None, heard_itself: Callable[[float], bool] = lambda at: False):
         """Takes a second or two; raises CannotStart. live=False: only plans are shown, whatever is said or typed."""
         self.live, self.voice_problem, self.key_problem = live, "", ""
         self._show, self._acting = show, False
@@ -96,7 +97,7 @@ class Session:
         self.client = LocalModelClient()
         approver = Approver(confirm)
         try:
-            programs = installed()
+            programs = {**installed(), **pages()}
             self.ctl = SeparateExecutor.start(confirm=approver, programs=programs)
         except (ExecutorGone, OSError) as e:
             raise CannotStart("操作电脑的程序没有启动成功") from e
@@ -110,6 +111,7 @@ class Session:
                           typed=Interpreter(self.client, quick=True, sees=True),
                           on_status=self._status)
             agent.interpreter.screen = agent.typed.screen = hands.glance
+            hands.remind = remind if live else None
             if memory:
                 agent.memory, agent.context.ways = memory, memory.way
                 agent.interpreter.vocabulary = agent.typed.vocabulary = memory.vocabulary

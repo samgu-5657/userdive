@@ -441,5 +441,17 @@ class Home:
             for text, b in buttons.items() if name == setting else ():
                 b.set(main=text == value)
 
+    def ring(self, text: str) -> None:
+        """A small window on top of everything, until it is closed."""
+        w = tk.Toplevel(self.root, bg=PAPER, padx=26, pady=20)
+        w.title("提醒")
+        w.attributes("-topmost", True)
+        w.resizable(False, False)
+        label(w, "提醒", 10, SOFT, anchor="w").pack(fill=tk.X)
+        label(w, text, 15, bold=True, wraplength=420, justify=tk.LEFT, anchor="w").pack(fill=tk.X, pady=(4, 16))
+        Button(w, "知道了", w.destroy, w=84, main=True).pack(anchor="e")
+        w.update_idletasks()
+        w.geometry(f"+{(w.winfo_screenwidth() - w.winfo_reqwidth()) // 2}+{w.winfo_screenheight() // 4}")
+
     def say_setting(self, text: str, good: bool) -> None:
         self.settings_line.configure(text=text, fg=ACCENT if good else paint.RED)

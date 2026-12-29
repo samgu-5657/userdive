@@ -13,6 +13,7 @@ import time
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from ui.ball import Ball
@@ -62,6 +63,7 @@ class Desk:
         self._last, self._told = "", ""
         self._shown_model = None
         self._closing = False
+        self.reminders: list[tuple[datetime, str]] = []
         self.home = Home(root, self)
         root.protocol("WM_DELETE_WINDOW", self.close)
         threading.Thread(target=self._watch_server, daemon=True, name="model-watch").start()
@@ -75,6 +77,9 @@ class Desk:
             return
         while not self._news.empty():
             self._news.get()()
+        for due in [r for r in self.reminders if r[0] <= datetime.now()]:
+            self.reminders.remove(due)
+            self._ring(due[1])
         self._show_state()
         if self.strip:
             self.strip.window.attributes("-topmost", True)
@@ -294,7 +299,7 @@ class Desk:
 
         def work():
             return self._make_session(settings, live=mode != "plan", looking=look, show=lambda k, t: self._later(lambda: self._heard(k, t)),
-                                      confirm=self._confirm, memory=self.memory, heard_itself=self.speaker.heard_itself)
+                                      confirm=self._confirm, memory=self.memory, remind=self.remind, heard_itself=self.speaker.heard_itself)
 
         def after(result) -> None:
             if isinstance(result, CannotStart):
@@ -457,6 +462,18 @@ class Desk:
     def _ball_moved(self, at: list[int]) -> None:
         self.settings.ball_at = at
         self._save()
+
+    # ------------------------------------------------------------ reminders
+    def remind(self, at: datetime, text: str) -> None:
+        """From the task's thread. Kept in memory only: they end with this program."""
+        self._later(lambda: self.reminders.append((at, text)))
+
+    def _ring(self, text: str) -> None:
+        self.home.write("hint", f"提醒：{text}")
+        if self.strip:
+            self.strip.show("waiting", f"提醒：{text}")
+        self._read(f"提醒你：{text}")                    # also if results are not read aloud: that is what it is for
+        self.home.ring(text)
 
     # ------------------------------------------------------------ memory
     def show_memory(self) -> None:

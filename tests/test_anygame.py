@@ -1,0 +1,168 @@
+"""The general game player with a scripted model, and the small games themselves. In memory only."""
+from __future__ import annotations
+
+import json
+import random
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image, ImageDraw
+
+from games.anygame import AnyGame, Notebook, allowed, difference, load, parse, save, what_happened
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts" / "bench"))
+from arena import GAMES  # noqa: E402
+
+
+class Model:
+    def __init__(self, *answers): self.answers, self.asked = list(answers), []
+
+    def chat(self, messages, **kw):
+        self.asked.append("".join(p.get("text", "") for p in messages[0]["content"]))
+        a = self.answers.pop(0)
+        return SimpleNamespace(content=a if isinstance(a, str) else json.dumps(a, ensure_ascii=False))
+
+
+class Counter:
+    """A world with one number that keys change."""
+
+    def __init__(self): self.n, self.did = 0, []
+
+    def look(self):
+        img = Image.new("RGB", (200, 200), "black")
+        ImageDraw.Draw(img).rectangle((0, 0, 20 + 30 * self.n, 100), fill="white")
+        return img
+
+    def do(self, move):
+        self.did.append(move)
+        self.n += move == ["key", "up"]
+
+
+def turn(do, **more): return {"see": "s", "think": "t", "do": do, "memo": "m", "learned": "", "over": False, **more}
+
+
+def player(*answers, book=None, **kw):
+    w, m = Counter(), Model(*answers)
+    return AnyGame(m, w, book or Notebook("G", "win"), sleep=lambda s: None, **kw), w, m
+
+
+@pytest.mark.parametrize("move,ok", [
+    (["key", "Up"], ["key", "up"]), (["key", "ArrowLeft"], ["key", "left"]), (["key", "win"], None), (["key", "alt+f4"], None), (["key"], None),
+    (["click", 500, 2000], ["click", 500, 1000]), (["click", "a", 1], None), (["click", True, 1], None), (["drag", 1, 2, 3], None), (["drag", 1, 2, 3, 4], ["drag", 1, 2, 3, 4]),
+    (["wait", 99], ["wait", 5.0]), (["type", "x"], None), ("up", None), ([], None)])
+def test_only_a_few_kinds_of_moves_get_through(move, ok):
+    assert allowed(move) == ok
+
+
+def test_what_a_move_did_is_seen_in_the_picture():
+    a, b = Image.new("RGB", (100, 100), "black"), Image.new("RGB", (100, 100), "black")
+    assert what_happened(a, b) == "nothing changed" and difference(a, a) == (0.0, None)
+    ImageDraw.Draw(b).rectangle((50, 0, 59, 9), fill="white")
+    assert what_happened(a, b) == "the picture changed between x 500-600, y 0-100"
+    assert what_happened(a, Image.new("RGB", (100, 100), "white")) == "the whole picture changed"
+
+
+def test_the_first_look_fills_the_notebook_once():
+    p, _, m = player({"name": "Snake", "goal": "eat", "kind": "live", "controls": ["arrows"], "rules": ["walls kill"]}, book=Notebook())
+    b = p.learn("别撞墙")
+    assert (b.name, b.goal, b.kind, b.controls) == ("Snake", "eat", "live", ["arrows"]) and b.rules == ["walls kill", "The user says: 别撞墙"]
+    assert "别撞墙" in m.asked[0] and p.learn() is b and len(m.asked) == 1
+
+
+def test_results_are_told_and_useless_moves_not_repeated():
+    p, w, m = player(turn(["key", "up"], learned="too early to know"), turn(["key", "down"], learned="up makes it bigger"), turn(["key", "down"]), turn(["key", "up"]))
+    assert p.move() == "moved" and p.book.rules == []                 # nothing had happened yet from which to learn
+    assert p.move() == "nothing" and p.book.rules == ["up makes it bigger"]
+    assert '- saw: s | did ["key", "up"] | the picture changed' in m.asked[1] and "Your memo from the last move: m" in m.asked[1]
+    assert p.move() == "nothing" and w.did == [["key", "up"], ["key", "down"]]                                    # not pressed again
+    assert 'do not choose them again: ["key", "down"]' in m.asked[2]
+    assert p.move() == "moved" and not p.dead
+
+
+def test_a_lost_round_leaves_a_lesson_and_starts_anew():
+    p, w, m = player(turn(["key", "up"]), turn(["key", "enter"], over=True), {"result": "lost", "lesson": "keep the corner free"})
+    p.move()
+    assert p.move() == "over" and p.book.lessons == ["keep the corner free"] and p.book.rounds == 1 and w.did[-1] == ["key", "enter"]
+    assert not p.past and p.memo == "" and "keep the corner free" in p.book.text()
+
+
+def test_it_stops_when_told_or_when_it_gets_nowhere():
+    stop = [False]
+    p, w, _ = player(turn(["key", "up"]), stop=lambda: stop[0])
+    stop[0] = True
+    assert p.move() == "stopped" and w.did == []
+    p, w, _ = player(*[turn(["key", "down"])] * 9)
+    assert p.play(50) == 0 and len(w.did) == 1
+    p, w, _ = player("no", "still no")
+    assert p.move() == "stuck"
+    seen = []
+    p, w, _ = player(turn(["key", "up"]), stop=lambda: len(seen) > 0)
+    p._ask = lambda *a: seen.append(1) or turn(["key", "up"])          # told to stop while it was thinking
+    assert p.move() == "stopped" and w.did == []
+
+
+def test_the_notebook_is_kept_and_does_not_grow_for_ever(tmp_path):
+    b = Notebook("恶魔 轮盘/1", "win")
+    for i in range(40):
+        b.add("rules", f"rule number {i} says {i * 7}")
+    b.add("rules", "rule number 39 says 273")
+    assert len(b.rules) == 12 and b.rules[-1] == "rule number 39 says 273"
+    save(tmp_path, b.name, b)
+    assert load(tmp_path, b.name) == b and load(tmp_path, "other") == Notebook("other")
+    next(tmp_path.glob("*.json")).write_text('{"name": 5, "rules": ["a"], "evil": 1}', encoding="utf-8")
+    assert load(tmp_path, b.name).rules == ["a"]
+
+
+def test_json_is_found_in_talk():
+    assert parse('well {"a":1} ok') == {"a": 1} and parse("nothing") is None
+
+
+# ------------------------------------------------------------------ the games are fair
+@pytest.mark.parametrize("name", GAMES)
+def test_games_are_repeatable_and_can_be_played(name):
+    a, b, r, q = GAMES[name](3), GAMES[name](3), random.Random(1), random.Random(1)
+    for _ in range(12):
+        assert a.look().tobytes() == b.look().tobytes()
+        a.do(a.any_move(r)), b.do(b.any_move(q))
+    assert 0 <= a.good() <= 1
+
+
+def test_games_can_be_won():
+    g = GAMES["lights"](1)
+    for n in range(512):                                              # some set of lamps solves it
+        g = GAMES["lights"](1)
+        for i in range(9):
+            if n >> i & 1:
+                g.do(["click", (170 + i % 3 * 105 + 46) * 1000 // 640, (100 + i // 3 * 105 + 46) * 1000 // 480])
+        if g.over:
+            break
+    assert g.good() == 1
+    g = GAMES["smallest"](1)
+    for _ in range(5):
+        g.do(["click", (95 + g.n.index(min(g.n)) * 112) * 1000 // 640, 510])
+    assert g.good() == 1 and g.points == 5
+    g = GAMES["pairs"](1)
+    for c in "ABCDEF":
+        for i in [i for i, v in enumerate(g.cards) if v == c]:
+            g.do(["click", (70 + i % 4 * 128 + 58) * 1000 // 640, (80 + i // 4 * 128 + 58) * 1000 // 480])
+    assert g.good() == 1
+
+
+def test_when_nothing_gets_better_it_studies_the_whole_record():
+    ups = [turn(["key", "up"], see=f"score {i}", last="worse", learned=f"guess {i} about something else") for i in range(6)]
+    p, _, m = player(*ups[:5], {"rules": ["up is bad"], "wrong": ["up is good"], "plan": "try down"}, ups[5])
+    p.book.add("rules", "The user says: 小心")
+    for _ in range(6):
+        p.move()
+    study = m.asked[5]
+    assert "Think like a scientist" in study and "- saw: score 0 | did [" in study and "then: score 1 | worse" in study
+    assert p.book.rules[:3] == ["The user says: 小心", "up is bad", "WRONG: up is good"] and "try down" in m.asked[6] and len(p.studied_s) == 1
+
+
+def test_a_move_that_helps_puts_the_study_off():
+    p, _, m = player(*[turn(["key", "up"], last="better" if i % 3 == 0 else "same") for i in range(12)])
+    for _ in range(12):
+        p.move()
+    assert p.studied_s == []

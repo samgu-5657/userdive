@@ -53,7 +53,7 @@ def match(said: str, programs: dict[str, dict]) -> list[str]:
     want = plain(ALIASES.get(plain(said), said))
     if not want:
         return []
-    names = {i: plain(p["name"]) for i, p in programs.items()}
+    names = {i: plain(p["name"]) for i, p in programs.items() if not i.startswith("set_")}
     for fits in (lambda n: n == want, lambda n: n.startswith(want), lambda n: want in n, lambda n: len(n) > 1 and n in want):
         hits = [i for i, n in names.items() if n and fits(n)]
         if hits:

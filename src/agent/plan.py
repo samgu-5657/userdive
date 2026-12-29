@@ -16,14 +16,14 @@ from urllib.parse import urlsplit
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
-ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "settings", "remind", "screenshot", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
-SLOTS = {"key", "action", "folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
+SLOTS = {"key", "action", "when", "folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
 REQUIRED = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction", "tell": "text", "press": "key", "sound": "action",
-            "window": "action", "open_folder": "folder"}
+            "window": "action", "open_folder": "folder", "settings": "text", "remind": "when"}
 # The first slot of each kind: a step may be written short, ["open_url", "example.com"]. Half the words, half the wait.
 FIRST = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
-         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "delete": "target", "send": "recipient",
+         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "settings": "text", "remind": "when", "screenshot": "file", "delete": "target", "send": "recipient",
          "pay": "recipient"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
@@ -56,7 +56,8 @@ class Step:
                 "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
                 "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
                 "tell": "告诉你结果", "press": f"按{s.get('key')}", "sound": SOUNDS.get(s.get("action", ""), f"把音量调到 {s.get('action')}"),
-                "window": WINDOWS.get(s.get("action", ""), "调整窗口"), "open_folder": f"打开文件夹 {s.get('folder')}", "see": "看着屏幕接着做",
+                "window": WINDOWS.get(s.get("action", ""), "调整窗口"), "open_folder": f"打开文件夹 {s.get('folder')}",
+                "settings": f"打开设置：{s.get('text')}", "remind": f"到时提醒你：{s.get('text') or '时间到了'}", "screenshot": "截图", "see": "看着屏幕接着做",
                 "check_project": f"检查项目 {s.get('folder')}",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
@@ -73,6 +74,11 @@ PROMPT = """You turn one command of a computer user into JSON. You do not carry 
 
 Kinds of steps ("intent") and their slots:
 - open_app: app (any program: 微信, Word, 计算器, 设置, Steam …)
+- settings: text (what it is about: 蓝牙, 深色模式, 亮度, 壁纸, 默认浏览器, 开机启动 …). Opens that page of the Windows settings.
+  To change something there: settings, then see. Not for the volume, that is sound; not for a program's own settings, that
+  is see. Also for questions about this computer ("我电脑什么配置": 系统信息)
+- remind: when (minutes from now such as "10", or a time such as "18:30"), text (what about)
+- screenshot (no slots): saves a picture of the screen
 - open_folder: folder (下载, 文档, 桌面, or one inside them)
 - open_url: url (exactly the address the user gave; never invent one), app (browser, only if named)
 - search: text (what to look for on the internet), app (browser, only if named). It opens the browser by itself. Also for a
@@ -120,7 +126,8 @@ answer {"ask": "<one short question to the user, in the user's language>"} inste
 If the user only talks to you, or asks something you can answer without the screen and the internet (what you can do, the
 time, arithmetic, a translation, general knowledge), answer {"say": "<short answer, in the user's language>"} instead. You
 are the assistant on this computer. You can open programs, folders and web pages, search the internet, press buttons and
-keys, scroll, find things on the screen step by step, copy texts, write notes, and control music, volume and windows. You cannot delete, send or pay.
+keys, scroll, find things on the screen step by step, change Windows settings, copy texts, write notes, remind the user, and
+control music, volume and windows. You cannot delete, send or pay.
 If the user wants you to enter a password or a verification code for them, answer {"refuse": true}.
 Saving, scrolling and switching without further details refer to the current window: do not ask then.
 
@@ -128,7 +135,8 @@ Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
 If nothing in it asks for something to be done on a computer (people talking to each other, a video, half a sentence
 without a request), answer {"ignore": true}. A question or a complaint to you ("你能做什么", "怎么没反应") is meant for you.
-A wish about music, volume, windows, pages or programs is a command ("把音乐暂停一下", "换下一首歌", "声音大一点", "字太小了").
+A wish about music, volume, windows, pages or programs is a command ("把音乐暂停一下", "换下一首歌", "声音大一点", "字太小了",
+"屏幕太亮了", "十分钟后叫我").
 Naming a button to press is always meant for the computer, however it is said ("你摁登录按钮", "按那个绿色的按钮"), also after
 other words such as a text read aloud from the screen ("还没有开始，你按开始按钮"): only the request counts, as a click.
 If the last thing in the conversation is not finished or only seems done, short remarks go on with it: "我登录了", "在上面", "再往下",
@@ -203,6 +211,9 @@ def review(text: str, plan: Plan) -> Plan:
     same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
     if plan.kind == "say" and same(plan.message) == same(text) and len(same(text)) > 5:
         return Plan("ignore", message="听起来不是对我说的，没有执行。")          # it only repeated what it heard: no answer
+    last = plan.steps[-1] if plan.steps else None
+    if last and last.intent == "settings" and not re.search(r"(打开|进入?|去|看看?).{0,12}设置(页面?|界面)?[吧了，。\s]*$", text):
+        plan = Plan("steps", (*plan.steps, Step("see")))        # something is to be changed or read there, not only shown
     for s in plan.steps:
         if s.intent == "type_text" and (SECRET.search(s.slots.get("target", "")) or SECRET.search(text)):
             return Plan("refuse", message="我不能替你输入密码或验证码，请你自己输入。")

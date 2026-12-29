@@ -97,29 +97,7 @@ jobs:
       - name: Install, start, look, uninstall (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          USERDIVE_CHECK_REPORT: ${{ runner.temp }}\check.txt
-          USERDIVE_CHECK_PAUSE: "4"
-        run: |
-          $msi = (Get-Item frontend\artifacts\*.msi).FullName
-          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v `"$env:RUNNER_TEMP\install.log`"" -Wait -PassThru
-          if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 60; throw "msiexec: $($p.ExitCode)" }
-          $exe = "$env:LOCALAPPDATA\Programs\Userdive\Userdive.exe"
-          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\桌面助手.lnk"
-          foreach ($f in $exe, $link) { if (-not (Test-Path $f)) { throw "missing: $f" } }
-          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
-          if ([Environment]::ExpandEnvironmentVariables($target) -ne $exe) { throw "the link leads to $target" }
-          $run = Start-Process $exe -ArgumentList '--check' -PassThru
-          Start-Sleep 22
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $s = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-          try { [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size); $b.Save("$env:GITHUB_WORKSPACE\screen-win-x64.png") } catch { "no picture: $_" }
-          if (-not $run.WaitForExit(90000)) { $run.Kill($true); throw 'the check did not end' }
-          Get-Content $env:USERDIVE_CHECK_REPORT -Encoding utf8 | Select-Object -First 9 | ForEach-Object { if ($_ -ne 'ok') { "::error::$_" } }
-          if ((Get-Content $env:USERDIVE_CHECK_REPORT -Raw).Trim() -ne 'ok') { throw 'the check failed' }
-          $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
-          if ($p.ExitCode -or (Test-Path $exe) -or (Test-Path $link)) { throw "not everything was uninstalled ($($p.ExitCode))" }
+        run: ./packaging/windows/check.ps1 -Msi (Get-Item frontend\artifacts\*.msi).FullName -Picture "$env:GITHUB_WORKSPACE\screen-win-x64.png"
 
       - name: Start and look (Linux)
         if: runner.os == 'Linux'

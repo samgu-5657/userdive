@@ -4,8 +4,8 @@
     "full": {
       "vrm": "full.vrm",
       "glb": "full.glb",
-      "vertices": 8660,
-      "triangles": 15392,
+      "vertices": 9280,
+      "triangles": 16496,
       "parts": [
         "HeadSkin",
         "Eyes",
@@ -17,14 +17,14 @@
         "Legs",
         "AccentBoots"
       ],
-      "vrm_bytes": 470752,
-      "glb_bytes": 470140
+      "vrm_bytes": 503820,
+      "glb_bytes": 503208
     },
     "bust": {
       "vrm": "bust.vrm",
       "glb": "bust.glb",
-      "vertices": 7579,
-      "triangles": 13584,
+      "vertices": 8199,
+      "triangles": 14688,
       "parts": [
         "HeadSkin",
         "Eyes",
@@ -33,8 +33,8 @@
         "AccentShellRibbon",
         "OutfitUpper"
       ],
-      "vrm_bytes": 411812,
-      "glb_bytes": 411200
+      "vrm_bytes": 444868,
+      "glb_bytes": 444252
     }
   }
 }

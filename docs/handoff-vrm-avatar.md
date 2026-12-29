@@ -2,7 +2,7 @@
 
 > 分支：`feature/vrm-avatar-3d`（基于 `origin/main` `a06a198`）  
 > 目标 PR：`feature/vrm-avatar-3d` → `main`  
-> 当前棒次：Gemini Helium（时间窗：12:26–13:30 本地时间，13:20 起只收尾不开新步骤）  
+> 状态：**Helium 棒次结束，待 Opus 接手**（收尾时间：2026-12-29 13:12 -05:00）  
 > 下一棒：Claude Opus 5.6
 
 ---
@@ -14,11 +14,12 @@
 | 操作系统 | ✅ | Windows 11 |
 | Vulkan | ✅ | Vulkan Instance `1.4.350`（`C:\Windows\System32\vulkaninfo.exe`）；`GPU0: AMD Radeon RX 7900 XT`（API `1.4.349`, driver `2.0.395`, `AMD proprietary driver 26.Q3 (LLPC)`, `vendorID 0x1002`, `deviceID 0x744c`）；`GPU1: Intel(R) Graphics`（API `1.4.356`, driver `101.8991`） |
 | AMD ROCm | ✅ | `C:\Program Files\AMD\ROCm\7.2` 已安装；`hipInfo.exe` 识别到 `AMD Radeon RX 7900 XT`，显存 `19.98 GB`，`gfx1100`（`major: 11, minor: 0`）；存在 `hiprt0300164.dll`（HIP RT 3.0）及 `hipcc.exe` |
-| Blender / `bpy` | ❌ 未安装 | `PATH`、`C:\Program Files\Blender Foundation`、`C:\`、`D:\` 与 `.venv`/`Python312` `site-packages` 均未发现 Blender 或 `bpy`；烘焙脚本按“ROCm HIP（优先，支持 HIP RT）→ Vulkan（若 Blender 版本启用 Vulkan 后端）→ CPU 兜底”编写并支持环境探测 |
+| MonoGame 真机 GPU | ✅ | `MonoGame.Framework.DesktopGL 3.8.6.1`（.NET 10）在离屏探针中直接识别并渲染 `AMD Radeon RX 7900 XT`（`full_tide`、`bust_tide`、`face_tide`、`full_blossom_look`、`bust_star_blink` 均 `ok=True`） |
+| Blender / `bpy` | ❌ 未安装 | `PATH`、`C:\Program Files\Blender Foundation`、`C:\`、`D:\` 与 `.venv`/`Python312` `site-packages` 均未发现 Blender 或 `bpy`；`tools/blender/bake_avatar.py` 按“ROCm HIP（含 HIP RT）→ Vulkan → CPU”自动探测并已验证无 `bpy` 时退出码 2 与友好提示 |
 | .NET SDK | ⚠️ 不在默认 PATH | `C:\Program Files\dotnet\dotnet.exe` 仅含 Runtime 8/9/10，无 SDK；**用户目录 `C:\Users\samgu\.dotnet\dotnet.exe` 已安装 .NET SDK `10.0.405`**（满足 `frontend/global.json` 要求的 `10.0.400`） |
-| Python | ✅ | `.venv\Scripts\python.exe`（Python 3.12）；`tests/test_bridge.py` + `tests/test_ui.py` 基线 32 passed in 5.30s |
+| Python | ✅ | `.venv\Scripts\python.exe`（Python 3.12） |
 | Node.js / npm | ✅ | `C:\Program Files\nodejs\node.exe` |
-| `gh` CLI | ❌ 未安装 | 推送使用 `git push`，创建 PR 需通过 GitHub API 或用户手动操作 |
+| `gh` CLI | ❌ 未安装 | 已 `git push` 远端分支；PR 创建页面：https://github.com/samgu-5657/userdive/pull/new/feature/vrm-avatar-3d |
 
 ---
 
@@ -44,70 +45,80 @@
 | 14 | `frontend/src/Userdive.Landing/LandingView.axaml:233` | 官网页脚 | 120×120 / `bust` | **上半身 (`bust`)** | `Look="gone"` |
 | 15 | `frontend/src/Userdive.Landing/LandingView.axaml:248` | 官网顶部悬浮导航栏头像 | 40×40 / `face` | **上半身裁剪 (`bust` → 脸部近景)** | 圆形裁剪、`IsCalm="True"` |
 
-> 变体结论：共需要 **2 套基础 3D 模型变体文件**——全身模型（`full.vrm` / `full.glb`）和上半身模型（`bust.vrm` / `bust.glb`）。`face` 场景使用 `bust` 变体配近景头部相机裁剪，不单独渲染下半身网格。两个变体共享同一份 `AvatarConfig`（装扮/配色/部件），在 `Settings` 或 `Wardrobe` 中修改一处，所有位置同步更新。
+> 变体结论：**2 套基础 3D 模型文件**：全身 `full.vrm`/`full.glb`（9 部件、9,280 顶点、16,496 三角面）与上半身 `bust.vrm`/`bust.glb`（6 部件、8,199 顶点、14,688 三角面，剔除裙摆/腿/靴）。`face` 使用 `bust` 变体加近景相机裁剪。两者共用同一份 `AvatarConfig` 与 `Wardrobe.Worn`。
 
 ---
 
 ## 3. 已做的设计决定及理由
 
-1. **分支起点选 `origin/main`（`a06a198`）而非 `origin/frontend/bubble`（`a92963a`）**  
-   - 理由：`origin/frontend/bubble` 尚未合入 `main` 且改动了 Python 后端（`src/app/own_voice.py`、`src/bridge/desk.py` 等）。为保证 PR 对 `main` 干净且遵守“Python 后端不动”，本分支基于 `origin/main` 开发。已在 Open Questions 中提醒用户后续与 `frontend/bubble` 合并冲突点。
-2. **MonoGame 与 Avalonia 集成方式：Render-to-Texture（离屏 `RenderTarget2D` → 帧缓冲 → Avalonia `SKImage`/`WriteableBitmap`）**  
-   - 理由：避免 Win32 子窗口 `NativeControlHost` 的 airspace 问题——主页的对话气泡 `Says`、毛玻璃输入条 `Glass`、圆形 `face` 裁剪、`BallView` 透明无边框置顶与点击穿透、`StripView` 胶囊遮罩都要求形象严格处于 Avalonia 视觉树内。
-3. **跨平台与裁剪兼容分层**  
-   - `Userdive.App` 保持 `IsTrimmable=true` 且不直接引用 MonoGame（确保 WebAssembly 版 `Userdive.Site` 继续编译运行并自动走 Live2D fallback）。
-   - 3D 渲染抽象（`IAvatar3DRenderer`、`AvatarConfig`、`AvatarPipeline`、`GpuProbe`、`AvatarVariant`）放在 `Userdive.App/Controls/Avatar/`。
-   - 新增独立项目 `frontend/src/Userdive.Avatar3D`（`net10.0`）封装 MonoGame 渲染层、glTF/VRM/GLB 解析与加载器、材质/光照（toon/cel-shading + rim light + soft shadow 贴近 2D/Live2D 观感）、以及显卡加速探测。
-   - `Userdive.Desktop` 在启动时注入 `Userdive.Avatar3D` 渲染器并执行 GPU 探测；不可用时自动切 Live2D，并保留手动开关。
-4. **不修改 Python 后端与现有 JSON 桥接协议**  
-   - 形象配置（`outfit`、`use_3d`、配色等）仅存于前端 `Taste`（`config/front.json`）与 `Wardrobe`/`AvatarConfig`，完全遵循 `docs/FRONTEND.md` 中“仅前端自身偏好”的既有约定。
-5. **授权策略**  
-   - 自产资产（程序化生成或 Blender 烘焙的 `.vrm`/`.glb`、贴图、脚本）全部采用 **MIT** 许可；第三方依赖与 CharacterStudio（`M3-org/CharacterStudio`，MIT）均记录于 `assets/avatar/LICENSES.md`。VRM 导出写入完整 `meta` 使用条款字段。
+1. **分支起点选 `origin/main`（`a06a198`）而非 `origin/frontend/bubble`（`a92963a`）**：`frontend/bubble` 领先 13 个提交但改动了 Python 后端；从 `origin/main` 分出保证 PR 干净且 Python 后端零改动。
+2. **MonoGame + Avalonia 集成方式：Render-to-Texture（离屏 `RenderTarget2D` → 预乘 RGBA8888 → `Avatar3DDrawOp` / `SKImage`）**：避免 Win32 子窗口 `NativeControlHost` 的 airspace 问题，确保对话气泡、毛玻璃底栏、圆形头像裁剪、透明悬浮球与点击穿透全部正常。
+3. **分层保持 WebAssembly 与裁剪兼容**：`Userdive.App` 保持 `IsTrimmable=true` 且不引用 MonoGame；新增 `frontend/src/Userdive.Avatar3D`（`MonoGame.Framework.DesktopGL 3.8.6.1`, `net10.0`）仅由 `Userdive.Desktop` 注入。`Userdive.Site`（Emscripten WebAssembly）已验证 0 警告 0 错误构建通过。
+4. **零后端/协议改动**：形象配置、`avatar_mode`（自动 / 3D / Live2D）仅存前端 `config/front.json`（`Taste.cs`），`IBackend.cs` 与 `src/bridge/` 未作任何修改。
+5. **授权**：自产资产/脚本/清单全部 MIT；`assets/avatar/LICENSES.md` 登记完整来源与许可；VRM 1.0 `VRMC_vrm.meta` 写入 MIT 使用条款。
 
 ---
 
 ## 4. 已完成清单（带提交号）
 
-- [x] 环境检查（Vulkan 1.4.350 / ROCm 7.2 / Blender 缺失 / .NET SDK 10.0.405 / Python 3.12）
-- [x] 盘点全部 15 处形象使用位置与全身/上半身变体需求
-- [x] 创建 `feature/vrm-avatar-3d` 分支并建立本交接文档（待提交号填入）
+- [x] `c942f56` — 环境检查、15 处形象位置盘点、初始化交接文档
+- [x] `ec984aa` — 共享 `AvatarConfig`、`AvatarPipeline`（自动/3D/Live2D + `USERDIVE_FORCE_LIVE2D=1`）、`Avatar3DDrawOp`（含预乘透明与底部渐变遮罩）、`SettingsPage` 渲染管线开关、`Taste.cs` 持久化、新增 `Userdive.Avatar3D`（MonoGame 3.8.6.1、`VrmModelLoader`、`AvatarCamera`、`GpuProbe`、`MonoGameAvatarRenderer`）及 `AvatarPipelineTests`
+- [x] `4126f78` — 自产 `assets/avatar/{full,bust}.{vrm,glb}` + `avatar_config.json` + `manifest.json` + `LICENSES.md`；`tools/avatar_gen/generate_vrm.py`；`tools/blender/bake_avatar.py`（ROCm HIP RT → Vulkan → CPU）；`tools/character_studio/`（`M3-org/CharacterStudio` MIT 清单/校验脚本/说明）；`Avatar3DTests` 与 `tests/test_avatar_pipeline.py`
+- [x] **本次收尾提交** — 真机 RX 7900 XT MonoGame 渲染抓出并修复 `make_lathe` 绕向反转（`back_profile` 逆序导致背面剔除显示深色内描边）与 `back_hair` 穿模到胸前的问题，柔和化三点光照并添加肩部过渡，重生成 `full`/`bust` `.vrm`/`.glb`，完成最终测试验证与交接文档收尾。
 
-## 5. 进行中
+---
 
-- 等待基线 `.NET` 测试结果，准备进入 Step 2（共享 `AvatarConfig`、fallback 状态机、设置页开关）。
+## 5. 本次验证结果（已测 vs 未测）
+
+### 已验证通过
+- **`.NET` 全量构建**（0 警告 0 错误，含 `TreatWarningsAsErrors=true`）：`Userdive.App`、`Userdive.Avatar3D`、`Userdive.Desktop`、`Userdive.Landing`、`Userdive.Site`（Emscripten WebAssembly）、`Userdive.Tests`
+- **`.NET` 单元测试**：`Userdive.Tests.exe` 共 **83** 项全部通过（含 `AvatarPipelineTests` 与 `Avatar3DTests`）
+- **Python 单元测试**：`tests/test_avatar_pipeline.py` + `tests/test_bridge.py` + `tests/test_ui.py` = **35 passed**
+- **Avalonia 无头截图**（已目视检查 `Settings.png`、`Avatar3D-Fake.png`、`Avatar3D-Fallback.png`、`Home.png`）：设置页「形象渲染管线」分段按钮美观且符合三色规范；`Avatar3D-Fake` 的 `full`/`bust` 渐变/`face` 圆形裁剪均正常；`Avatar3D-Fallback` 正常回退 Live2D
+- **真机 RX 7900 XT MonoGame 离屏渲染探针**（未操作用户桌面，未启 Python 后端）：5 个场景（`full_tide`、`bust_tide`、`face_tide`、`full_blossom_look`、`bust_star_blink`）全部 `ok=True`，修复绕向与后发位置后已目视检查无反面穿帮，眨眼、转头、说话张嘴、换装配色均生效
+- **Python 后端与桥接协议零改动**：`git diff origin/main -- src/` 为空
+
+### 尚未验证（留给 Opus）
+1. **未在真机启动 `Userdive.Desktop` 主程序**（因仓库安全规则避免触碰桌面），故 15 处实际桌面窗口内的 3D 渲染对照截图、`BallView` 透明无边框置顶与点击穿透、`StripView` 透明胶囊混合尚未真机验收。
+2. **未在真机运行 Blender / `bpy` ROCm HIP RT 烘焙**（本机未安装 Blender/`bpy`）。
+3. **未拉取/实跑 `M3-org/CharacterStudio` 浏览器端 UI**（已完成 `manifest.json`、校验安装脚本 `export_to_userdive.py` 与说明文档，实际拼搭/拖拽导入/导出需端到端实测）。
+4. **程序化 VRM 仅为管线基线模型**：几何与贴图精度目前是几何体拼装水平（验证管线结构、变体拆分、法线描边、共享配置与动画驱动），**距离 2D/Live2D 立绘的最终美术质感仍有较大差距**，需后续用高精度 CharacterStudio `.vrm` 与 Blender 烘焙贴图替换，并考虑升级自定义 HLSL/GLSL MToon 分层卡通着色器与骨骼蒙皮动画。
+
+---
 
 ## 6. 未完成清单（供 Opus 接手对照）
 
-- [ ] Step 2：共享 `AvatarConfig`、`AvatarPipeline`（`Auto`/`Force3D`/`ForceLive2D`）、`GpuProbe` 与 `SettingsPage` 手动切换开关 + `Taste.cs` 持久化
-- [ ] Step 3：新增 `frontend/src/Userdive.Avatar3D`（MonoGame `.NET 10`）离屏渲染层、glTF/GLB/VRM 模型加载器、类 Live2D 卡通着色与柔光照明、全身/上半身变体渲染
-- [ ] Step 4：`tools/blender/bake_avatar.py`（ROCm HIP → Vulkan → CPU 自动选路离线烘焙）+ `tools/character_studio/`（M3-org/CharacterStudio 集成配置、部件拼搭与自定义网格/贴图导入导出规范）+ 自产全套全身/上半身 `.vrm`/`.glb` 资产生成与 MIT 许可登记
-- [ ] Step 5：前端 `Figure.cs` 接入 3D 渲染层与自动/手动 fallback，全 15 处位置验证并生成对照截图
-- [ ] 最终验收（由 Opus 执行）：逐项验收标准检查、真机 GPU 渲染截图/录屏、PR 描述完善与交付
+- [ ] 安装或引入 Blender / `bpy`，在 RX 7900 XT 上实测 `tools/blender/bake_avatar.py`（ROCm HIP RT），产出带 AO/Normal 烘焙贴图的高精度模型
+- [ ] 在本地运行 `M3-org/CharacterStudio`，端到端验证模块化部件拼搭、自定义网格/贴图导入、合批优化与 `.vrm`/`.glb` 导出（并用 `export_to_userdive.py` 导入仓库）
+- [ ] 用高精度美术 `.vrm`（含骨骼、BlendShape 表情与贴图）替换程序化基线 `assets/avatar/{full,bust}.vrm`，并给 `MonoGameAvatarRenderer` 增加贴图采样、骨骼蒙皮/BlendShape 与真正 MToon 分层卡通 Shader（高光、发丝天使环、渐变阴影、边缘光）
+- [ ] 在真机 Windows 11 上跑通全部 15 处 3D 渲染截图对照、共享配置联动、`BallView`/`StripView` 透明混合与点击穿透，以及自动/手动 fallback 录屏
+- [ ] 核对 `git diff origin/main -- src/` 确认后端无改动，完成全量回归测试并完善 PR 描述（含截图/录屏）交付
 
 ---
 
 ## 7. 踩过的坑
 
-1. **本地仓库未 fetch 远端新分支**：本地 `main` 停在 `cc62745`（无 Avalonia），需 `git fetch origin` 后才看到 `origin/main`（`a06a198`）及 `origin/frontend/avalonia`、`origin/frontend/bubble`。
-2. **默认 `dotnet` 没有 SDK**：`C:\Program Files\dotnet\dotnet.exe` 只有 runtime，SDK `10.0.405` 安装在 `C:\Users\samgu\.dotnet\dotnet.exe`。所有 dotnet 命令需显式调用后者或把 `$env:USERPROFILE\.dotnet` 放在 `PATH` 最前。
-3. **沙盒内 git 写操作受限**：`git checkout` / `commit` / `push` 在沙盒内会报 `.git/index.lock: Permission denied`，需对 git 写操作单独提权执行。
-4. **本机未安装 Blender / `bpy` 与 `gh` CLI**：无法在 Helium 棒次内直接实测 Blender GPU 光追烘焙；已提供完整可运行脚本及后端探测逻辑，待安装 Blender 后即可复现。
+1. **本地仓库未 fetch 远端新分支**：本地 `main` 停在 `cc62745`（无 Avalonia），必须 `git fetch origin` 才能看到 `origin/main`（`a06a198`）及 `origin/frontend/avalonia`、`origin/frontend/bubble`。
+2. **默认 `dotnet` 没有 SDK**：需显式使用 `C:\Users\samgu\.dotnet\dotnet.exe`（SDK `10.0.405`）。
+3. **沙盒构建与 WebAssembly 任务宿主**：`dotnet build` 在沙盒内建议加 `-p:UseSharedCompilation=false -m:1 -nodeReuse:false`；`Userdive.Site` 的 `MarshalingPInvokeScanner` 需沙盒外构建；`git` 写操作需沙盒外执行。
+4. **`Avatar3DDrawOp` 渐变遮罩**：`SaveLayer` 时首次 `DrawImage` 不能带渐变 `Shader`，需用第二笔 `DstIn` `DrawRect` 施加底部渐隐。
+5. **`generate_vrm.py` 绕向与后发位置**：真机 MonoGame 渲染抓出 `back_profile` 从上往下扫导致三角形绕向反转（内描边透过正面显成深蓝色）及 `back_hair` `center_z` 过大挡住颈部/胸前领结；已改为强制升序 + `center_z = -0.105`。
 
 ---
 
 ## 8. Open Questions（待用户拍板）
 
-1. **`origin/frontend/bubble` 分支合并策略**：远端存在领先 `origin/main` 13 个提交的 `origin/frontend/bubble`（含六层关节 `Rig.cs`、深度图、气泡 UI、本地语音）。本 PR 基于 `origin/main` 以保持后端不动；请问后续是先合 `frontend/bubble` 再 rebase 本分支，还是直接在本分支合入后统一处理 `Figure.cs`/`Wardrobe.cs` 冲突？
-2. **Blender 安装方式**：本机 ROCm 7.2（含 HIP RT 3.0）与 Vulkan 1.4.350 均已就绪，但未安装 Blender。是否允许后续安装 Blender 4.x/5.x 或 `bpy` wheel 以实测 HIP RT 离线光追烘焙？
-3. **3D 视觉风格偏好**：当前采用“高面数 + Toon/Cel 分层明暗 + 轮廓边缘光 + 柔光阴影”贴近 2D/Live2D 观感；如希望更偏 PBR 写实或纯平赛璐璐描边，请在验收时指示。
-4. **CharacterStudio 本地托管方式**：是作为离线静态子应用随仓库 `tools/character_studio/` 打包（用户用浏览器本地打开编辑并导出 `.vrm`/`.glb`），还是未来内嵌 WebView2 到桌面端设置页？
+1. **`origin/frontend/bubble` 分支合并策略**：远端领先 `origin/main` 13 个提交的 `frontend/bubble` 含六层关节 `Rig.cs`、深度图、气泡 UI、本地语音。后续是先合 `frontend/bubble` 再 rebase 本分支，还是直接在本分支合入后统一解冲突？
+2. **Blender 安装方式**：本机 ROCm 7.2（含 HIP RT 3.0）与 Vulkan 1.4.350 已就绪，但未安装 Blender。是否允许后续安装 Blender 4.x/5.x 或 `bpy` wheel 以实测 HIP RT 离线光追烘焙？
+3. **美术资产来源**：程序化 VRM 仅作管线验证基线；最终高精度澪汐 3D 形象是计划在 CharacterStudio/VRoid/Blender 中精修自制（MIT），还是引入某个指定的 MIT/CC 许可基础素体再定制服装发型？
+4. **CharacterStudio 集成形态**：保持外部浏览器本地离线运行（`tools/character_studio/`），还是未来在桌面端内嵌 WebView2？
 
 ---
 
 ## 9. 给 Opus 的接手建议顺序
 
-1. 先读本文件与 `git log origin/main..HEAD --oneline`，确认已完成提交与测试状态。
-2. 优先在真机 Windows 11 上验证 MonoGame 3D 渲染管线在 RX 7900 XT 上的实际画面、帧率、透明背景混合与 `BallView`/`StripView` 点击穿透。
-3. 如用户同意安装 Blender/bpy，运行 `tools/blender/bake_avatar.py` 验证 ROCm HIP RT 烘焙并替换/升级程序化占位模型为高精度烘焙 `.vrm`/`.glb`。
-4. 逐项跑通验收标准（15 处截图对照、全身/上半身共享配置、CharacterStudio 部件拼搭/导入/导出、fallback 自动与手动切换、全量测试绿灯）。
-5. 补齐真机截图/录屏到 PR 描述并整理交付。
+1. 读本文件与 `git log origin/main..HEAD --oneline`，查看现有 3D 架构与测试（不重做已验证的基建）。
+2. 先检查 `assets/avatar/` 下基线 `.vrm` 在真机 `MonoGameAvatarRenderer` 中的表现，按需接入贴图采样 + 骨骼/BlendShape + MToon Shader。
+3. 与用户确认 Open Questions（尤其是高精度美术资产来源与是否安装 Blender）。
+4. 端到端跑通 CharacterStudio 拼搭/自定义导入/导出 + Blender HIP RT 烘焙（如已安装 Blender）。
+5. 补齐全部 15 处真机截图对照、`BallView`/`StripView` 透明与穿透测试、自动/手动 fallback 录屏，完善 PR 描述交付。

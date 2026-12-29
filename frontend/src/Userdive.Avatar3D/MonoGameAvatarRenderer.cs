@@ -252,17 +252,17 @@ public sealed class MonoGameAvatarRenderer : IAvatar3DRenderer
         effect.View = view;
         effect.Projection = proj;
         effect.World = world;
-        effect.AmbientLightColor = new Vector3(0.76f, 0.78f, 0.86f) * night;
+        effect.AmbientLightColor = new Vector3(0.58f, 0.59f, 0.68f) * night;
         effect.DirectionalLight0.Enabled = true;
         effect.DirectionalLight0.Direction = Vector3.Normalize(new Vector3(-0.35f, -0.45f, -0.82f));
-        effect.DirectionalLight0.DiffuseColor = new Vector3(0.45f, 0.43f, 0.48f) * night;
-        effect.DirectionalLight0.SpecularColor = new Vector3(0.14f, 0.14f, 0.20f);
+        effect.DirectionalLight0.DiffuseColor = new Vector3(0.42f, 0.40f, 0.46f) * night;
+        effect.DirectionalLight0.SpecularColor = new Vector3(0.10f, 0.10f, 0.16f);
         effect.DirectionalLight1.Enabled = true;
         effect.DirectionalLight1.Direction = Vector3.Normalize(new Vector3(0.65f, 0.25f, -0.4f));
-        effect.DirectionalLight1.DiffuseColor = new Vector3(0.24f, 0.25f, 0.36f);
+        effect.DirectionalLight1.DiffuseColor = new Vector3(0.18f, 0.20f, 0.30f);
         effect.DirectionalLight2.Enabled = true;
         effect.DirectionalLight2.Direction = Vector3.Normalize(new Vector3(0.0f, 0.35f, 0.9f));
-        effect.DirectionalLight2.DiffuseColor = new Vector3(0.35f, 0.30f, 0.85f) * (req.IsNight ? 0.9f : 0.45f);
+        effect.DirectionalLight2.DiffuseColor = new Vector3(0.28f, 0.24f, 0.72f) * (req.IsNight ? 0.8f : 0.35f);
 
         var hairColor = AvatarCamera.ParseHex(req.Config.HairColorHex, new Color(123, 120, 216));
         var accentColor = AvatarCamera.ParseHex(req.Config.AccentColorHex, new Color(91, 75, 255));

@@ -79,7 +79,9 @@ def make_lathe(
     center_x: float = 0.0,
     center_z: float = 0.0,
 ) -> tuple[list[Vec3], list[Vec3], list[Vec2], list[int]]:
-    """Sweep a (radius_x, y, radius_z) profile around the Y axis."""
+    """Sweep a (radius_x, y, radius_z) profile around the Y axis with outward CCW winding."""
+    if len(profile) >= 2 and profile[0][1] > profile[-1][1]:
+        profile = list(reversed(profile))
     positions: list[Vec3] = []
     normals: list[Vec3] = []
     uvs: list[Vec2] = []
@@ -109,6 +111,7 @@ def make_lathe(
             b = a + 1
             c = a + stride
             d = c + 1
+            # Outward CCW winding when profile ascends along +Y and theta sweeps x=cos, z=sin
             indices.extend([a, b, c, b, d, c])
     return positions, normals, uvs, indices
 
@@ -148,7 +151,7 @@ def build_lingxi_parts(variant: str) -> list[dict]:
     skin_color = (1.0, 0.949, 0.925, 1.0)
     hair_color = (0.482, 0.471, 0.847, 1.0)
     accent_color = (0.357, 0.294, 1.0, 1.0)
-    outfit_color = (0.955, 0.960, 0.992, 1.0)
+    outfit_color = (0.915, 0.925, 0.985, 1.0)
     eye_color = (0.361, 0.408, 0.886, 1.0)
     mouth_color = (0.86, 0.48, 0.56, 1.0)
 
@@ -189,25 +192,25 @@ def build_lingxi_parts(variant: str) -> list[dict]:
 
     if variant == "full":
         back_profile = [
-            (0.118, 1.50, 0.112),
-            (0.165, 1.35, 0.132),
-            (0.205, 1.15, 0.145),
-            (0.245, 0.90, 0.160),
-            (0.270, 0.68, 0.155),
+            (0.118, 1.50, 0.085),
+            (0.155, 1.35, 0.095),
+            (0.195, 1.15, 0.105),
+            (0.235, 0.90, 0.115),
+            (0.260, 0.68, 0.110),
         ]
     else:
         # Bust variant trims long hair near waist so no unused lower-body geometry is loaded
         back_profile = [
-            (0.118, 1.50, 0.112),
-            (0.165, 1.35, 0.132),
-            (0.202, 1.16, 0.142),
-            (0.228, 0.96, 0.146),
+            (0.118, 1.50, 0.085),
+            (0.155, 1.35, 0.095),
+            (0.192, 1.16, 0.102),
+            (0.215, 0.96, 0.106),
         ]
     back_hair = make_lathe(
         back_profile,
         36,
         ripple=hair_wave,
-        center_z=-0.048,
+        center_z=-0.105,
     )
     side_l = make_uv_ellipsoid((-0.112, 1.31, 0.060), (0.042, 0.155, 0.052), 20, 24)
     side_r = make_uv_ellipsoid((0.112, 1.31, 0.060), (0.042, 0.155, 0.052), 20, 24)
@@ -248,18 +251,21 @@ def build_lingxi_parts(variant: str) -> list[dict]:
         ripple=lambda theta, y, v: 0.03 * math.sin(theta * 8.0) * (1.0 - v),
     )
     sleeve_l = make_lathe(
-        [(0.056, 0.94, 0.056), (0.050, 1.06, 0.050), (0.055, 1.20, 0.055)],
+        [(0.052, 0.94, 0.052), (0.048, 1.07, 0.048), (0.050, 1.19, 0.050), (0.025, 1.225, 0.025)],
         24,
         center_x=-0.185,
-        center_z=0.015,
+        center_z=0.010,
     )
     sleeve_r = make_lathe(
-        [(0.056, 0.94, 0.056), (0.050, 1.06, 0.050), (0.055, 1.20, 0.055)],
+        [(0.052, 0.94, 0.052), (0.048, 1.07, 0.048), (0.050, 1.19, 0.050), (0.025, 1.225, 0.025)],
         24,
         center_x=0.185,
-        center_z=0.015,
+        center_z=0.010,
     )
-    add("OutfitUpper", "outfit_mat", outfit_color, merge_meshes([torso, capelet, sleeve_l, sleeve_r]))
+    # Also add shoulder caps to smooth upper silhouette
+    shoulder_l = make_uv_ellipsoid((-0.175, 1.195, 0.010), (0.058, 0.045, 0.055), 14, 18)
+    shoulder_r = make_uv_ellipsoid((0.175, 1.195, 0.010), (0.058, 0.045, 0.055), 14, 18)
+    add("OutfitUpper", "outfit_mat", outfit_color, merge_meshes([torso, capelet, sleeve_l, sleeve_r, shoulder_l, shoulder_r]))
 
     # Lower body (skirt, legs, boots) ONLY in the full-body variant!
     if variant == "full":

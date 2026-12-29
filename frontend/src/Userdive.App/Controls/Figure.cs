@@ -1,7 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
 namespace Userdive.App.Controls;
@@ -17,35 +18,28 @@ public sealed class Figure : Control
     public static readonly StyledProperty<string> PartProperty = AvaloniaProperty.Register<Figure, string>(nameof(Part), "bust");
     public static readonly StyledProperty<string> OutfitProperty = AvaloniaProperty.Register<Figure, string>(nameof(Outfit), "");
     public static readonly StyledProperty<bool> IsCalmProperty = AvaloniaProperty.Register<Figure, bool>(nameof(IsCalm), inherits: true);
+    public static readonly StyledProperty<Pose?> StillProperty = AvaloniaProperty.Register<Figure, Pose?>(nameof(Still));
     public static readonly StyledProperty<Color> InkProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Ink), Color.Parse("#161B33"));
     public static readonly StyledProperty<Color> GroundProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Ground), Color.Parse("#F7F8FC"));
     public static readonly StyledProperty<Color> AccentProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Accent), Color.Parse("#5B4BFF"));
 
     private const double Fade = 0.22;                // seconds from one face to the next
-    private static readonly IBrush Below = new LinearGradientBrush
-    {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Colors.White, 0.74), new GradientStop(Colors.Transparent, 1) },
-    }.ToImmutable();
-
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Render);
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+    private readonly Random _chance = new();
     private readonly DateTime _born = DateTime.UtcNow;
-    private string _before = "off";
-    private double _changedAt = -10;
+    private string _before = "off", _shown = "off";
+    private double _changedAt = -10, _last, _blinkAt = 2, _movedAt, _glanceUntil, _hoppedAt = -10, _playUntil;
+    private string _play = "";
     private bool _inView = true;
-    private Vector _lean, _wanted;
+    private Vector _wanted, _look, _speed, _hair, _hairSpeed;
+    private Point? _pointer;
+    private TopLevel? _top;
 
-    static Figure() => AffectsRender<Figure>(LookProperty, LoudProperty, PartProperty, OutfitProperty, IsCalmProperty, InkProperty, GroundProperty, AccentProperty);
+    static Figure() => AffectsRender<Figure>(LoudProperty, PartProperty, OutfitProperty, IsCalmProperty, InkProperty, GroundProperty, AccentProperty, StillProperty);
 
     public Figure()
     {
-        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
-        _timer.Tick += (_, _) =>
-        {
-            if (!_inView || !IsEffectivelyVisible) return;
-            _lean += (_wanted - _lean) * 0.12;
-            InvalidateVisual();
-        };
+        _timer.Tick += (_, _) => Live();
         EffectiveViewportChanged += (_, e) => _inView = e.EffectiveViewport.Intersects(new Rect(Bounds.Size));
     }
 
@@ -58,23 +52,42 @@ public sealed class Figure : Control
     public string Outfit { get => GetValue(OutfitProperty); set => SetValue(OutfitProperty, value); }
     /// <summary>Stands still, for whoever does not like things that move.</summary>
     public bool IsCalm { get => GetValue(IsCalmProperty); set => SetValue(IsCalmProperty, value); }
+    /// <summary>Held in one pose, for pictures.</summary>
+    public Pose? Still { get => GetValue(StillProperty); set => SetValue(StillProperty, value); }
     public Color Ink { get => GetValue(InkProperty); set => SetValue(InkProperty, value); }
     public Color Ground { get => GetValue(GroundProperty); set => SetValue(GroundProperty, value); }
     public Color Accent { get => GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
 
+    /// <summary>
+    /// The mouse anywhere on the screen, in pixels of the screen, if the system tells: then she looks at it even outside of
+    /// our windows. Only the place is read. Without it she looks at the mouse while it is over the window.
+    /// </summary>
+    public static Func<PixelPoint?>? Mouse { get; set; }
+
     private double Now => (DateTime.UtcNow - _born).TotalSeconds;
 
-    /// <summary>She leans a little towards a point, given in the coordinates of this control.</summary>
-    public void Watch(Point at)
+    /// <summary>She was touched: a hop, and another face for a moment.</summary>
+    public void Poke(string face = "speaking")
     {
-        Vector way = at - new Point(Bounds.Width / 2, Bounds.Height / 2);
-        _wanted = way / Math.Max(1, way.Length) * Math.Min(1, way.Length / 400);
+        if (IsCalm) return;
+        (_play, _playUntil, _hoppedAt) = (face, Now + 1.3, Now);
+        _hairSpeed += new Vector(_chance.NextDouble() * 6 - 3, 9);
+    }
+
+    /// <summary>She is carried about: hair and cloth stay behind. way: how far she was moved, in parts of her own size.</summary>
+    public void Swing(Vector way)
+    {
+        _hairSpeed -= new Vector(Math.Clamp(way.X * 90, -14, 14), Math.Clamp(way.Y * 60, -9, 9));
+        (_play, _playUntil) = ("ask", Now + 0.35);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         Wardrobe.Changed += InvalidateVisual;
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(PointerMovedEvent, Moved, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        (_shown, _before) = (Look, Look);
         Pace();
     }
 
@@ -82,21 +95,95 @@ public sealed class Figure : Control
     {
         base.OnDetachedFromVisualTree(e);
         Wardrobe.Changed -= InvalidateVisual;
+        _top?.RemoveHandler(PointerMovedEvent, Moved);
+        _top = null;
         _timer.Stop();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == LookProperty) (_before, _changedAt) = (change.GetOldValue<string>(), Now);
-        if (change.Property == LookProperty || change.Property == IsCalmProperty) Pace();
+        if (change.Property == LookProperty)
+        {
+            if (IsCalm || !_timer.IsEnabled) Turn(Look);
+            InvalidateVisual();
+        }
+        if (change.Property == IsCalmProperty || change.Property == StillProperty) Pace();
     }
 
-    /// <summary>She is on the screen all day: quiet moods are drawn less often.</summary>
+    private void Moved(object? sender, PointerEventArgs e) => (_pointer, _movedAt) = (e.GetPosition(this), Now);
+
     private void Pace()
     {
-        _timer.Interval = TimeSpan.FromMilliseconds(Look is "off" or "paused" or "halted" or "gone" ? 50 : 33);
-        if (IsCalm || TopLevel.GetTopLevel(this) is null) _timer.Stop(); else _timer.Start();
+        if (IsCalm || Still is not null || _top is null) _timer.Stop(); else _timer.Start();
+        InvalidateVisual();
+    }
+
+    private void Turn(string face)
+    {
+        if (face == _shown) return;
+        (_before, _shown, _changedAt) = (_shown, face, Now);
+    }
+
+    /// <summary>One small step of her life.</summary>
+    private void Live()
+    {
+        if (!_inView || !IsEffectivelyVisible) return;
+        double now = Now, quiet = Look is "off" or "paused" or "gone" ? 1 / 32.0 : 1 / 55.0, passed = now - _last;
+        // at rest half as many pictures do; as soon as something moves, all of them
+        if (passed < quiet && (_speed + _hairSpeed).Length < 0.6 && now - _hoppedAt > 1) return;
+        _last = now;
+        var step = Math.Min(passed, 0.05);
+
+        Turn(now < _playUntil ? _play : Look);
+
+        // where she looks: at the mouse; if that rests for long, here and there by herself
+        if (Mouse?.Invoke() is { } screen && _top is not null)
+        {
+            var at = this.PointToClient(screen);
+            if (_pointer is not { } old || (at - old) is var way && Math.Abs(way.X) + Math.Abs(way.Y) > 1) (_pointer, _movedAt) = (at, now);
+        }
+        if (_shown is "gone") _wanted = default;
+        else if (_shown is "thinking") _wanted = new Vector(0.55 + 0.25 * Math.Sin(now * 0.9), -0.75);
+        else if (_pointer is { } p && now - _movedAt < 6)
+        {
+            var eyes = new Point(Bounds.Width / 2, Bounds.Height * (Part == "full" ? 0.17 : 0.45));
+            Vector far = p - eyes;
+            var reach = Math.Max(90, Math.Min(Bounds.Width, 420) * 0.9);
+            _wanted = far / Math.Sqrt(far.SquaredLength + reach * reach);         // never more than 1, and slow near the middle
+        }
+        else if (now > _glanceUntil)
+        {
+            _glanceUntil = now + 1.2 + _chance.NextDouble() * 2.6;
+            _wanted = _chance.NextDouble() < 0.45 ? default : new Vector(_chance.NextDouble() * 1.4 - 0.7, _chance.NextDouble() * 0.7 - 0.35);
+        }
+
+        // springs: the look arrives with a little too much; the hair follows later and swings on
+        for (var left = step; left > 0; left -= 0.008)
+        {
+            var d = Math.Min(left, 0.008);
+            _speed += ((_wanted - _look) * 90 - _speed * 15) * d;
+            _look += _speed * d;
+            _hairSpeed += (-_speed * 9 - _hair * 60 - _hairSpeed * 4.6) * d;
+            _hair += _hairSpeed * d;
+        }
+        if (now > _blinkAt + 0.2) _blinkAt = now + (_chance.NextDouble() < 0.18 ? 0.12 : 1.8 + _chance.NextDouble() * 3.6);
+        InvalidateVisual();
+    }
+
+    private Pose Now_()
+    {
+        var now = Now;
+        var life = _shown switch { "acting" or "speaking" => 1.45f, "listening" or "ask" => 1.15f, "gone" or "paused" => 0.7f, _ => 1f };
+        var hop = 0.0;
+        if (now - _hoppedAt is >= 0 and < 0.75 and var h)
+            hop = h < 0.1 ? -0.05 * Math.Sin(h / 0.1 * Math.PI) : h < 0.45 ? 0.055 * Math.Sin((h - 0.1) / 0.35 * Math.PI) : -0.035 * Math.Sin((h - 0.45) / 0.3 * Math.PI) * (1 - (h - 0.45) / 0.3);
+        var open = _shown is "off" or "listening" or "thinking" or "acting" or "ask" or "halted";
+        var blink = open && now > _blinkAt ? Math.Clamp(1.6 - Math.Abs((now - _blinkAt) / 0.085 - 1.1) * 1.5, 0, 1) : 0;
+        var talk = _shown == "speaking" ? Math.Max(0, Math.Sin(now * 11) * 0.6 + Math.Sin(now * 7.3) * 0.5) : 0;
+        var tilt = _shown switch { "ask" => 0.075, "thinking" => -0.04, "speaking" => Math.Sin(now * 3.4) * 0.028, "gone" => 0.06, _ => 0 };
+        return new Pose((float)now, life, new((float)_look.X, (float)_look.Y), new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.4, 1.4)),
+                        (float)tilt, (float)hop, (float)blink, (float)Math.Min(1, talk));
     }
 
     // ---------------------------------------------------------------- drawing
@@ -125,48 +212,24 @@ public sealed class Figure : Control
         if (scale <= 0) return;
         var size = cut.Size * scale;
         var place = new Rect((Bounds.Width - size.Width) / 2, Part == "full" ? Bounds.Height - size.Height : (Bounds.Height - size.Height) / 2, size.Width, size.Height);
-        double t = IsCalm ? 0 : Now, part = IsCalm ? 1 : Math.Clamp((Now - _changedAt) / Fade, 0, 1);
+        var moves = _timer.IsEnabled;
+        var pose = Still ?? (moves ? Now_() : default);
+        double t = moves ? Now : 0, part = moves ? Math.Clamp((Now - _changedAt) / Fade, 0, 1) : 1;
+        c.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));                 // so that all of her can be touched
 
         if (Part == "face")
         {
             c.DrawEllipse(new SolidColorBrush(Accent, 0.16), null, place.Center, size.Width / 2, size.Height / 2);
-            using (c.PushGeometryClip(new EllipseGeometry(place))) Draw(c, worn, cut, place, scale, part);
+            using (c.PushGeometryClip(new EllipseGeometry(place))) Puppet(false);
         }
         else
         {
-            if (Look == "listening") Sound(c, place, t);
-            var lively = Look is "acting" or "listening" or "speaking";
-            var breath = 1 + (IsCalm ? 0 : Wave(t, lively ? 2.2 : 4.2) * (Part == "full" ? 0.004 : 0.007));
-            var sway = IsCalm ? default : new Vector(Wave(t, 7) * size.Width * 0.004, 0) + new Vector(_lean.X, _lean.Y * 0.4) * size.Width * 0.012;
-            var foot = Matrix.CreateTranslation(-place.Center.X, -place.Bottom) * Matrix.CreateScale(1, breath) * Matrix.CreateTranslation(place.Center.X + sway.X, place.Bottom + sway.Y);
-            using (c.PushTransform(foot))
-            {
-                if (Part == "full") Draw(c, worn, cut, place, scale, part);
-                else using (c.PushOpacityMask(Below, place)) Draw(c, worn, cut, place, scale, part);
-            }
+            if (_shown == "listening") Sound(c, place, t);
+            Puppet(Part != "full");
         }
         if (Part != "full" && size.Width >= 60) Sign(c, place, t);
-    }
 
-    private void Draw(DrawingContext c, Outfit worn, Rect cut, Rect place, double scale, double part)
-    {
-        var seen = cut.Intersect(new Rect(Controls.Outfit.Whole));               // the cut may reach over the edge of the picture
-        Rect On(Rect r) => new(place.X + (r.X - cut.X) * scale, place.Y + (r.Y - cut.Y) * scale, r.Width * scale, r.Height * scale);
-        c.DrawImage(Wardrobe.Picture(worn, "figure"), seen, On(seen));
-        if (part < 1) Mood(_before, 1);
-        Mood(Look, part);
-
-        void Mood(string look, double strength)
-        {
-            // "off" is the picture itself: to come back to it, the old face goes instead
-            if (Array.IndexOf(Wardrobe.Moods, look) < 0) return;
-            var opacity = look == _before && part < 1 && Array.IndexOf(Wardrobe.Moods, Look) < 0 ? 1 - part : strength;
-            using (c.PushOpacity(opacity))
-            {
-                var picture = Wardrobe.Picture(worn, look);
-                c.DrawImage(picture, new Rect(picture.Size), On(worn.FaceRect));
-            }
-        }
+        void Puppet(bool fades) => c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
     }
 
     private void Sound(DrawingContext c, Rect place, double t)

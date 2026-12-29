@@ -69,7 +69,6 @@ public partial class LandingView : UserControl
         _swim.Tick += (_, _) => _step();
         AddHandler(PointerWheelChangedEvent, (_, _) => _swim.Stop(), RoutingStrategies.Tunnel);          // the visitor's hand comes first
         var star = this.FindControl<Figure>("Star")!;
-        PointerMoved += (_, e) => star.Watch(e.GetPosition(star));
         SizeChanged += (_, e) =>
         {
             var narrow = e.NewSize.Width < Pair.Narrow + 60;
@@ -82,6 +81,9 @@ public partial class LandingView : UserControl
     }
 
     private LandingModel? Model => DataContext as LandingModel;
+
+    /// <summary>The next mood is on its way already; she hops into it.</summary>
+    private void Touched(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(() => this.FindControl<Figure>("Star")!.Poke(Model?.Mood.Look ?? "speaking"));
 
     private async void Get(object? sender, RoutedEventArgs e)
     {

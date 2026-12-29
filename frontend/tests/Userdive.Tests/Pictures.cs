@@ -38,7 +38,7 @@ public class Pictures
         var picture = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("nothing was drawn");
         if (Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is { Length: > 0 } folder)
         {
-            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, name))!);
             picture.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
         }
         return picture;

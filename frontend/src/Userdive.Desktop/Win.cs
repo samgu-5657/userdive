@@ -65,6 +65,9 @@ internal static partial class Win
     public static nint At(int x, int y) => GetAncestor(WindowFromPoint(new Spot { X = x, Y = y }), 2);
     public static nint Front() => GetForegroundWindow();
 
+    /// <summary>Where the mouse is, so that she can look at it. Read only.</summary>
+    public static Avalonia.PixelPoint? Mouse() => GetCursorPos(out var at) ? new Avalonia.PixelPoint(at.X, at.Y) : null;
+
     private static nint Get(nint window) => GetWindowLongPtrW(window, ExStyle);
     private static void Set(nint window, nint style) => SetWindowLongPtrW(window, ExStyle, style);
 
@@ -85,5 +88,6 @@ internal static partial class Win
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial nint FindWindowW(string? kind, string title);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindow(nint window, int how);
     [LibraryImport("user32")] private static partial nint WindowFromPoint(Spot at);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetCursorPos(out Spot at);
     [LibraryImport("user32")] private static partial nint GetAncestor(nint window, uint which);
 }

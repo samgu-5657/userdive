@@ -58,6 +58,7 @@ internal sealed class DesktopApp(bool checking) : Application
     {
         base.OnFrameworkInitializationCompleted();
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime life) return;
+        if (OperatingSystem.IsWindows()) Figure.Mouse = Win.Mouse;           // elsewhere she looks at it over our own windows
         var places = Places.Find();
         if (checking) places = places with { Data = Path.Combine(Path.GetTempPath(), $"userdive-check-{Environment.ProcessId}") };
         var taste = Taste.Load(Path.Combine(places.Data, "config", "front.json"));

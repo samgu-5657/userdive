@@ -25,7 +25,6 @@ public partial class BallView : UserControl
         this.FindControl<Button>("Home")!.Click += (_, _) => _desk?.PressBallCommand.Execute("home");
         PointerEntered += (_, _) => Extras();
         PointerExited += (_, _) => Extras();
-        PointerMoved += (_, e) => _body.Watch(e.GetPosition(_body));
         DataContextChanged += (_, _) =>
         {
             if (_desk is not null) _desk.PropertyChanged -= Changed;
@@ -45,7 +44,14 @@ public partial class BallView : UserControl
         set => DockPanel.SetDock(_extras, value ? Dock.Left : Dock.Right);
     }
 
-    public void Press() => _desk?.PressBallCommand.Execute("mic");
+    public void Press()
+    {
+        _body.Poke();
+        _desk?.PressBallCommand.Execute("mic");
+    }
+
+    /// <summary>She is carried about on the desktop. way: in pixels of the screen.</summary>
+    public void Swing(Vector way) => _body.Swing(way / Math.Max(1, _body.Bounds.Width * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1)));
 
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {

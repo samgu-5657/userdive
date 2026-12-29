@@ -98,7 +98,10 @@ public sealed class BallWindow : AsideWindow
             if (_press is not { } press) return;
             var way = this.PointToScreen(e.GetPosition(this)) - press.Pointer;
             _dragged |= Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) >= ToDrag;
-            if (_dragged) Position = press.Window + way;
+            if (!_dragged) return;
+            var to = press.Window + way;
+            _view.Swing(new Vector(to.X - Position.X, to.Y - Position.Y));
+            Position = to;
         };
         _view.Body.PointerReleased += (_, e) =>
         {

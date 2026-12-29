@@ -67,10 +67,10 @@
             </WrapPanel>
           </StackPanel>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
-            <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Center" Margin="190,0,0,-46" ZIndex="1" BoxShadow="none">
+            <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Left" Margin="262,0,-60,-46" ZIndex="1" BoxShadow="none">
               <TextBlock Text="{Binding Mood.Words}" FontSize="15" />
             </Border>
-            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="30" Command="{Binding NextMoodCommand}" AutomationProperties.Name="点一点澪汐">
+            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="30" Command="{Binding NextMoodCommand}" Click="Touched" AutomationProperties.Name="点一点澪汐">
               <Button.Styles>
                 <Style Selector="Button.b:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.b:pressed /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="Transparent" />
@@ -78,7 +78,7 @@
               </Button.Styles>
               <c:Figure x:Name="Star" Part="full" Width="430" Height="628" Look="{Binding Mood.Look}" Loud="3" />
             </Button>
-            <TextBlock Classes="soft" Text="点一点，她会换个心情" HorizontalAlignment="Center" />
+            <TextBlock Classes="soft" Text="她在看你的鼠标。点一点，会换个心情" HorizontalAlignment="Center" />
           </StackPanel>
         </l:Pair>
 

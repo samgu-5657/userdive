@@ -51,6 +51,15 @@
     </FluentTheme.Palettes>
   </FluentTheme>
 
+  <!-- a window of its own, which inherits nothing: without this a browser has no Chinese letters for it -->
+  <Style Selector="ToolTip">
+    <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+    <Setter Property="Background" Value="{DynamicResource Ink}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ground}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12,7" />
+  </Style>
   <Style Selector="c|Figure">
     <Setter Property="Ink" Value="{DynamicResource InkColor}" />
     <Setter Property="Ground" Value="{DynamicResource GroundColor}" />

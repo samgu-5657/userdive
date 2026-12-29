@@ -166,8 +166,10 @@ def test_results_are_read_only_if_wanted_and_the_answer_itself_first(desk):
     desk._heard("said", "几点")
     desk._heard("told", "三点")
     desk._heard("result", "完成：已抄下时间；三点")
-    desk._heard("result", "听起来不是对我说的，没有执行。")
-    assert desk.speaker.read == ["完成：已打开浏览器", "三点"]
+    desk._heard("said", "我操，可以")                                                    # no command: her reply is read as well
+    desk._heard("told", "好用就好")
+    desk._heard("result", "好用就好")
+    assert desk.speaker.read == ["完成：已打开浏览器", "三点", "好用就好"]
     desk.speaker.speaking = True
     desk._heard("doing", "理解指令")
     assert not desk.speaker.speaking                                                   # "stop" must be heard from now on

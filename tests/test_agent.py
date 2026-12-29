@@ -300,11 +300,12 @@ def test_command_scoring():
     assert not bench.judge(by["cmd-045"], "steps", (Step("scroll", {"direction": "up"}),))["slots"]
 
 
-def test_speech_that_was_not_meant_for_us_is_ignored(rig):
-    r = rig(["刷新"], {"ignore": True})
+def test_speech_that_was_no_command_gets_an_answer_and_nothing_is_done(rig):
+    """The user's wish: a reply from the model every time, never only that it was not meant for it."""
+    r = rig(["刷新"], {"ignore": True}, "听起来是个好项目呀")
     r.agent.interpreter = Interpreter(r.model, spoken=True)
     out = r.agent.run("他昨天说这个项目挺好的")
-    assert out.status == "ignored" and clicks(r.env) == 0
+    assert out.status == "done" and out.message == out.told == "听起来是个好项目呀" and clicks(r.env) == 0
     assert "microphone" in r.model.asked[0] and r.model.asked[0].count("Command: ") == 1
     model = FakeModel(steps(("save", {})))
     Interpreter(model).interpret("存一下")
@@ -645,14 +646,14 @@ def test_searching_opens_the_result_page_in_the_browser_that_was_named_or_is_in_
 
 
 def test_what_was_said_before_is_known_but_no_text_from_the_screen(rig):
-    r = rig(["刷新"], steps(("copy_text", {"target": "时间"}), ("tell", {"text": "{copied}"})), {"ask": "搜索什么？"}, {"say": "你好！"}, {"ignore": True},
+    r = rig(["刷新"], steps(("copy_text", {"target": "时间"}), ("tell", {"text": "{copied}"})), {"ask": "搜索什么？"}, {"say": "你好！"}, {"ignore": True}, "想吃点热的吗",
             steps(("click", {"target": "没有的按钮"})), {"say": "好"})
     r.hands._copy_text = lambda s: (r.hands.copied.append("屏幕上的秘密"), hands_module.Outcome("done", "已抄下"))[1]
     r.agent.run("几点开会")
     assert r.agent.run("帮我搜索").status == "ask"
     out = r.agent.run("你好")
     assert out.status == "done" and out.message == out.told == "你好！"
-    assert r.agent.run("今天吃什么").status == "ignored" and len(r.agent.past) == 3
+    assert r.agent.run("今天吃什么").message == "想吃点热的吗" and len(r.agent.past) == 4
     asked = r.model.asked[-1]
     assert "几点开会" in asked and '["copy_text", "时间"]' in asked and "worked" in asked and "搜索什么？" in asked and "秘密" not in asked
     r.agent.run("点没有的按钮")
@@ -686,3 +687,27 @@ def test_a_search_site_can_be_named_and_repeating_the_words_is_no_answer(rig, mo
         r.hands.do(Step("search", {"text": "a", "app": app}))
     assert [(o["url"].split("/")[2], o["app"]) for o in opened] == [("www.bing.com", "edge"), ("www.baidu.com", "edge"), ("www.google.com", "chrome")]
     assert review("今天中午吃什么呢", parse_plan('{"say":"今天中午吃什么呢？"}')).kind == "ignore"
+
+
+@pytest.mark.parametrize("message,promise", [
+    ("好，我这就把门关上。", True), ("好的，我来帮你把灯打开。", True), ("好的，我记住了。", True), ("已经帮你打开了", True), ("我马上就去", True),
+    ("告诉我名字，我帮你打开。", False), ("你说，我在听。", False), ("我可以帮你打开软件、搜索和改设置。", False), ("不客气，随时找我就行。", False)])
+def test_talk_never_promises_what_will_not_be_done(message, promise):
+    from agent.plan import ONLY_HERE
+    assert review("把门关上", parse_plan(json.dumps({"say": message}, ensure_ascii=False))).message == (ONLY_HERE if promise else message)
+    said = Interpreter(FakeModel({"say": message}, "门我够不着呀"), spoken=True).interpret("把门关上")
+    assert (said.kind, said.message) == ("say", "门我够不着呀" if promise else message)
+
+
+@pytest.mark.parametrize("answer", ["我操， 可以", "", '{"ignore": true}', "好的，我这就去"])
+def test_an_unusable_reply_is_replaced_by_a_plain_one(answer):
+    from agent.plan import SMALL_TALK
+    plan = Interpreter(FakeModel({"ignore": True}, answer), spoken=True).interpret("我操，可以")
+    assert (plan.kind, plan.message) == ("say", SMALL_TALK)
+
+
+def test_a_quick_answer_that_ignores_is_thrown_away():
+    class Model(FakeModel):
+        def stream_chat(self, messages, **kw):
+            return SimpleNamespace(cancelled=False, cancel=lambda: None, result=lambda: SimpleNamespace(content='"ignore":true}'))
+    assert Interpreter(Model(), quick=True).guess("今天天气不错")[1]() is None

@@ -65,7 +65,7 @@ class Step:
 
 @dataclass(frozen=True)
 class Plan:
-    kind: str                                # steps | ask | say | refuse | ignore (speech that was not meant for us)
+    kind: str                                # steps | ask | say | refuse | ignore (no command and no usable answer: Interpreter._reply makes one)
     steps: tuple[Step, ...] = ()
     message: str = ""                        # the question, the answer, or why it is refused
 
@@ -136,10 +136,17 @@ Saving, scrolling and switching without further details refer to the current win
 
 Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
-If nothing in it asks for something to be done on a computer (people talking to each other, a video, half a sentence
-without a request), answer {"ignore": true}. A question or a complaint to you ("你能做什么", "怎么没反应") is meant for you.
+If nothing in it asks for something to be done on a computer (small talk, praise, swearing, people talking to each other, a
+video, half a sentence without a request), never make steps of it, and do not ask what to do. Just say something back, like a
+friend who is in the room: {"say": "<one short, natural sentence in Chinese that fits what was said>"}. Do not repeat the
+words, do not say that they were not meant for you, and do not claim to have done or seen anything. Nothing will be done after
+such an answer, so never promise it ("我这就…", "我来帮你…", "记住了"); a door in the room you cannot reach. But a button ("按钮") is
+always one on the screen, also "开灯按钮": a click. And two or three words that could be the name of a button ("开灯", "抽奖") are
+not small talk: ask whether to click it.
+A question or a complaint to you ("你能做什么", "怎么没反应") gets a real answer.
 A wish about music, volume, windows, pages or programs is a command ("把音乐暂停一下", "换下一首歌", "声音大一点", "字太小了",
-"屏幕太亮了", "十分钟后叫我").
+"屏幕太亮了", "十分钟后叫我"). So is a complaint or a wish that one of the steps would settle: "太吵了" is quieter, "我想记点东西" opens
+Notepad.
 Naming a button to press is always meant for the computer, however it is said ("你摁登录按钮", "按那个绿色的按钮"), also after
 other words such as a text read aloud from the screen ("还没有开始，你按开始按钮"): only the request counts, as a click.
 If the last thing in the conversation is not finished or only seems done, short remarks go on with it: "我登录了", "在上面", "再往下",
@@ -151,6 +158,17 @@ or closed ("b 浏览器", "闭记事本"), ask: never guess that.
 Questions and answers to the user are always in Chinese.
 
 Command: """
+
+
+CHAT = """You are the assistant on somebody's computer. This was just heard through the microphone. Nothing is to be done. Say one
+short, natural, friendly sentence back in Chinese that fits it. Do not repeat it, do not claim to have done or seen anything,
+and promise nothing: you can only operate this computer, not lights, doors or other things in the room.
+Only the sentence, nothing else.
+%sHeard: """
+SMALL_TALK = "我在呢，你说。"
+# Words are all that follows a "say": a promise in it would be a lie, whatever the model means by it.
+PROMISE = re.compile(r"我(?:这就|马上就?|现在就|立刻)|(?:^|[，。！ ])(?:好的?|行|没问题)[，,！ ]*我(?:来|去|会)?(?:帮|给|替)你|我(?:已经)?记(?:住|下)了|已经?(?:帮|给|替)你")
+ONLY_HERE = "这个我还没有做。电脑上的事，请直接说要我做什么；房间里的东西我动不了。"
 
 
 def _long(step):
@@ -178,7 +196,7 @@ def parse_plan(raw: str) -> Plan:
     if data is None:
         raise PlanError("no JSON plan in the answer")
     if data.get("ignore") is True:
-        return Plan("ignore", message="听起来不是对我说的，没有执行。")
+        return Plan("ignore")
     if data.get("refuse") is True:
         return Plan("refuse", message="我不能替你输入密码或验证码，请你自己输入。")
     if isinstance(data.get("ask"), str) and data["ask"].strip():
@@ -213,7 +231,9 @@ def review(text: str, plan: Plan) -> Plan:
     """Rules that hold whatever the model says."""
     same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
     if plan.kind == "say" and same(plan.message) == same(text) and len(same(text)) > 5:
-        return Plan("ignore", message="听起来不是对我说的，没有执行。")          # it only repeated what it heard: no answer
+        return Plan("ignore")                # it only repeated what it heard: no answer
+    if plan.kind == "say" and PROMISE.search(plan.message):
+        return Plan("ignore", message=ONLY_HERE)
     said = re.fullmatch(r"\W*(?:帮我|请|给我)?(?:搜索一下|搜索|搜一下|搜)\s*([^，。,]{2,40}?)[吧。\s]*", text)
     if said and [s.intent for s in plan.steps] == ["see"] and not re.match(r"框|栏|结果|按钮", said[1]):
         plan = Plan("steps", (Step("search", {"text": said[1]}),))       # they said to search, though the word is on the screen too
@@ -299,6 +319,17 @@ class Interpreter:
             return "none"
         return "none" if level == "some" and past else level          # "it" and "the last one" are explained by what came before
 
+    def _reply(self, text: str, past, otherwise: str = "") -> Plan:
+        """An answer for something that was no command. The user wants to hear one every time, not that it was not for us."""
+        try:
+            said = self.client.chat([user_message(CHAT % past_lines(past) + json.dumps(text, ensure_ascii=False))], max_tokens=200, extra=self.extra).content
+        except ModelClientError:
+            said = ""
+        said = said.strip().strip('"“”').strip()
+        plain = lambda t: re.sub(r"\W", "", t)  # noqa: E731
+        good = plain(said) and plain(said) != plain(text) and "{" not in said and not PROMISE.search(said)
+        return Plan("say", message=said[:200] if good else otherwise or SMALL_TALK)
+
     def guess(self, text: str, past=()):
         """A quick answer that can be thrown away: (cancel, result). result() is a Plan, or None if it needs thought."""
         if self._depth(text, past) != "none":
@@ -311,7 +342,7 @@ class Interpreter:
                 plan = review(text, parse_plan(answer if answer.lstrip().startswith("{") else "{" + answer))
             except (PlanError, ModelClientError):
                 return None
-            return None if stream.cancelled else plan
+            return None if stream.cancelled or plan.kind == "ignore" else plan
         return stream.cancel, result
 
     def interpret(self, text: str, past=(), asked: Plan | None = None) -> Plan:
@@ -331,6 +362,8 @@ class Interpreter:
             except PlanError as e:
                 last = e
                 continue
+            if plan.kind == "ignore":
+                return self._reply(text, past, plan.message)
             if self.sees or not (quick and plan.kind == "ask"):
                 return plan
             asked = plan

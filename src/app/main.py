@@ -351,7 +351,7 @@ class Desk:
         elif kind == "result":
             self.home.write("result", text)
             self._last = self._told or text
-            if self.settings.speak and text != "听起来不是对我说的，没有执行。":
+            if self.settings.speak:
                 self._read(self._last)
         elif kind == "again":
             self._read(self._last or "还没有结果可以读")

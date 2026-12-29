@@ -39,10 +39,11 @@ internal static partial class Win
         if (joined) AttachThreadInput(ours, theirs, false);
     }
 
-    /// <summary>Until there is a logo: the icon this Windows shows for its own installer. Read here, not shipped with us.</summary>
-    public static unsafe void BorrowIcon(nint window)
+    /// <summary>The icon of the program; if it was built without one, that of the installer of this Windows. Read here, not shipped with us.</summary>
+    public static unsafe void ShowIcon(nint window)
     {
-        var file = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+        var own = Environment.ProcessPath ?? "";
+        var file = PrivateExtractIconsW(own, 0, 0, 0, null, null, 0, 0) is > 0 and < uint.MaxValue ? own : Path.Combine(Environment.SystemDirectory, "msiexec.exe");
         foreach (var (kind, size) in ((int, int)[])[(0, 32), (1, 256)])           // small, big
         {
             nint icon = 0;

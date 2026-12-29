@@ -7,7 +7,7 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel MaxWidth="820" Margin="24,18,24,28" Spacing="14">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
-        <c:Sprite Width="104" Height="104" Look="speaking" />
+        <c:Figure Width="104" Height="104" Look="speaking" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
           <TextBlock Classes="title" Text="把大脑装进来，就能开始" />
           <TextBlock Classes="soft" Text="模型很大，也有自己的许可，所以不在安装包里。放好一件，这里就自动打勾。" />
@@ -61,7 +61,7 @@
       <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10" IsVisible="{Binding CanAct}">
         <Border Classes="card"><StackPanel Spacing="8">
           <c:Icon Kind="hand" Size="26" HorizontalAlignment="Left" /><TextBlock Classes="head" Text="动一下鼠标就停" />
-          <TextBlock Classes="soft" Text="它做事时，你碰鼠标或键盘，它马上松手。说“继续”再接着做。" /></StackPanel></Border>
+          <TextBlock Classes="soft" Text="她做事时，你碰鼠标或键盘，她马上松手。说“继续”再接着做。" /></StackPanel></Border>
         <Border Grid.Column="1" Classes="card"><StackPanel Spacing="8">
           <c:Icon Kind="stop" Size="26" HorizontalAlignment="Left" /><TextBlock Classes="head" Text="急停键一直有效" />
           <TextBlock Classes="soft" Text="Ctrl + Alt + Shift + S。也可以直接说“停止”。" /></StackPanel></Border>

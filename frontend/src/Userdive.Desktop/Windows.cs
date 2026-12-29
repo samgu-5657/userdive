@@ -13,7 +13,7 @@ namespace Userdive.Desktop;
 
 public sealed class MainWindow : Window
 {
-    public const string TitleText = "桌面助手";
+    public const string TitleText = "聆汐";
 
     public MainWindow(DeskModel desk)
     {
@@ -30,7 +30,7 @@ public sealed class MainWindow : Window
             WindowDrawnDecorations.SetTitleBarDecorations(this, TitleBarDecorations.All & ~TitleBarDecorations.Title & ~TitleBarDecorations.FullScreenButton);
             if (OperatingSystem.IsMacOS()) view.LeaveRoom(0, top: 24); else view.LeaveRoom(150);
         }
-        Opened += (_, _) => { if (OperatingSystem.IsWindows()) Win.BorrowIcon(Win.Handle(this)); };
+        Opened += (_, _) => { if (OperatingSystem.IsWindows()) Win.ShowIcon(Win.Handle(this)); };
         desk.WindowAsked += what =>
         {
             if (what == "small") WindowState = WindowState.Minimized;
@@ -83,7 +83,7 @@ public sealed class BallWindow : AsideWindow
     public BallWindow(DeskModel desk)
     {
         _desk = desk;
-        Title = "小潜";
+        Title = "悬浮的聆汐";
         DataContext = desk;
         Content = _view;
         Fit();
@@ -156,7 +156,7 @@ public sealed class BallWindow : AsideWindow
 
     private bool IsOnTheRight() => Where is { } s && Position.X + Width * RenderScaling / 2 > s.Bounds.X + s.Bounds.Width / 2.0;
 
-    /// <summary>小潜 stays where it was put down; only the buttons change sides.</summary>
+    /// <summary>聆汐 stays where she was put down; only the buttons change sides.</summary>
     private void ChooseSide()
     {
         var left = IsOnTheRight();
@@ -171,7 +171,7 @@ public sealed class StripWindow : AsideWindow
 {
     public StripWindow(DeskModel desk)
     {
-        Title = "小潜在做什么";
+        Title = "聆汐在做什么";
         DataContext = desk;
         Content = new StripView();
         (Width, Height, IsHitTestVisible) = (820, 64, false);
@@ -211,7 +211,7 @@ public sealed class ConfirmWindow : Window
             Activate();
             if (OperatingSystem.IsWindows())
             {
-                Win.BorrowIcon(Win.Handle(this));
+                Win.ShowIcon(Win.Handle(this));
                 Win.ToFront(Win.Handle(this));
             }
             _view.No.Focus();

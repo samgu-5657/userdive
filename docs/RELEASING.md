@@ -28,9 +28,9 @@ git push origin vX.Y.Z
 
 | 文件 | 说明 |
 |---|---|
-| `Userdive-X.Y.Z-windows-x64.msi` | 装到 `%LOCALAPPDATA%\Programs\Userdive`，不需要管理员权限。手动安装完会自动打开 |
-| `Userdive-X.Y.Z-linux-x86_64.AppImage` | 加上执行权限就能运行 |
-| `Userdive-X.Y.Z-macos-arm64.dmg`、`-macos-x64.dmg` | 拖进“应用程序” |
+| `Lingxi-X.Y.Z-windows-x64.msi` | 装到 `%LOCALAPPDATA%\Programs\Userdive`，不需要管理员权限。手动安装完会自动打开 |
+| `Lingxi-X.Y.Z-linux-x86_64.AppImage` | 加上执行权限就能运行 |
+| `Lingxi-X.Y.Z-macos-arm64.dmg`、`-macos-x64.dmg` | 拖进“应用程序” |
 | `SHA256SUMS.txt` | 校验值 |
 
 每个包都带 .NET 运行时、全部动态库、完整的 Python 3.12 和后端依赖，不带模型。Python 的版本和校验值在 `packaging/python-runtime.json`，依赖的确切版本在 `packaging/requirements.lock`。只打包仓库里登记过的文件，所以本机的设置、记忆和日志不会被带进去。

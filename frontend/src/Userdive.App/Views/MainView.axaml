@@ -35,7 +35,7 @@
 
     <!-- the way around -->
     <Grid Grid.RowSpan="2" RowDefinitions="Auto,*,Auto" Margin="14,16,0,18">
-      <c:Sprite Width="50" Height="50" Look="off" IsCalm="True" />
+      <c:Figure Width="50" Height="50" Look="off" IsCalm="True" />
       <StackPanel Grid.Row="1" Spacing="6" Margin="0,20,0,0" HorizontalAlignment="Center">
         <Button Classes="b nav" Classes.on="{Binding IsHome}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Home}">
           <StackPanel><c:Icon Kind="chat" /><TextBlock Text="主页" /></StackPanel>
@@ -86,7 +86,7 @@
             Classes="float" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="30" MaxWidth="460"
             Background="{DynamicResource Ground}">
       <StackPanel Spacing="14">
-        <c:Sprite Width="120" Height="120" Look="gone" />
+        <c:Figure Width="120" Height="120" Look="gone" />
         <TextBlock Classes="head" Text="后台没有起来" HorizontalAlignment="Center" />
         <TextBlock Classes="soft" Text="{Binding Fatal}" TextAlignment="Center" />
       </StackPanel>

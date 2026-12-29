@@ -9,17 +9,17 @@ using Userdive.App.Models;
 
 namespace Userdive.App.Views;
 
-/// <summary>小潜 on the desktop. A press on it is the microphone; the two buttons come out when they are of use.</summary>
+/// <summary>聆汐 on the desktop. A press on it is the microphone; the two buttons come out when they are of use.</summary>
 public partial class BallView : UserControl
 {
-    private readonly Sprite _body;
+    private readonly Figure _body;
     private readonly StackPanel _extras;
     private DeskModel? _desk;
 
     public BallView()
     {
         AvaloniaXamlLoader.Load(this);
-        _body = this.FindControl<Sprite>("TheBody")!;
+        _body = this.FindControl<Figure>("TheBody")!;
         _extras = this.FindControl<StackPanel>("TheExtras")!;
         this.FindControl<Button>("Task")!.Click += (_, _) => _desk?.PressBallCommand.Execute("task");
         this.FindControl<Button>("Home")!.Click += (_, _) => _desk?.PressBallCommand.Execute("home");

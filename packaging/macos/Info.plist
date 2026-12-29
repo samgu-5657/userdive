@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>io.github.samgu-5657.userdive</string>
-  <key>CFBundleName</key><string>Userdive</string>
-  <key>CFBundleDisplayName</key><string>桌面助手</string>
+  <key>CFBundleName</key><string>聆汐</string>
+  <key>CFBundleDisplayName</key><string>聆汐</string>
   <key>CFBundleExecutable</key><string>Userdive</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

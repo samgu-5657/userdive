@@ -56,9 +56,9 @@
         <!-- the first look -->
         <l:Pair x:Name="Hero" MaxWidth="1120" MinHeight="640" Margin="28,96,28,0" LeftShare="0.54">
           <StackPanel Spacing="24" VerticalAlignment="Center">
-            <TextBlock x:Name="Headline" Classes="big" FontSize="88" LineHeight="98" Text="说一句，&#x0a;电脑就去做。" />
+            <TextBlock x:Name="Headline" Classes="big" FontSize="88" LineHeight="98" Text="你说，&#x0a;我听着呢。" />
             <TextBlock Classes="lead" MaxWidth="480" HorizontalAlignment="Left"
-                       Text="小潜住在你的电脑里：听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型跑在你自己的显卡上，不连云端。" />
+                       Text="聆汐是住在你电脑里的桌面助手：听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型跑在你自己的显卡上，不连云端。" />
             <WrapPanel ItemSpacing="12" LineSpacing="12">
               <Button Classes="b main huge" Click="Get">
                 <StackPanel Orientation="Horizontal" Spacing="10"><c:Icon Kind="down" Size="20" /><TextBlock Text="{Binding DownloadWord}" VerticalAlignment="Center" /></StackPanel>
@@ -70,15 +70,15 @@
             <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Center" Margin="150,0,0,0" BoxShadow="none">
               <TextBlock Text="{Binding Mood.Words}" FontSize="15" />
             </Border>
-            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="200" Command="{Binding NextMoodCommand}" AutomationProperties.Name="戳一戳小潜">
+            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="200" Command="{Binding NextMoodCommand}" AutomationProperties.Name="点一点聆汐">
               <Button.Styles>
                 <Style Selector="Button.b:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.b:pressed /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="Transparent" />
                 </Style>
               </Button.Styles>
-              <c:Sprite x:Name="Star" Width="400" Height="400" Look="{Binding Mood.Look}" Loud="3" />
+              <c:Figure x:Name="Star" Width="400" Height="400" Look="{Binding Mood.Look}" Loud="3" />
             </Button>
-            <TextBlock Classes="soft" Text="戳一戳，它会换个心情" HorizontalAlignment="Center" />
+            <TextBlock Classes="soft" Text="点一点，她会换个心情" HorizontalAlignment="Center" />
           </StackPanel>
         </l:Pair>
 
@@ -86,7 +86,7 @@
         <StackPanel Classes="part wide" x:Name="Play">
           <TextBlock Classes="big" Text="不用下载，先玩一下" />
           <TextBlock Classes="lead" MaxWidth="720" HorizontalAlignment="Left"
-                     Text="下面不是截图，就是它真正的窗口，后台换成了只会背几句话的演示版。选“用打字的”，点一句示例，再按发送。" />
+                     Text="下面不是截图，就是软件真正的窗口，后台换成了只会背几句话的演示版。选“用打字的”，点一句示例，再按发送。" />
           <Border Classes="float" CornerRadius="30" Padding="16">
             <Viewbox Stretch="Uniform">
               <v:MainView Width="1080" Height="680" DataContext="{Binding Demo}" />
@@ -96,14 +96,14 @@
 
         <!-- moods -->
         <StackPanel Classes="part">
-          <TextBlock Classes="big" Text="看脸就知道它在干嘛" />
+          <TextBlock Classes="big" Text="看脸就知道她在做什么" />
           <TextBlock Classes="lead" MaxWidth="720" HorizontalAlignment="Left" Text="整套界面只有三种颜色。状态不靠红绿灯，靠表情、手势和一个小图标，一眼就懂，色弱也分得清。" />
           <ItemsControl ItemsSource="{Binding Moods}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemsAlignment="Center" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="l:Mood">
                 <StackPanel Classes="mood" Spacing="4">
-                  <c:Sprite Look="{Binding Look}" Loud="3" />
+                  <c:Figure Look="{Binding Look}" Loud="3" />
                   <TextBlock Classes="loud" FontSize="24" Text="{Binding Name}" HorizontalAlignment="Center" />
                   <TextBlock Classes="soft" Text="{Binding Words}" HorizontalAlignment="Center" />
                 </StackPanel>
@@ -115,13 +115,13 @@
         <!-- why one can trust it: the one loud surface of the page -->
         <Border Background="{DynamicResource Accent}" Padding="0,84">
           <StackPanel Classes="part">
-            <TextBlock Classes="big" Text="它很听话，尤其是“停”" Foreground="{DynamicResource OnAccent}" />
+            <TextBlock Classes="big" Text="你说停，她就停" Foreground="{DynamicResource OnAccent}" />
             <l:Pair LeftShare="0.5" ColumnGap="56">
               <StackPanel Spacing="26">
-                <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="动一下鼠标，它就松手" Foreground="{DynamicResource OnAccent}" />
-                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="碰鼠标、按键盘、说“停止”，或按 Ctrl+Alt+Shift+S。说“继续”，它从停下的那一步接着做。" /></StackPanel>
+                <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="动一下鼠标，她就松手" Foreground="{DynamicResource OnAccent}" />
+                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="碰鼠标、按键盘、说“停止”，或按 Ctrl+Alt+Shift+S。说“继续”，她从停下的那一步接着做。" /></StackPanel>
                 <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="要紧的按钮，先问你" Foreground="{DynamicResource OnAccent}" />
-                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="发送、提交、下载会先弹框。30 秒没回答，就当作不同意。“允许”“授权”这类按钮它从来不碰。" /></StackPanel>
+                  <TextBlock Classes="lead" Foreground="{DynamicResource OnAccent}" Text="发送、提交、下载会先弹框。30 秒没回答，就当作不同意。“允许”“授权”这类按钮她从来不碰。" /></StackPanel>
               </StackPanel>
               <StackPanel Spacing="26">
                 <StackPanel Spacing="6"><TextBlock Classes="loud" FontSize="26" Text="声音听完就丢" Foreground="{DynamicResource OnAccent}" />
@@ -135,7 +135,7 @@
 
         <!-- downloads -->
         <StackPanel Classes="part" x:Name="Files">
-          <TextBlock Classes="big" Text="带它回家" />
+          <TextBlock Classes="big" Text="把聆汐装进电脑" />
           <TextBlock Classes="lead" Text="{Binding VersionWord}" />
           <ItemsControl ItemsSource="{Binding Offers}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -211,7 +211,7 @@
 
         <!-- the end -->
         <StackPanel Classes="part" Spacing="12">
-          <c:Sprite Width="120" Height="120" Look="gone" />
+          <c:Figure Width="120" Height="120" Look="gone" />
           <TextBlock Classes="soft" HorizontalAlignment="Center" TextAlignment="Center"
                      Text="这个网页和桌面程序用同一套 Avalonia 界面写成，在你的浏览器里以 WebAssembly 运行，不收集任何信息。" />
           <WrapPanel HorizontalAlignment="Center" ItemSpacing="8">
@@ -226,8 +226,8 @@
     <!-- floats above everything -->
     <c:Glass VerticalAlignment="Top" HorizontalAlignment="Center" Margin="16,16,16,0" Padding="8,6" CornerRadius="28">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <c:Sprite Width="40" Height="40" IsCalm="True" Look="off" />
-        <TextBlock Classes="loud" Text="桌面助手" FontSize="20" VerticalAlignment="Center" Margin="2,0,14,0" />
+        <c:Figure Width="40" Height="40" IsCalm="True" Look="off" />
+        <TextBlock Classes="loud" Text="聆汐" FontSize="22" VerticalAlignment="Center" Margin="2,0,14,0" />
         <StackPanel Classes="links" Orientation="Horizontal" Spacing="4">
           <Button Classes="b small ghost" Content="试玩" Click="Go" Tag="Play" />
           <Button Classes="b small ghost" Content="下载" Click="Go" Tag="Files" />

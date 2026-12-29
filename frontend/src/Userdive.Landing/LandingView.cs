@@ -68,7 +68,7 @@ public partial class LandingView : UserControl
         _scroll = this.FindControl<ScrollViewer>("Whole")!;
         _swim.Tick += (_, _) => _step();
         AddHandler(PointerWheelChangedEvent, (_, _) => _swim.Stop(), RoutingStrategies.Tunnel);          // the visitor's hand comes first
-        var star = this.FindControl<Sprite>("Star")!;
+        var star = this.FindControl<Figure>("Star")!;
         PointerMoved += (_, e) => star.Watch(e.GetPosition(star));
         SizeChanged += (_, e) =>
         {

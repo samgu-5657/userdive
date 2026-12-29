@@ -94,7 +94,7 @@ public sealed class PythonBackend(Places places, bool tryOut) : IBackend, IDispo
         if (_leaving || _saidFatal) return;
         string last;
         lock (_errors) last = string.Join('\n', _errors);
-        Fatal("后台自己退出了，正在做的事已经停下。请重新打开桌面助手。" + (last == "" ? "" : "\n\n" + last));
+        Fatal("后台自己退出了，正在做的事已经停下。请重新打开聆汐。" + (last == "" ? "" : "\n\n" + last));
     }
 
     private void Complaints()

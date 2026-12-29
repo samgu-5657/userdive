@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Userdive
-Name[zh_CN]=桌面助手
+Name=Lingxi
+Name[zh_CN]=聆汐
 Comment=A desktop assistant whose model runs on this computer
 Comment[zh_CN]=模型在本机运行的桌面助手
 Exec=Userdive

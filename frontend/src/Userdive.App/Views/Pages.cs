@@ -95,7 +95,7 @@ public partial class HomePage : UserControl
 
     public void Watch(PointerEventArgs e)
     {
-        var big = this.FindControl<Sprite>("Big")!;
+        var big = this.FindControl<Figure>("Big")!;
         if (big.IsEffectivelyVisible) big.Watch(e.GetPosition(big));
     }
 

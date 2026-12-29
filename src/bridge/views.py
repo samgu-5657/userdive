@@ -13,7 +13,8 @@ from .wire import Wire
 
 LOOKS = {voice_bar.OFF: "off", voice_bar.LISTENS: "listening", voice_bar.WORKS: "acting", voice_bar.WAITS: "paused", voice_bar.HALTED: "halted"}
 STEPS_OF_LOUDNESS = 4
-ELSEWHERE = {"选上面一种方式开始": "选下面一种方式开始", "先在上面选一种方式": "先在下面选一种方式"}          # the buttons are below here
+ELSEWHERE = {"选上面一种方式开始": "选下面一种方式开始", "先在上面选一种方式": "先在下面选一种方式",          # the buttons are below here
+             "已打开小球：点一下": "聆汐来了：点她一下", "点小球或": "点聆汐或", "点一下小球就不读了": "点她一下就不读了"}
 
 
 class Root:
@@ -86,7 +87,7 @@ class Home:
         self.try_line, self.entry = _Line(self.wire), _Entry(self.wire)
 
     def write(self, kind: str, text: str) -> None:
-        self.wire.send("write", kind=kind, text=placed(text))
+        self.wire.send("write", kind=kind, text=placed(text) if kind in ("hint", "bad") else text)
 
     def show_model(self, state: str, name: str, message: str) -> None:
         self.wire.tell("model", state=state, name=name, message=message)

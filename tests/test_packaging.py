@@ -80,10 +80,26 @@ def test_nothing_private_can_be_packed():
     assert not [f for f in files if f.endswith(("local.json", "memory.json", ".log", ".gguf", ".onnx", ".pyc"))]
 
 
-def test_no_icon_of_windows_is_shipped():
+def test_only_our_own_icon_is_shipped():
+    """The icon of Windows' installer may stand in for ours, but it is never copied into a package."""
     wix = (ROOT / "packaging" / "windows" / "Userdive.wxs").read_text(encoding="utf-8")
-    assert "<Icon" not in wix and "ARPPRODUCTICON" not in wix
-    assert "<ApplicationIcon>" not in (ROOT / "frontend" / "src" / "Userdive.Desktop" / "Userdive.Desktop.csproj").read_text(encoding="utf-8")
+    project = (ROOT / "frontend" / "src" / "Userdive.Desktop" / "Userdive.Desktop.csproj").read_text(encoding="utf-8")
+    assert re.findall(r'SourceFile="([^"]+)"', wix) == ["$(Icon)"]
+    assert re.findall(r"<ApplicationIcon>([^<]+)<", project) == ["../../../packaging/icon/lingxi.ico"]
+
+
+def test_one_picture_becomes_the_icon_of_every_system(tmp_path):
+    Image = pytest.importorskip("PIL.Image")
+    import icon
+    picture = tmp_path / "face.png"
+    Image.new("RGBA", (1024, 1024), "#5B4BFF").save(picture)
+    icon.make(picture, tmp_path / "out" / "lingxi")
+    ico = Image.open(tmp_path / "out" / "lingxi.ico")
+    assert {(16, 16), (32, 32), (48, 48), (256, 256)} <= ico.info["sizes"]
+    assert Image.open(tmp_path / "out" / "lingxi.icns").size[0] >= 512 and Image.open(tmp_path / "out" / "lingxi.png").size == (512, 512)
+    assert Image.open(tmp_path / "out" / "lingxi.png").getpixel((0, 0))[3] == 0            # round corners
+    with pytest.raises(SystemExit):
+        icon.make(tmp_path / "out" / "lingxi.png", tmp_path / "small")                       # too small to start from
 
 
 def test_dotnet_is_always_called_where_the_sdk_is_pinned():

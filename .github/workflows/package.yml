@@ -5,7 +5,7 @@ name: Packages
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "frontend/**"]
   workflow_call:
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
         with:
           global-json-file: frontend/global.json
       - name: Test and draw every page
-        run: dotnet run --project frontend/tests/Userdive.Tests
+        run: bash packaging/say.sh dotnet run --project frontend/tests/Userdive.Tests
         env:
           USERDIVE_PICTURES: ${{ github.workspace }}/pictures
       - uses: actions/upload-artifact@v7
@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --no-deps -r packaging/requirements.lock && python -m pip install "pytest>=8.0"
-      - run: python -m pytest tests/test_bridge.py tests/test_packaging.py
+      - run: bash packaging/say.sh python -m pytest tests/test_bridge.py tests/test_packaging.py
 
   pack:
     name: Pack ${{ matrix.target }}
@@ -92,7 +92,7 @@ jobs:
           { echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool"; echo "APPIMAGE_ICON=$icon"; echo "APPIMAGE_EXTRACT_AND_RUN=1"; } >> "$GITHUB_ENV"
 
       - name: Pack
-        run: python packaging/pack.py ${{ matrix.target }}
+        run: bash packaging/say.sh python packaging/pack.py ${{ matrix.target }}
 
       - name: Install, start, look, uninstall (Windows)
         if: runner.os == 'Windows'
@@ -116,7 +116,7 @@ jobs:
           $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
           try { [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size); $b.Save("$env:GITHUB_WORKSPACE\screen-win-x64.png") } catch { "no picture: $_" }
           if (-not $run.WaitForExit(90000)) { $run.Kill($true); throw 'the check did not end' }
-          Get-Content $env:USERDIVE_CHECK_REPORT -Encoding utf8
+          Get-Content $env:USERDIVE_CHECK_REPORT -Encoding utf8 | Select-Object -First 9 | ForEach-Object { if ($_ -ne 'ok') { "::error::$_" } }
           if ((Get-Content $env:USERDIVE_CHECK_REPORT -Raw).Trim() -ne 'ok') { throw 'the check failed' }
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
           if ($p.ExitCode -or (Test-Path $exe) -or (Test-Path $link)) { throw "not everything was uninstalled ($($p.ExitCode))" }
@@ -127,7 +127,7 @@ jobs:
           USERDIVE_CHECK_PAUSE: "4"
         run: |
           (sleep 20; DISPLAY=:77 import -window root screen-linux-x64.png || true) &
-          timeout 120 xvfb-run -n 77 -s "-screen 0 1440x900x24" ./frontend/artifacts/*.AppImage --check
+          bash packaging/say.sh timeout 120 xvfb-run -n 77 -s "-screen 0 1440x900x24" ./frontend/artifacts/*.AppImage --check
           wait
 
       - name: Mount, start, look (macOS)
@@ -139,7 +139,7 @@ jobs:
           cp -R "$RUNNER_TEMP/dmg/Userdive.app" "$RUNNER_TEMP/"
           hdiutil detach "$RUNNER_TEMP/dmg"
           (sleep 20; screencapture -x screen-${{ matrix.target }}.png || true) &
-          "$RUNNER_TEMP/Userdive.app/Contents/MacOS/Userdive" --check
+          bash packaging/say.sh "$RUNNER_TEMP/Userdive.app/Contents/MacOS/Userdive" --check
           wait
           codesign --verify --strict "$RUNNER_TEMP/Userdive.app"          # it did not write into itself
 

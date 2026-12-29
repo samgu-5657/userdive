@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Userdive.App.Controls"
+             xmlns:m="using:Userdive.App.Models"
+             x:Class="Userdive.App.Views.ConfirmView"
+             x:DataType="m:Question" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource TextFont}">
+  <StackPanel Margin="26,20,26,22" Spacing="14">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+      <c:Sprite Width="92" Height="92" Look="ask" />
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+        <TextBlock Classes="title" FontSize="28" Text="这一步，要做吗？" />
+        <TextBlock x:Name="Left" Classes="soft" />
+      </StackPanel>
+    </Grid>
+    <Border Classes="card" Padding="18,14">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+        <TextBlock Classes="soft" Text="要做什么" /><TextBlock Grid.Column="1" Text="{Binding Action}" FontWeight="Bold" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" Classes="soft" Text="在哪个窗口" /><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Window}" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="2" Classes="soft" Text="为什么要问" /><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Reason}" TextWrapping="Wrap" />
+      </Grid>
+    </Border>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <Button x:Name="TheYes" Classes="b" Content="执行" MinWidth="96" />
+      <Button x:Name="TheNo" Classes="b main" MinWidth="150" Content="不要做" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

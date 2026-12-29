@@ -1,0 +1,109 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Userdive.App.Backend;
+using Userdive.App.Controls;
+using Userdive.App.Models;
+using Userdive.App.Views;
+using Page = Userdive.App.Models.Page;
+
+namespace Userdive.Tests;
+
+/// <summary>Draws every page the way it looks. With USERDIVE_PICTURES set to a folder, the pictures are kept there.</summary>
+public class Pictures
+{
+    public static readonly string[] Looks = ["off", "listening", "thinking", "acting", "paused", "ask", "halted", "speaking", "gone"];
+
+    internal static (DeskModel Desk, DemoBackend Back) Demo(bool full = true)
+    {
+        var back = new DemoBackend(_ => Task.CompletedTask, full);
+        var desk = new DeskModel(back, a => a(), guideSeen: full);
+        desk.Settings.IsCalm = true;
+        back.Start();
+        return (desk, back);
+    }
+
+    internal static WriteableBitmap Shoot(Window window, string name)
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+        var picture = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("nothing was drawn");
+        if (Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            picture.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
+        }
+        return picture;
+    }
+
+    private static Window Frame(DeskModel desk, bool night, double width = 1080, double height = 720) => new()
+    {
+        Width = width, Height = height, DataContext = desk, Content = new MainView(),
+        RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light,
+    };
+
+    [AvaloniaTheory]
+    [InlineData(Page.Home, false), InlineData(Page.Home, true), InlineData(Page.Models, false), InlineData(Page.Memory, false)]
+    [InlineData(Page.Settings, false), InlineData(Page.Settings, true), InlineData(Page.Guide, false)]
+    public void Every_page_can_be_drawn(Page page, bool night)
+    {
+        var (desk, _) = Demo(full: page != Page.Guide);
+        desk.Settings.IsNight = night;
+        var window = Frame(desk, night);
+        window.Show();
+        desk.OpenCommand.Execute(page);
+        Shoot(window, $"{page}{(night ? "-night" : "")}");
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public void A_conversation_can_be_drawn(bool night)
+    {
+        var (desk, _) = Demo();
+        var window = Frame(desk, night);
+        window.Show();
+        desk.ChooseCommand.Execute("type");
+        foreach (var text in (string[])["打开记事本，写上明天下午三点开会，然后保存", "给我讲个笑话"])
+        {
+            desk.Draft = text;
+            desk.SendCommand.Execute(null);
+        }
+        desk.Take(System.Text.Json.JsonDocument.Parse("""{"event":"trouble","text":"模型没有启动：显存不够。请关掉占显存的程序，或在模型页把“显卡层数”调小"}""").RootElement);
+        desk.IsBusy = true;
+        desk.Look = "acting";
+        Shoot(window, night ? "Talk-night" : "Talk");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_smallest_window_still_holds_everything()
+    {
+        var (desk, _) = Demo();
+        var window = Frame(desk, false, 860, 600);
+        window.Show();
+        Shoot(window, "Small");
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public void Every_mood_has_a_face_of_its_own(bool night)
+    {
+        var row = new WrapPanel { Margin = new Thickness(10) };
+        foreach (var look in Looks) row.Children.Add(new Sprite { Look = look, Moment = 1.3, Loud = 3, Width = 200, Height = 200 });
+        foreach (var look in Looks) row.Children.Add(new Sprite { Look = look, Moment = 1.3, Width = 56, Height = 56 });
+        var window = new Window { Width = 1040, Height = 500, Content = row, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
+        window.Show();
+        Shoot(window, night ? "Moods-night" : "Moods");
+        window.Close();
+    }
+}

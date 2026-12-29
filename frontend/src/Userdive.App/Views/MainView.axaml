@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Userdive.App.Controls"
+             xmlns:m="using:Userdive.App.Models"
+             xmlns:w="using:Avalonia.Controls.Chrome"
+             x:Class="Userdive.App.Views.MainView"
+             x:DataType="m:DeskModel"
+             Background="{DynamicResource Ground}"
+             Foreground="{DynamicResource Ink}"
+             FontFamily="{StaticResource TextFont}">
+  <UserControl.Styles>
+    <Style Selector="Button.nav">
+      <Setter Property="Width" Value="64" />
+      <Setter Property="Height" Value="60" />
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.nav StackPanel">
+      <Setter Property="Spacing" Value="4" />
+    </Style>
+    <Style Selector="Button.nav c|Icon">
+      <Setter Property="Size" Value="21" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.nav TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="92,*" RowDefinitions="52,*">
+    <!-- the window is moved by the empty part of its top -->
+    <Border Grid.ColumnSpan="2" Background="Transparent" w:WindowDecorationProperties.ElementRole="TitleBar" />
+
+    <!-- the way around -->
+    <Grid Grid.RowSpan="2" RowDefinitions="Auto,*,Auto" Margin="14,16,0,18">
+      <c:Sprite Width="50" Height="50" Look="off" IsCalm="True" />
+      <StackPanel Grid.Row="1" Spacing="6" Margin="0,20,0,0" HorizontalAlignment="Center">
+        <Button Classes="b nav" Classes.on="{Binding IsHome}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Home}">
+          <StackPanel><c:Icon Kind="chat" /><TextBlock Text="主页" /></StackPanel>
+        </Button>
+        <Button Classes="b nav" Classes.on="{Binding IsModels}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Models}">
+          <StackPanel><c:Icon Kind="cube" /><TextBlock Text="模型" /></StackPanel>
+        </Button>
+        <Button Classes="b nav" Classes.on="{Binding IsMemory}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Memory}">
+          <StackPanel><c:Icon Kind="heart" /><TextBlock Text="记忆" /></StackPanel>
+        </Button>
+        <Button Classes="b nav" Classes.on="{Binding IsSettings}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Settings}">
+          <StackPanel><c:Icon Kind="sliders" /><TextBlock Text="设置" /></StackPanel>
+        </Button>
+        <Button Classes="b nav" Classes.on="{Binding IsGuide}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}">
+          <StackPanel><c:Icon Kind="compass" /><TextBlock Text="指南" /></StackPanel>
+        </Button>
+      </StackPanel>
+      <ToggleButton Grid.Row="2" x:Name="Night" Classes="night" IsChecked="{Binding Settings.IsNight}" HorizontalAlignment="Center"
+                    Width="44" Height="44" CornerRadius="22" Padding="0" Background="{DynamicResource Tint}" Cursor="Hand"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    ToolTip.Tip="白天 / 夜晚" AutomationProperties.Name="夜晚配色">
+        <Panel>
+          <c:Icon Kind="moon" IsVisible="{Binding !Settings.IsNight}" />
+          <c:Icon Kind="sun" IsVisible="{Binding Settings.IsNight}" />
+        </Panel>
+      </ToggleButton>
+    </Grid>
+
+    <!-- the bar of capsules -->
+    <DockPanel Grid.Column="1" x:Name="Bar" Margin="18,14,18,0" LastChildFill="False" Height="34">
+      <Border Classes="capsule" DockPanel.Dock="Left">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Ellipse Width="9" Height="9" VerticalAlignment="Center" Stroke="{DynamicResource Accent}" StrokeThickness="2"
+                   Fill="{DynamicResource Accent}" IsVisible="{Binding IsModelReady}" />
+          <Ellipse Width="9" Height="9" VerticalAlignment="Center" Stroke="{DynamicResource Ink}" StrokeThickness="1.6"
+                   IsVisible="{Binding !IsModelReady}" />
+          <TextBlock Text="{Binding ModelName}" FontSize="13" VerticalAlignment="Center" MaxWidth="250" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding ModelWord}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" />
+        </StackPanel>
+      </Border>
+      <Button Classes="b small" DockPanel.Dock="Left" Margin="8,0,0,0" Command="{Binding DoCommand}" CommandParameter="model"
+              IsEnabled="{Binding CanSwitchModel}" Content="{Binding ModelButton}" />
+    </DockPanel>
+
+    <TransitioningContentControl Grid.Column="1" Grid.Row="1" x:Name="Pages" />
+
+    <Border Grid.Column="1" Grid.Row="1" IsVisible="{Binding Fatal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            Classes="float" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="30" MaxWidth="460"
+            Background="{DynamicResource Ground}">
+      <StackPanel Spacing="14">
+        <c:Sprite Width="120" Height="120" Look="gone" />
+        <TextBlock Classes="head" Text="后台没有起来" HorizontalAlignment="Center" />
+        <TextBlock Classes="soft" Text="{Binding Fatal}" TextAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

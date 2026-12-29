@@ -27,7 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts"), str(ROOT / "tests" / "live_actions")]
 
-from agent import Agent, Approver, Hands, Interpreter, Reader  # noqa: E402
+from agent import Agent, Approver, Hands, Interpreter, Mind, Reader  # noqa: E402
+from app.session import WholeWindow  # noqa: E402
 from executor import SafetyState, win32  # noqa: E402
 from executor.separate import SeparateExecutor  # noqa: E402
 from live_tasks import clean_up, evidence  # noqa: E402
@@ -259,8 +260,10 @@ class Desk:
         options = VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
         self.hands = Hands(ctl, Locator(VisionGrounder(client, options), repicker=Chooser(client, max_tokens=500, effort="low")),
                            self.approver, self.folder, reader=Reader(client))
-        self.agent = Agent(ctl, Interpreter(client, quick=True), self.hands,
+        self.hands.mind, self.hands.whole = Mind(client), WholeWindow()                          # as in app.session
+        self.agent = Agent(ctl, Interpreter(client, quick=True, sees=True), self.hands,
                            on_status=lambda step, state: print(f"    {time.perf_counter() - self.began:6.1f} s {state}: {step}", flush=True))
+        self.agent.interpreter.screen = self.hands.glance
         return None
 
     def close_pages(self) -> None:
@@ -304,7 +307,7 @@ def main() -> int:
         for kind in a.tasks:
             t = prepare(kind, site, Path(tempfile.gettempdir()) / "x", random.Random(1))
             t.tidy()
-            p = Interpreter(client, quick=True).interpret(t.sentence)
+            p = Interpreter(client, quick=True, sees=True).interpret(t.sentence)
             print(kind, p.kind, [(s.intent, s.slots) for s in p.steps] or p.message, flush=True)
         site.server.shutdown()
         return 0

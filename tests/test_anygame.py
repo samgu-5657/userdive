@@ -385,3 +385,19 @@ def test_it_is_told_that_it_held_a_thing_and_put_it_down():
     assert "is now at 151,40" in p.past[-1][2] and "YOU HELD IT AND PUT IT DOWN THERE" in p.past[-1][2] and "PUT IT DOWN" in p.book.ways[-1]["then"], p.past[-1]
     p.move()
     assert "HELD" not in p.past[-1][2]
+
+
+def test_the_end_of_a_round_it_has_not_played_is_not_its_result():
+    p, w, m = player(turn(["key", "up"], see="Congratulations!", over=True), turn(["key", "up"]), turn(["key", "up"], over=True), {"result": "won", "lesson": "x"},
+                     turn(["key", "up"], see="the same end screen", over=True), turn(["key", "up"], over=True), {"result": "lost", "lesson": "y"})
+    assert p.move() == "moved" and p.results == [] and w.did == [["key", "up"]]
+    assert p.play(rounds=1) == "over" and p.results == ["won"]
+    assert p.play(rounds=2) == "over" and p.results[0] == "won" and len(p.results) == 2
+
+
+def test_the_same_move_again_and_again_is_only_allowed_while_it_helps():
+    p, w, _ = player(*[turn(["key", "up"], last="same")] * 7)
+    p.study = lambda: None
+    assert [p.move() for _ in range(6)] == ["moved"] * 5 + ["nothing"] and w.n == 5
+    p, w, _ = player(*[turn(["key", "up"], last="better")] * 6)
+    assert [p.move() for _ in range(6)] == ["moved"] * 6

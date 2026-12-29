@@ -135,6 +135,7 @@ In a menu start a game for one player. Is it the other side's turn, or is someth
 Compare "see" of your last moves: did the score or state get better or worse? What made it better, do again; a guess that made it worse is wrong.
 If the rules are unknown, test the simplest guess first (biggest, smallest, first, last, same colour), one at a time, and drop it when it fails.
 With hidden things keep count in the memo of what is left (so many of each kind), and take the move with the best odds.
+Before a risky move use what you own: first things that show something hidden, then those that heal you, hinder the other side or make the move stronger. If you do not know what a thing does, hover over it once.
 A description that appears beside a thing tells what it does: remember it in "learned".
 Never touch shops, purchases, advertisements, logins or chats.
 A thing you took that now stands large in front of everything is in your hand: click the empty place where it belongs, or whom it is for.
@@ -155,7 +156,7 @@ AFTER = """A round of this game has ended. This is the last picture.
 %s
 The last moves:
 %s
-What is the one thing to do differently next time? Answer with one JSON object only: {"result":"won" or "lost" or "unclear","lesson":"<one short, general piece of advice>"}"""
+What decided this round, and what is to be done again or differently next time? Think of the play itself, not of menus or of how to start and end it. Answer with one JSON object only: {"result":"won" or "lost" or "unclear","lesson":"<one short, general piece of advice>"}"""
 
 
 STUDY = """You are learning an unknown game by trying. This is the full record, oldest first: what was seen before each move, the move, and its result.
@@ -207,7 +208,8 @@ def place(move, texts: list[Text]):
     """["click","开始"] becomes ["click",x,y] of that text. Other moves stay as they are."""
     if isinstance(move, list) and len(move) >= 2 and move[0] in ("click", "right_click", "hover") and isinstance(move[1], str):
         wanted = move[1].strip()
-        hits = [t for t in texts if t.text == wanted] or [t for t in texts if alike(t.text, wanted)] or [t for t in texts if len(wanted) > 1 and wanted.lower() in t.text.lower()]
+        hits = [t for t in texts if t.text == wanted] or [t for t in texts if alike(t.text, wanted)] or [
+            t for t in texts if len(wanted) > 1 and wanted.lower() in t.text.lower() and 3 * len(wanted) >= 2 * len(t.text)]      # "Enter" is not "ENTER NAME:"
         return [move[0], hits[0].x, hits[0].y] if hits else [move[0], *move[2:4]]
     return move
 
@@ -226,6 +228,7 @@ class AnyGame:
         self.messages: dict[str, int] = {}   # sentences the game showed: the move at which they were last seen
         self.way: dict | None = None         # the entry of the last move in the notebook
         self.scene_before: Image.Image | None = None             # the picture before the last click
+        self.began = 0                       # moves made before this round
         self.idle = 0                        # moves in a row that did nothing
         self.touchy: list[tuple[int, int]] = []                  # where the picture answers to the mouse resting there
         self.held: tuple[int, int] | None = None                 # where the last click brought up something, perhaps into the hand
@@ -424,13 +427,15 @@ class AnyGame:
         there = next((t.text for t in self.eyes.texts(before) if move and "click" in move[0] and abs(move[1] - t.x) < 35 and abs(move[2] - t.y) < 45), None)
         there = there or (do[1] if move and "click" in move[0] and isinstance(do[1], str) else None)
         name = json.dumps([move[0], there] if there else move or do, ensure_ascii=False)                 # as the model said it, so that it knows it again
-        if data.get("over") is True:
+        if data.get("over") is True and self.count > self.began:              # else it is the end of a round that somebody else has played
             self.again = move
             self._round_ended(before)
             return "over"
         self.idle += 1
+        if [p[1] for p in list(self.past)[-5:]] == [name] * 5 and data.get("last") != "better" and move[0] != "wait":
+            self.dead.add(name)              # going round in circles, whatever flickers
         if move is None or name in self.dead or self._beside_dead(move):
-            self.past.append((seen, name, "not possible" if move is None else "did nothing before, not tried again"))
+            self.past.append((seen, name, "not possible" if move is None else "did nothing before or led nowhere, not tried again"))
             self.closer = True
             return "nothing"
         known = list(self.eyes.seen)
@@ -644,7 +649,7 @@ class AnyGame:
         return signs
 
     def _round_ended(self, picture: Image.Image) -> None:
-        lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none"
+        lines = "\n".join(self.record)[-5000:] or "- none"
         data = self._ask(AFTER % (self._known(), lines), picture, '{"result":"', 200) or {}
         self.book.rounds += 1
         self.results.append(data.get("result") if data.get("result") in ("won", "lost") else "unclear")
@@ -652,6 +657,7 @@ class AnyGame:
             self.book.add("lessons", data["lesson"], 8)
         self.say(f"这一局结束：{ {'won': '赢了', 'lost': '输了'}.get(data.get('result'), '结果不清楚') }。记下：{data.get('lesson', '')}")
         self.past.clear()
+        self.record.clear()
         self.dead.clear()
         self.memo, self.poor, self.doubts = "", 0, 0
         self.things, self.told, self.before, self.fresh, self.messages = {}, [], None, [], {}
@@ -678,4 +684,5 @@ class AnyGame:
                 if len(self.results) >= rounds or not self.again or (until_won and self.results[-1] == "won"):
                     return "over"
                 self._do(self.again)
+                self.began = self.count
         return "long"

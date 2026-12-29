@@ -1,0 +1,72 @@
+[
+ {
+  "game": "2048",
+  "seed": 1,
+  "good": 0.51,
+  "moves": 40,
+  "seconds": 142.8,
+  "studies": 0,
+  "per_move_s": 3.5,
+  "random": 0.38
+ },
+ {
+  "game": "row",
+  "seed": 1,
+  "good": 0.5,
+  "moves": 5,
+  "seconds": 19.6,
+  "studies": 0,
+  "per_move_s": 3.2,
+  "random": 0.07
+ },
+ {
+  "game": "lights",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 3,
+  "seconds": 8.6,
+  "studies": 0,
+  "per_move_s": 4.3,
+  "random": 0.24
+ },
+ {
+  "game": "pairs",
+  "seed": 1,
+  "good": 0.67,
+  "moves": 34,
+  "seconds": 449.1,
+  "studies": 0,
+  "per_move_s": 12.4,
+  "random": 0.22
+ },
+ {
+  "game": "boxes",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 9.8,
+  "studies": 0,
+  "per_move_s": 4.9,
+  "random": 0.12
+ },
+ {
+  "game": "smallest",
+  "seed": 1,
+  "good": 0.6,
+  "moves": 10,
+  "seconds": 146.2,
+  "studies": 1,
+  "per_move_s": 5.4,
+  "random": 0.19
+ },
+ {
+  "game": "key",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 10,
+  "seconds": 14.8,
+  "studies": 0,
+  "per_move_s": 4.9,
+  "random": 0.07
+ }
+]

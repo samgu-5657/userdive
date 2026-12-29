@@ -107,6 +107,7 @@ class Eyes:
         self._base: Image.Image | None = None                    # the picture that is being thought about
         self._readings: deque[list[Text]] = deque(maxlen=3)      # small letters in a grainy picture are not read every time
         self._read_at = 0.0
+        self._glimpses: deque[tuple[Image.Image, float]] = deque(maxlen=8)            # while it thought, and how unlike the base they were
         self.present: Image.Image | None = None                  # the last settled picture
         self._known: deque[tuple[Image.Image, list[Text]]] = deque(maxlen=6)
 
@@ -138,8 +139,9 @@ class Eyes:
                 return True
         return False
 
-    def notice(self, picture: Image.Image) -> None:
-        """Remembers what is only there for a moment: a message, a scene, what the other side does."""
+    def notice(self, picture: Image.Image, untouched: bool = False) -> None:
+        """Remembers what is only there for a moment: a message, a scene, what the other side does.
+        untouched: no move has been made since the base picture, so every difference is the scene's own."""
         now = time.monotonic()
         if now - self._read_at < READ_S:
             return
@@ -148,10 +150,12 @@ class Eyes:
         self.seen += news(self.seen, self._readings[-1])[0]
         if self._base is None:
             return
+        if untouched:
+            self._glimpses.append((picture, roughly(self._base, picture)[0]))
         for t in news(self.texts(self._base), self._sure())[0]:
             if re.search(r"[^\W\d_]{2}", t.text) and not any(alike(t.text, p) for p in self.passing) and len(self.passing) < 12:
                 self.passing.append(t.text)
-        if all(roughly(picture, p)[0] > self._much() for p in (self._base, *self.moments)) and sum(picture.convert("L").resize((16, 9)).getdata()) > 16 * 9 * 12:
+        if all(roughly(picture, p)[0] > self._much() for p in (self._base, *self.moments)) and np.asarray(picture.convert("L").resize((16, 9))).mean() > 12:
             self.moments = [*self.moments[-1:], picture]         # not a black one
 
     def _much(self) -> float:
@@ -188,7 +192,8 @@ class Eyes:
         def part(p: Image.Image) -> Image.Image:
             x, y, r = at[0] * p.width // 1000, at[1] * p.height // 1000, p.width // 30
             return p.convert("RGB").crop((x - r, y - r, x + r, y + r)).filter(ImageFilter.GaussianBlur(p.width / 1000))
-        return difference(part(before), part(after))[0] > (0.15 if self.restless else 0.04)
+        own = max((difference(part(before), part(p))[0] for p, _ in self._glimpses), default=0.0)                   # what this place does by itself
+        return difference(part(before), part(after))[0] > max(0.15 if self.restless else 0.04, 2 * own)
 
     @staticmethod
     def close_up(before: Image.Image, now: Image.Image) -> Image.Image | None:
@@ -210,20 +215,25 @@ class Eyes:
         self.seen += news(self.seen, self.texts(picture))[0]
         self.seen_before = list(self.seen)
         self._readings.clear()
+        self._glimpses.clear()
 
     def happened(self, before: Image.Image, after: Image.Image, at: tuple[int, int] | None = None) -> str:
         """What a move did, in words for the model. Begins with "nothing" if it did nothing. at: where the click went; a latch or a
         switch is small, so there it looks closely."""
         new, gone = news(self.texts(before), self.texts(after))
         share, box = (roughly if self.restless else difference)(before, after)
-        still = share <= max(0.008, 2 * self.natural) if self.restless else share < MOVED
+        lights = max((g for _, g in self._glimpses), default=0.0)               # what flashing lights and passers-by did while nobody touched anything
+        restless = self.restless or lights > 0.008
+        if restless and not self.restless:
+            share, box = roughly(before, after)
+        still = share <= max(0.008, 2 * self.natural, 1.3 * lights) if restless else share < MOVED
         words = "; ".join(f"{title}: " + ", ".join(f'"{t.text}"' for t in some[:8]) for title, some in (("new texts", new), ("texts gone", gone)) if some)
         if words:
             return words
         if (still or box is None) and at is not None and self._small_change(before, after, at):
             return "something small changed right where you clicked: it did work. If there are more things like it, they are next"
         if still or box is None:
-            return "nothing changed" + (" but the scene's own motion" if self.restless else "")
+            return "nothing changed" + (" but the scene's own motion" if restless else "")
         if share > 0.4:
             return "the whole picture changed"
         return f"the picture changed between x {box[0]}-{box[2]}, y {box[1]}-{box[3]}"
@@ -258,7 +268,7 @@ class Eyes:
                     if broken():
                         end_it()
                         return
-                    self.notice(self.look())
+                    self.notice(self.look(), untouched=True)
                 except Exception as e:       # the window is gone, or the user has taken over
                     lost.append(e)
                     end_it()

@@ -14,6 +14,7 @@ ONLINE = re.compile(
     r"world of warcraft|魔兽世界|final fantasy xiv|最终幻想14|梦幻西游|永劫无间|naraka|roblox|among us|liar'?s bar|poker ?stars|扑克之星|casino|赌场|bet365|"
     r"chess\.com|lichess|天天象棋|炉石|hearthstone|elden ring|艾尔登法环|destiny 2|escape from tarkov|逃离塔科夫|rust$|dead by daylight|黎明杀机|street fighter|街头霸王|rocket league", re.I)
 REST_S = 0.3                                 # how long the mouse rests on a thing before the click
+LAUNCHERS = {"steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe", "battle.net.exe", "galaxyclient.exe", "ubisoftconnect.exe", "eadesktop.exe"}
 BROWSERS = {"msedge.exe", "chrome.exe", "firefox.exe", "brave.exe"}
 
 

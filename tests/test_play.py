@@ -154,6 +154,17 @@ def test_a_game_that_is_still_starting_is_waited_for(table, monkeypatch):
     assert r.hands._game_window() == 1 and now[0] >= 3
 
 
+def test_the_launcher_is_not_the_game(table, monkeypatch):
+    r = table()
+    now = [0.0]
+    monkeypatch.setattr("agent.hands.time", SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)))
+    launcher, game = {"hwnd": 5, "title": "启动中...", "process_name": "steamwebhelper.exe"}, {"hwnd": 1, "title": "扫雷", "process_name": "mines.exe"}
+    top = lambda: launcher if now[0] < 9 else game  # noqa: E731
+    monkeypatch.setattr(r.hands, "_read", lambda what, **k: {"windows": [top()]} if what == "list_windows" else {"window": {"hwnd": top()["hwnd"]}})
+    r.hands.just_opened = True
+    assert r.hands._game_window() == 1 and 12 <= now[0] < 14
+
+
 def test_words_about_a_known_game_are_about_the_game(table, tmp_path):
     r = table()
     played = []

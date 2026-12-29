@@ -354,11 +354,16 @@ class Hands:
         why = {"stuck": "想不出下一步", "nowhere": "怎么点、怎么按都没有反应"}.get(how, "玩了很久，还没有分出结果")
         return Outcome("unsure" if game.count else "failed", f"玩了 {game.count} 步，{why}" + (f"（{ended}）" if ended else ""))
 
-    def _game_window(self, at_most_s: float = 25.0) -> int | None:
+    def _game_window(self, at_most_s: float = 40.0) -> int | None:
         """The window to play in. A game that was just started first shows other windows, or none: wait until one stays in front."""
+        from games.window import LAUNCHERS
         last, since, end = None, time.monotonic(), time.monotonic() + (at_most_s if self.just_opened else 0)
         while True:
             hwnd = self._in_view()
+            if self.just_opened and hwnd is not None and time.monotonic() < end:
+                w = next((w for w in (self._read("list_windows") or {}).get("windows", []) if w["hwnd"] == hwnd), {})
+                if (w.get("process_name") or "").lower() in LAUNCHERS:       # its "starting ..." is not the game
+                    hwnd = None
             if hwnd != last:
                 last, since = hwnd, time.monotonic()
             here = hwnd is not None and self._front().get("hwnd") == hwnd

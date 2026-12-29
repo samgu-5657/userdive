@@ -50,6 +50,7 @@ def test_the_reader_talks_to_its_helper_and_ends_it():
 def test_a_click_on_a_text_goes_to_its_middle():
     texts = [T("开始", 498, 670), T("多人游戏", 500, 716)]
     assert place(["click", "开始"], texts) == ["click", 498, 670] and place(["click", "多人模戏"], texts) == ["click", 500, 716]
+    assert place(["click", "Enter"], [T("ENTER NAME:")]) == ["click"] and place(["click", "New Game"], [T("> New Game <", 7, 8)]) == ["click", 7, 8]
     assert place(["click", "设置"], texts) == ["click"] and place(["click", "庄家", 497, 208], texts) == ["click", 497, 208] and place(["key", "up"], texts) == ["key", "up"]
 
 
@@ -161,3 +162,32 @@ def test_a_latch_that_opens_is_seen_where_the_click_went():
     eyes = Eyes(lambda: a)
     assert eyes.happened(a, b).startswith("nothing")                    # half a thousandth of the picture
     assert eyes.happened(a, b, (344, 777)).startswith("something small changed right where you clicked") and eyes.happened(a, b, (700, 300)).startswith("nothing")
+
+
+def test_flashing_lights_are_not_the_result_of_a_click():
+    def lit(level, door=False):
+        img = Image.new("RGB", (640, 360), "black")
+        d = ImageDraw.Draw(img)
+        d.rectangle((400, 0, 639, 359), fill=(0, 0, level))
+        if door:
+            d.rectangle((0, 0, 380, 359), fill="white")
+        return img
+    eyes = Eyes(lambda: lit(0))
+    base = lit(0)
+    eyes.begin(base)
+    for level in (90, 0, 120):
+        eyes._read_at = 0.0
+        eyes.notice(lit(level), untouched=True)
+    assert eyes.happened(base, lit(100)).startswith("nothing changed") and eyes.happened(base, lit(100), (800, 500)).startswith("nothing changed")
+    assert not eyes.happened(base, lit(100, door=True)).startswith("nothing")
+
+
+def test_what_a_click_sets_in_motion_is_not_taken_for_the_scenes_own():
+    before, after = Image.new("RGB", (640, 360), "black"), Image.new("RGB", (640, 360), "black")
+    ImageDraw.Draw(after).rectangle((100, 100, 500, 300), fill="white")
+    frames = [before, *[Image.new("RGB", (640, 360), (40 * i,) * 3) for i in range(1, 5)], after]
+    eyes = Eyes(lambda: frames.pop(0) if len(frames) > 1 else frames[0], sleep=lambda s: None)
+    eyes.begin(before)
+    real = eyes.notice
+    eyes.notice = lambda p, untouched=False: (setattr(eyes, "_read_at", 0.0), real(p, untouched))
+    assert not eyes.happened(before, eyes.settled()).startswith("nothing")

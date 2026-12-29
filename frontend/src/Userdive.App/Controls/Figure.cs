@@ -9,7 +9,7 @@ namespace Userdive.App.Controls;
 
 /// <summary>
 /// 澪汐, the assistant herself. Her face tells what is going on; small signs beside her tell it again for a small picture.
-/// Part: full (from head to foot), bust (to the waist, fading out), face (in a circle).
+/// Part: full (from head to foot), bust (to the waist, fading out), face (in a circle), ball (the same circle with a rim and a sign, for the desktop).
 /// </summary>
 public sealed class Figure : Control
 {
@@ -23,6 +23,7 @@ public sealed class Figure : Control
     public static readonly StyledProperty<Color> GroundProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Ground), Color.Parse("#F7F8FC"));
     public static readonly StyledProperty<Color> AccentProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Accent), Color.Parse("#5B4BFF"));
 
+    private const double Rim = 0.09;                 // of the ball on each side, for the light and the sign
     private const double Fade = 0.22;                // seconds from one face to the next
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly Random _chance = new();
@@ -190,7 +191,7 @@ public sealed class Figure : Control
     private static Rect Cut(string part, Outfit o) => part switch
     {
         "full" => new Rect(Controls.Outfit.Whole),
-        "face" => new Rect(o.FaceAt.X - 128, o.FaceAt.Y - 146, 256, 256),
+        "face" or "ball" => new Rect(o.FaceAt.X - 128, o.FaceAt.Y - 146, 256, 256),
         _ => new Rect(o.FaceAt.X - 200, o.FaceAt.Y - 188, 400, 400),
     };
 
@@ -210,6 +211,7 @@ public sealed class Figure : Control
         var cut = Cut(Part, worn);
         var scale = Math.Min(Bounds.Width / cut.Width, Bounds.Height / cut.Height);
         if (scale <= 0) return;
+        if (Part == "ball") scale *= 1 - 2 * Rim;
         var size = cut.Size * scale;
         var place = new Rect((Bounds.Width - size.Width) / 2, Part == "full" ? Bounds.Height - size.Height : (Bounds.Height - size.Height) / 2, size.Width, size.Height);
         var moves = _timer.IsEnabled;
@@ -222,38 +224,67 @@ public sealed class Figure : Control
             c.DrawEllipse(new SolidColorBrush(Accent, 0.16), null, place.Center, size.Width / 2, size.Height / 2);
             using (c.PushGeometryClip(new EllipseGeometry(place))) Puppet(false);
         }
-        else
+        else if (Part == "ball")
         {
-            if (_shown == "listening") Sound(c, place, t);
-            Puppet(Part != "full");
+            // One solid circle: nothing half clear, so that it looks the same on every desktop. The louder it is, the wider the light around it.
+            var r = size.Width / 2;
+            if (Look == "listening")
+            {
+                var light = r * (1.05 + Math.Clamp(Loud, 0, 4) * 0.028 + 0.015 * Wave(t, 1.6));
+                c.DrawEllipse(new SolidColorBrush(Accent, 0.38), null, place.Center, light, light);
+            }
+            c.DrawEllipse(new SolidColorBrush(Ground), null, place.Center, r, r);
+            c.DrawEllipse(new SolidColorBrush(Accent, 0.16), null, place.Center, r, r);
+            using (c.PushGeometryClip(new EllipseGeometry(place))) Puppet(false);
+            c.DrawEllipse(null, new Pen(new SolidColorBrush(Accent), 2), place.Center, r - 0.5, r - 0.5);
         }
-        if (Part != "full" && size.Width >= 60) Sign(c, place, t);
+        else Puppet(Part != "full");
+        if (Part == "ball" || Part != "full" && size.Width >= 60) Sign(c, place, t);
+        else if (Part == "full" && Look == "listening")                              // the only one that also tells how loud it is
+            Sign(c, new Rect(place.X + (worn.FaceAt.X - 200) * scale, place.Y + (worn.FaceAt.Y - 188) * scale, 400 * scale, 400 * scale), t);
 
         void Puppet(bool fades) => c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
-    }
-
-    private void Sound(DrawingContext c, Rect place, double t)
-    {
-        var (middle, r) = (place.Center, Math.Min(place.Width, place.Height) * 0.36);
-        for (var i = 0; i < 3; i++)
-        {
-            var part = (t * 0.7 + i / 3.0) % 1;
-            c.DrawEllipse(null, new Pen(new SolidColorBrush(Accent, (1 - part) * (0.18 + Loud * 0.10)), 2.5), middle, r * (1 + part * 0.36), r * (1 + part * 0.36));
-        }
     }
 
     /// <summary>Beside her head, for small sizes: the face alone would be too small to read.</summary>
     private void Sign(DrawingContext c, Rect place, double t)
     {
         IBrush ink = new SolidColorBrush(Ink), ground = new SolidColorBrush(Ground), accent = new SolidColorBrush(Accent);
-        var unit = place.Width / 120;
+        var ball = Part == "ball";
+        var unit = place.Width / (ball ? 76 : 120);                                  // the smaller she is, the bigger the sign beside her
         using var _ = c.PushTransform(Matrix.CreateScale(unit, unit) * Matrix.CreateTranslation(place.X, place.Y));
-        var at = new Point(101, 27);
+        var at = ball ? new Point(65, 65) : Part == "full" ? new Point(110, 44) : new Point(101, 27);
         var line = new Pen(ground, 3, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         switch (Look)
         {
+            case "listening":
+                // Beside her and never behind her: the lower part of the bust is half clear, and whatever is behind it shows through as stripes.
+                var halo = 13.2 + Math.Clamp(Loud, 0, 4) * 1.2 + Wave(t, 1.6) * 0.8;
+                if (!ball) c.DrawEllipse(new SolidColorBrush(Accent, 0.28), null, at, halo, halo);
+                c.DrawEllipse(accent, new Pen(ground, 2), at, 11, 11);
+                c.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(at.X - 2.3, at.Y - 6.6, 4.6, 8.4), 2.3));
+                var holder = new StreamGeometry();
+                using (var g = holder.Open())
+                {
+                    g.BeginFigure(at + new Vector(-4.6, -0.6), false);
+                    g.CubicBezierTo(at + new Vector(-4.6, 5.4), at + new Vector(4.6, 5.4), at + new Vector(4.6, -0.6));
+                    g.EndFigure(false);
+                    g.BeginFigure(at + new Vector(0, 4), false);
+                    g.LineTo(at + new Vector(0, 6.6));
+                    g.EndFigure(false);
+                }
+                c.DrawGeometry(null, new Pen(Brushes.White, 1.6, lineCap: PenLineCap.Round), holder);
+                break;
+            case "thinking" when ball:
+                Disc();
+                for (var i = 0; i < 3; i++) c.DrawEllipse(ground, null, at + new Vector(-5 + i * 5, Wave(t, 1.2, -i * 0.16) * 1.6), 1.7, 1.7);
+                break;
             case "thinking":
                 for (var i = 0; i < 3; i++) c.DrawEllipse(accent, null, new Point(91 + i * 9, 25 - i * 5 + Wave(t, 1.2, -i * 0.16) * 2), 2 + i, 2 + i);
+                break;
+            case "acting" when ball:
+                Disc();
+                Star(c, ground, at, 6.4 + Math.Abs(Wave(t, 1.3)) * 1.8);
                 break;
             case "acting":
                 foreach (var (x, y, phase) in ((double, double, double)[])[(17, 26, 0), (103, 20, 0.35), (111, 44, 0.7)])
@@ -282,7 +313,8 @@ public sealed class Figure : Control
                 c.DrawEllipse(ground, null, at + new Vector(0, 6), 1.8, 1.8);
                 break;
             case "gone":
-                foreach (var (x, y, s) in ((double, double, double)[])[(94, 30, 5), (105, 17, 7)])
+                if (ball) Disc();
+                foreach (var (x, y, s) in ball ? ((double, double, double)[])[(at.X, at.Y, 7)] : [(94, 30, 5), (105, 17, 7)])
                 {
                     var z = new StreamGeometry();
                     using (var g = z.Open())
@@ -293,7 +325,7 @@ public sealed class Figure : Control
                         g.LineTo(new Point(x + s / 2, y + s / 2));
                         g.EndFigure(false);
                     }
-                    c.DrawGeometry(null, new Pen(ink, 2.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), z);
+                    c.DrawGeometry(null, new Pen(ball ? ground : ink, 2.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), z);
                 }
                 break;
         }

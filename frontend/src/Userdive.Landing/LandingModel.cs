@@ -16,7 +16,7 @@ public sealed partial class LandingModel : ObservableObject
 {
     public static readonly Mood[] AllMoods =
     [
-        new("off", "待命", "麦克风关着"), new("listening", "在听", "声音越大，圈越明显"), new("thinking", "在想", "正在理解你的话"),
+        new("off", "待命", "麦克风关着"), new("listening", "在听", "声音越大，光圈越大"), new("thinking", "在想", "正在理解你的话"),
         new("acting", "在做", "这时先别碰鼠标"), new("paused", "停一半", "说“继续”接着做"), new("ask", "问你", "要你点头才做"),
         new("halted", "停手", "刚被你喊停"), new("speaking", "在读", "把结果读给你听"),
     ];

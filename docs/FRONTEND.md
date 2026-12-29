@@ -5,7 +5,7 @@
 ```text
 frontend/
 ├── src/Userdive.App/       所有看得见的东西：主题、澪汐、页面、状态。没有窗口，桌面和网页共用
-├── src/Userdive.Desktop/   桌面程序：主窗口、悬浮澪汐、文字条、确认框，启动并看管 Python
+├── src/Userdive.Desktop/   桌面程序：主窗口、悬浮澪汐、她旁边的气泡、确认框，启动并看管 Python
 ├── src/Userdive.Landing/   官网的页面，里面嵌着真正的主窗口和一个演示后台
 ├── src/Userdive.Site/      把官网放进浏览器（WebAssembly）
 └── tests/Userdive.Tests/   不用屏幕的测试，会把每一页真的画出来
@@ -53,7 +53,7 @@ src/bridge/                 Python 这一侧的桥
 | `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |
 | `guide` | 还缺哪些文件：`steps[]` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
-| `ball`、`ball_state`、`strip` | 悬浮澪汐和文字条；`through` 为真时鼠标点击要穿过她 |
+| `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，是屏幕底部的文字条）；`through` 为真时鼠标点击要穿过她和气泡 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
 | `window`、`open_folder` | 请窗口缩小、出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |

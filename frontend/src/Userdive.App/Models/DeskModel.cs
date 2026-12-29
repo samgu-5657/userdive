@@ -74,10 +74,16 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial bool BallLetsThrough { get; set; }
     [ObservableProperty] public partial bool IsStripOpen { get; set; }
     [ObservableProperty] public partial string StripBadge { get; set; } = "";
-    [ObservableProperty] public partial string StripText { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeard))] public partial string StripText { get; set; } = "";
+    /// <summary>The last thing the user said, until its answer has been read and something new is said.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeard))] public partial string Heard { get; set; } = "";
     [ObservableProperty] public partial string StripLook { get; set; } = "off";
     [ObservableProperty] public partial Question? Question { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(GuideWord), nameof(GuidePart), nameof(IsGuideDone))] public partial int GuideDone { get; set; }
+
+    /// <summary>Not while the line below says the very same.</summary>
+    public bool HasHeard => Heard != "" && !(StripText != "" && Heard.StartsWith(StripText.TrimEnd('…'), StringComparison.Ordinal));
+    private bool _answered;
 
     public int[] BallAt { get; private set; } = [];
 
@@ -221,7 +227,12 @@ public sealed partial class DeskModel : ObservableObject
                 break;
             case "strip":
                 (StripBadge, StripText, StripLook) = (e.Text("badge"), e.Text("text"), e.Text("look"));
+                // After the work comes one line with the result, and it still belongs to what was said; the next one is a new sentence.
+                if (StripLook != "listening") _answered = false;
+                else if (_answered) Heard = "";
+                else _answered = true;
                 IsStripOpen = e.Yes("open");
+                if (!IsStripOpen) Heard = "";
                 break;
             case "confirm":
                 Question = new Question(e.Number("id"), e.Text("action"), e.Text("window"), e.Text("reason"), e.Number("seconds", 30));
@@ -247,6 +258,7 @@ public sealed partial class DeskModel : ObservableObject
     private void Write(string kind, string text)
     {
         if (kind == "you" && text.StartsWith("你：", StringComparison.Ordinal)) text = text[2..];
+        if (kind == "you") (Heard, _answered) = (text, false);
         Talk.Add(new Bubble(kind, text));
         while (Talk.Count > LongestTalk) Talk.RemoveAt(0);
         HasTalk = HasTalk || kind is "you" or "result" or "bad";

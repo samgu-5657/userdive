@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Userdive.App.Models;
 using Userdive.App.Views;
 
@@ -87,39 +88,59 @@ public sealed class BallWindow : AsideWindow
         DataContext = desk;
         Content = _view;
         Fit();
-        _view.Body.PointerPressed += (_, e) =>
+        CarriedBy(_view.Body, _view.Press);
+        _desk.PropertyChanged += Changed;
+        Closed += (_, _) => _desk.PropertyChanged -= Changed;
+        Opened += (_, _) => Place();
+    }
+
+    /// <summary>Her picture without the buttons, in pixels of the screen.</summary>
+    public PixelRect Her
+    {
+        get
         {
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            (_press, _dragged) = ((this.PointToScreen(e.GetPosition(this)), Position), false);
-            e.Pointer.Capture(_view.Body);
+            var buttons = (int)(BallView.ExtrasWidth * RenderScaling);
+            var side = (int)(Height * RenderScaling);
+            return new PixelRect(Position.X + (_view.ButtonsLeft ? buttons : 0), Position.Y, side, side);
+        }
+    }
+
+    public Screen? Around => Where;
+
+    /// <summary>Dragging this moves her; pressed: what a press without dragging means.</summary>
+    public void CarriedBy(Control handle, Action? pressed = null)
+    {
+        PixelPoint Pointer(PointerEventArgs e) => handle.PointToScreen(e.GetPosition(handle));
+        handle.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+            (_press, _dragged) = ((Pointer(e), Position), false);
+            e.Pointer.Capture(handle);
         };
-        _view.Body.PointerMoved += (_, e) =>
+        handle.PointerMoved += (_, e) =>
         {
             if (_press is not { } press) return;
-            var way = this.PointToScreen(e.GetPosition(this)) - press.Pointer;
+            var way = Pointer(e) - press.Pointer;
             _dragged |= Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) >= ToDrag;
             if (!_dragged) return;
             var to = press.Window + way;
             _view.Swing(new Vector(to.X - Position.X, to.Y - Position.Y));
             Position = to;
         };
-        _view.Body.PointerReleased += (_, e) =>
+        handle.PointerReleased += (_, e) =>
         {
             if (_press is null) return;
             (_press, var dragged) = (null, _dragged);
             e.Pointer.Capture(null);
             if (!dragged)
             {
-                _view.Press();
+                pressed?.Invoke();
                 return;
             }
             KeepOnScreen();
             ChooseSide();
             _desk.MoveBall(Position.X, Position.Y);
         };
-        _desk.PropertyChanged += Changed;
-        Closed += (_, _) => _desk.PropertyChanged -= Changed;
-        Opened += (_, _) => Place();
     }
 
     protected override void Settle(nint handle)
@@ -136,7 +157,7 @@ public sealed class BallWindow : AsideWindow
 
     private void Fit()
     {
-        var side = _desk.BallSize * 2.2;         // the setting is the size of the old ball; head, shoulders and sound need more
+        var side = _desk.BallSize * 1.2;         // the setting is the size of the circle; around it is room for the light and the sign
         (Width, Height) = (side + BallView.ExtrasWidth, side);
     }
 
@@ -146,7 +167,7 @@ public sealed class BallWindow : AsideWindow
         Position = _desk.BallAt is [var x, var y] ? new PixelPoint(x, y)
             : new PixelPoint(area.Right - (int)(Width * RenderScaling) - 30, area.Y + area.Height * 2 / 3);
         KeepOnScreen();
-        _view.ButtonsLeft = IsOnTheRight();
+        _view.ButtonsLeft = !IsOnTheRight();
     }
 
     private void KeepOnScreen()
@@ -162,7 +183,7 @@ public sealed class BallWindow : AsideWindow
     /// <summary>澪汐 stays where she was put down; only the buttons change sides.</summary>
     private void ChooseSide()
     {
-        var left = IsOnTheRight();
+        var left = !IsOnTheRight();
         if (left == _view.ButtonsLeft) return;
         _view.ButtonsLeft = left;
         Position += new PixelVector((int)(BallView.ExtrasWidth * RenderScaling) * (left ? -1 : 1), 0);
@@ -170,6 +191,86 @@ public sealed class BallWindow : AsideWindow
     }
 }
 
+/// <summary>What was heard and what she does, beside her. It goes where she goes, and dragging it carries her along.</summary>
+public sealed class BubbleWindow : AsideWindow
+{
+    private readonly DeskModel _desk;
+    private readonly BallWindow _ball;
+    private readonly BubbleView _view = new();
+    private readonly DispatcherTimer _hush = new();
+    private bool _quiet;
+
+    public BubbleWindow(DeskModel desk, BallWindow ball)
+    {
+        (_desk, _ball) = (desk, ball);
+        Title = "澪汐在说什么";
+        DataContext = desk;
+        Content = _view;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        _hush.Tick += (_, _) => { if (!_view.IsPointerOver) Quiet(true); };
+        _ball.CarriedBy(_view);
+        _ball.PositionChanged += Moved;
+        _ball.SizeChanged += Grown;
+        SizeChanged += Grown;
+        _desk.PropertyChanged += Changed;
+        Opened += (_, _) => { Follow(); Speak(); };
+        Closed += (_, _) =>
+        {
+            _hush.Stop();
+            _ball.PositionChanged -= Moved;
+            _ball.SizeChanged -= Grown;
+            _desk.PropertyChanged -= Changed;
+        };
+    }
+
+    // Like her: while the assistant works with the mouse, clicks go to what is below. So they do when there is nothing to see here.
+    protected override void Settle(nint handle)
+    {
+        if (OperatingSystem.IsWindows()) Win.LetThrough(handle, _desk.BallLetsThrough || _quiet);
+    }
+
+    private void Changed(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DeskModel.BallLetsThrough)) SettleAgain();
+        if (e.PropertyName is nameof(DeskModel.StripText) or nameof(DeskModel.StripBadge) or nameof(DeskModel.StripLook)) Speak();
+    }
+
+    private void Speak()
+    {
+        _hush.Stop();
+        var stays = BubbleView.Stays(_desk.StripLook, _desk.StripText);
+        Quiet(stays == TimeSpan.Zero);
+        if (stays is not { Ticks: > 0 } time) return;
+        _hush.Interval = time;
+        _hush.Start();
+    }
+
+    private void Quiet(bool quiet)
+    {
+        if (quiet) _hush.Stop();
+        _quiet = quiet;
+        _view.Opacity = quiet ? 0 : 1;
+        SettleAgain();
+    }
+
+    private void SettleAgain()
+    {
+        if (OperatingSystem.IsWindows() && Win.Handle(this) is not 0 and var handle) Settle(handle);
+    }
+
+    private void Moved(object? sender, PixelPointEventArgs e) => Follow();
+    private void Grown(object? sender, SizeChangedEventArgs e) => Follow();
+
+    private void Follow()
+    {
+        if (_ball.Around is not { } screen || Bounds.Width < 1) return;
+        var (at, left) = BubbleView.Beside(_ball.Her, PixelSize.FromSize(Bounds.Size, RenderScaling), screen.WorkingArea);
+        _view.IsLeftOfHer = left;
+        Position = at;
+    }
+}
+
+/// <summary>At the bottom of the screen, while she herself is not on the desktop.</summary>
 public sealed class StripWindow : AsideWindow
 {
     public StripWindow(DeskModel desk)

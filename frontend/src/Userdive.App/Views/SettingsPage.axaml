@@ -49,10 +49,10 @@
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
           <StackPanel Spacing="2" VerticalAlignment="Center">
-            <TextBlock Text="屏幕底部的文字条" />
-            <TextBlock Classes="soft" FontSize="12" Text="显示她听到了什么、正在做什么" />
+            <TextBlock Text="她旁边的文字" />
+            <TextBlock Classes="soft" FontSize="12" Text="显示你说了什么、她在做什么，跟着她一起移动。悬浮的澪汐没打开时，显示在屏幕底部" />
           </StackPanel>
-          <Panel Grid.Column="1" VerticalAlignment="Center"><ToggleSwitch IsChecked="{Binding Settings.Strip}" AutomationProperties.Name="屏幕底部的文字条" /></Panel>
+          <Panel Grid.Column="1" VerticalAlignment="Center"><ToggleSwitch IsChecked="{Binding Settings.Strip}" AutomationProperties.Name="她旁边的文字" /></Panel>
         </Grid>
         </StackPanel>
       </Border>

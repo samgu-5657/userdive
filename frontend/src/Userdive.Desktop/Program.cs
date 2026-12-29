@@ -47,7 +47,7 @@ internal sealed class DesktopApp(bool checking) : Application
     private PythonBackend? _backend;
     private DeskModel? _desk;
     private BallWindow? _ball;
-    private StripWindow? _strip;
+    private AsideWindow? _words;                 // what was heard and what is done: beside her, or at the bottom of the screen without her
     private ConfirmWindow? _confirm;
     private bool _over;
 
@@ -85,13 +85,13 @@ internal sealed class DesktopApp(bool checking) : Application
             e.Cancel = true;                 // first the back end lets go of everything
             _over = true;
             main.Hide();
-            foreach (var window in (Window?[])[_confirm, _ball, _strip]) window?.Close();
+            foreach (var window in (Window?[])[_confirm, _words, _ball]) window?.Close();
             await _backend.Stop();
             life.Shutdown();
         };
         main.Show();
         _backend.Start();
-        if (checking) _ = new SelfCheck(desk, _backend, main, () => _ball, places.Data).Run(life);
+        if (checking) _ = new SelfCheck(desk, _backend, main, () => _ball, () => _words, places.Data).Run(life);
     }
 
     private void Changed(object? sender, PropertyChangedEventArgs e)
@@ -101,14 +101,17 @@ internal sealed class DesktopApp(bool checking) : Application
         switch (e.PropertyName)
         {
             case nameof(DeskModel.IsBallOpen):
+                _words?.Close();
+                _words = null;
                 _ball?.Close();
                 _ball = null;
                 if (desk.IsBallOpen) (_ball = new BallWindow(desk)).Show();
+                Words();
                 break;
             case nameof(DeskModel.IsStripOpen):
-                _strip?.Close();
-                _strip = null;
-                if (desk.IsStripOpen) (_strip = new StripWindow(desk)).Show();
+                _words?.Close();
+                _words = null;
+                Words();
                 break;
             case nameof(DeskModel.Question):
                 var old = _confirm;
@@ -117,5 +120,12 @@ internal sealed class DesktopApp(bool checking) : Application
                 if (desk.Question is { } question) (_confirm = new ConfirmWindow(desk, question)).Show();
                 break;
         }
+    }
+
+    private void Words()
+    {
+        if (_words is not null || !_desk!.IsStripOpen) return;
+        _words = _ball is null ? new StripWindow(_desk) : new BubbleWindow(_desk, _ball);
+        _words.Show();
     }
 }

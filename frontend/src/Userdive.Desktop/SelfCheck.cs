@@ -11,7 +11,7 @@ namespace Userdive.Desktop;
 /// "Userdive --check": is this package whole? Used on the build machines after packing. Starts the real back end in its
 /// try-out mode, which has no executor and starts no model, and opens every window once. Sends no input to anything.
 /// </summary>
-internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindow main, Func<BallWindow?> ball, string data)
+internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindow main, Func<BallWindow?> ball, Func<Window?> words, string data)
 {
     private readonly List<string> _wrong = [];
 
@@ -49,6 +49,15 @@ internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindo
         await Task.Delay(900);
         var window = ball();
         Is("the ball is open", window is { IsVisible: true });
+        var bubble = words();
+        Is("what she says is beside her", bubble is BubbleWindow { IsVisible: true });
+        if (window is not null && bubble is not null && OperatingSystem.IsWindows())
+        {
+            var apart = bubble.Position - window.Position;
+            window.Position += new PixelVector(-40, -30);
+            await Task.Delay(300);
+            Is("it goes where she goes", bubble.Position - window.Position == apart);
+        }
         if (OperatingSystem.IsWindows() && window is not null)
         {
             var handle = Win.Handle(window);
@@ -58,6 +67,11 @@ internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindo
             Tell("""{"event":"ball_state","mic":false,"go_on":false,"loud":0,"through":true}""");
             await Task.Delay(300);
             Is("clicks go through the ball while the assistant works", Win.At(middle.X, middle.Y) != handle);
+            if (bubble is not null)
+            {
+                var inside = bubble.PointToScreen(new Point(bubble.Bounds.Width / 2, bubble.Bounds.Height / 2));
+                Is("clicks go through her words while the assistant works", Win.At(inside.X, inside.Y) != Win.Handle(bubble));
+            }
             Tell("""{"event":"ball_state","mic":false,"go_on":false,"loud":0,"through":false}""");
             await Task.Delay(300);
             Is("the ball can be pressed again", Win.At(middle.X, middle.Y) == handle);

@@ -19,6 +19,7 @@ public class FigureTests
         Assert.Equal(id, outfit.Id);
         Assert.Equal((832, 1216), (Wardrobe.Picture(outfit, "figure").Width, Wardrobe.Picture(outfit, "figure").Height));
         Assert.All([.. Wardrobe.Moods, "blink"], name => Assert.Equal((176, 176), (Wardrobe.Picture(outfit, name).Width, Wardrobe.Picture(outfit, name).Height)));
+        Assert.Equal((256, 256), (Wardrobe.Picture(outfit, "small").Width, Wardrobe.Picture(outfit, "small").Height));
         Assert.All([.. outfit.Eyes.Values.SelectMany(e => new[] { e.Left, e.Right }), outfit.Mouth], at => Assert.True(outfit.FaceRect.Deflate(20).Contains(at)));
         Assert.True(new Rect(Outfit.Whole).Contains(outfit.FaceRect));
     }

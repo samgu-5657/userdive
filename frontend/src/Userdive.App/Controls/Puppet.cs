@@ -164,3 +164,21 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         return new SKPoint(x, y);
     }
 }
+
+/// <summary>Her bust in one small flat picture, for where many of them stand side by side and none moves.</summary>
+internal sealed class Thumbnail(Rect place, Outfit worn) : ICustomDrawOperation
+{
+    public Rect Bounds => place;
+    public bool HitTest(Point p) => place.Contains(p);
+    public bool Equals(ICustomDrawOperation? other) => other is Thumbnail t && t.Bounds == Bounds && t.Worn == worn;
+    public void Dispose() { }
+    private Outfit Worn => worn;
+
+    public void Render(ImmediateDrawingContext context)
+    {
+        if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } feature) return;
+        using var lease = feature.Lease();
+        var picture = Wardrobe.Picture(worn, "small");
+        lease.SkCanvas.DrawImage(picture, SKRect.Create(picture.Width, picture.Height), place.ToSKRect(), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+    }
+}

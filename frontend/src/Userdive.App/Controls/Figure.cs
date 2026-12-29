@@ -219,6 +219,11 @@ public sealed class Figure : Control
         double t = moves ? Now : 0, part = moves ? Math.Clamp((Now - _changedAt) / Fade, 0, 1) : 1;
         c.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));                 // so that all of her can be touched
 
+        if (Part == "bust" && !moves && Still is null && Look == "off" && size.Width <= 128)
+        {
+            c.Custom(new Thumbnail(place, worn));
+            return;
+        }
         if (Part == "face")
         {
             c.DrawEllipse(new SolidColorBrush(Accent, 0.16), null, place.Center, size.Width / 2, size.Height / 2);

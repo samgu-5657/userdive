@@ -63,7 +63,8 @@ public static class Wardrobe
 
     public static Outfit Find(string? id) => Array.Find(All, o => o.Id == id) ?? All[0];
 
-    /// <summary>name: figure, blink or a mood. Read when it is needed for the first time, in whatever thread that is.</summary>
+    /// <summary>name: figure, blink, a mood, or small, the bust for a row of thumbnails: seven whole figures at once fill the memory of the
+    /// graphics card that Avalonia allows itself, and then every picture is sent there again for every frame. Read when it is needed for the first time, in whatever thread that is.</summary>
     public static SKImage Picture(Outfit outfit, string name)
     {
         var path = $"{outfit.Id}/{name}";

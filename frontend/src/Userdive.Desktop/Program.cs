@@ -38,7 +38,8 @@ internal static class Program
         catch (UnauthorizedAccessException) { return true; }
     }
 
-    private static AppBuilder Build(bool checking) => AppBuilder.Configure(() => new DesktopApp(checking)).UsePlatformDetect();
+    private static AppBuilder Build(bool checking) => AppBuilder.Configure(() => new DesktopApp(checking)).UsePlatformDetect()
+        .With(new SkiaOptions { MaxGpuResourceSizeBytes = 96L << 20 });          // the usual 28 MB are little for a large figure behind blurred glass
 }
 
 /// <param name="checking">Opens everything against a back end that cannot act, looks whether it works, and ends with 0 or 1.</param>

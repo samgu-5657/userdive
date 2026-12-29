@@ -44,6 +44,8 @@ internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindo
             await Task.Delay(400);
         }
 
+        if (Environment.GetEnvironmentVariable("USERDIVE_CHECK_FRAMES") is { Length: > 0 } frames) await Frames(frames);
+
         Tell("""{"event":"strip","open":true,"badge":"在听","look":"listening","text":"请说话"}""");
         Tell("""{"event":"ball","open":true,"size":66,"at":[]}""");
         await Task.Delay(900);
@@ -93,6 +95,31 @@ internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindo
         Tell("""{"event":"ball","open":false,"size":0,"at":[]}""");
         await Task.Delay(300);
         Is("the question is gone", desk.Question is null);
+    }
+
+    /// <summary>How smoothly the pages change: the time between pictures that really were drawn, written to a file.</summary>
+    private async Task Frames(string file)
+    {
+        var compositor = Avalonia.Rendering.Composition.ElementComposition.GetElementVisual(main)!.Compositor;
+        var lines = new List<string>();
+        foreach (var (from, to) in new[] { (Page.Home, Page.Settings), (Page.Settings, Page.Home), (Page.Home, Page.Settings), (Page.Settings, Page.Home), (Page.Home, Page.Models), (Page.Models, Page.Home) })
+        {
+            desk.OpenCommand.Execute(from);
+            await Task.Delay(900);
+            var gaps = new List<double>();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            desk.OpenCommand.Execute(to);
+            for (var last = 0.0; last < 450;)
+            {
+                main.InvalidateVisual();
+                await compositor.RequestCompositionBatchCommitAsync().Rendered;
+                var now = clock.Elapsed.TotalMilliseconds;
+                gaps.Add(now - last);
+                last = now;
+            }
+            lines.Add($"{from} -> {to}: {gaps.Count} pictures, worst {gaps.Max():0} ms, over 20 ms: {gaps.Count(g => g > 20)}, usual {gaps.Order().ElementAt(gaps.Count / 2):0.0} ms");
+        }
+        await File.WriteAllLinesAsync(file, lines);
     }
 
     private void Tell(string json)

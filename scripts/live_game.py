@@ -34,7 +34,7 @@ def main() -> int:
     from app.models import looking
     from app.session import CannotStart, Session
     from app.settings import Settings
-    from games.anygame import AnyGame
+    from games.anygame import AnyGame, save
     pictures = ROOT / "logs" / f"game_{time.strftime('%Y%m%d_%H%M%S')}"
     pictures.mkdir(parents=True)
     begin, played = time.monotonic(), []
@@ -64,6 +64,7 @@ def main() -> int:
 
         def move(self):
             how = super().move()
+            save(a.notes, self.title, self.book)                 # a run that is ended from outside has learned something too
             if self.past:
                 tell(f"    -> {how}: {self.past[-1][1:]}")
             return how

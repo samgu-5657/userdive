@@ -142,3 +142,22 @@ def test_a_window_that_is_gone_ends_the_thought_with_its_reason():
     p = AnyGame(m, SimpleNamespace(look=look), Notebook("G", "win", recalled=True))
     with pytest.raises(RuntimeError, match="the window is gone"):
         p.move()
+
+
+def test_what_is_new_is_shown_enlarged():
+    a = Image.new("RGB", (1000, 1000), "black")
+    b = a.copy()
+    ImageDraw.Draw(b).rectangle((400, 400, 499, 599), fill="white")
+    close = Eyes.close_up(a, b)
+    assert 120 <= close.width <= 200 and 240 <= close.height <= 320 and close.getpixel((close.width // 2, close.height // 2)) == (255, 255, 255)
+    assert Eyes.close_up(a, a) is None and Eyes.close_up(a, Image.new("RGB", (1000, 1000), "white")) is None
+
+
+def test_a_latch_that_opens_is_seen_where_the_click_went():
+    a = Image.new("RGB", (2560, 1440), "black")
+    ImageDraw.Draw(a).rectangle((860, 1100, 900, 1140), fill="gray")
+    b = a.copy()
+    ImageDraw.Draw(b).rectangle((860, 1090, 900, 1115), fill="white")
+    eyes = Eyes(lambda: a)
+    assert eyes.happened(a, b).startswith("nothing")                    # half a thousandth of the picture
+    assert eyes.happened(a, b, (344, 777)).startswith("something small changed right where you clicked") and eyes.happened(a, b, (700, 300)).startswith("nothing")

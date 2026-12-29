@@ -61,11 +61,13 @@ class WindowGame:
         left, top, w, h = self._at
         at = lambda x, y: (left + min(w - 1, x * w // 1000), top + min(h - 1, y * h // 1000))  # noqa: E731
         kind = move[0]
-        if kind in ("click", "right_click"):
+        if kind in ("click", "right_click", "hover"):
             # Many games only take a click on what the mouse already rests on: they look where it is once per frame.
             x, y = at(*move[1:3])
             self.ctl.execute({"action": "move", "parameters": {"x": x, "y": y, "allow_repeat": True}})
             self.sleep(REST_S)
+        if kind == "hover":
+            return
         if kind == "key":
             r = self.ctl.press(move[1], allow_repeat=True)
         elif kind == "click":

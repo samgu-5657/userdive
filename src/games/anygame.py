@@ -23,10 +23,12 @@ from model_client import encode_image, user_message
 from screen.text import Text, alike, news
 
 from . import solvers
-from .eyes import Eyes, new_things, roughly
+from .eyes import MOVED, Eyes, difference, new_things, roughly, unlike, view
 
 KEYS = {"up", "down", "left", "right", "space", "enter", "escape", "tab", "backspace", *"abcdefghijklmnopqrstuvwxyz0123456789"}
-MOVES = ("click", "right_click", "drag", "key", "wait")
+MOVES = ("click", "right_click", "drag", "key", "wait", "hover")
+PROBES = [(x, y) for y in (500, 300, 700, 130, 870) for x in (500, 380, 620, 260, 740, 140, 860)]
+HANDS_OFF = re.compile(r"退出|离开|删除|重置|商店|购买|充值|联机|多人|quit|exit|delete|reset|shop|store|buy|purchase|online|multiplayer", re.I)
 COARSE, FINE = 256, 700                      # picture tokens. Measured 2026-12-29: a 2048 board is read without a mistake at 256 (3.6 s; 13.5 s at 2116)
 
 
@@ -48,6 +50,7 @@ class Notebook:
     recalled: bool = False                   # it has been asked what it knows of this game
     rules: list[str] = field(default_factory=list)
     lessons: list[str] = field(default_factory=list)
+    ways: list[dict] = field(default_factory=list)           # what worked in which scene: view, saw, did, then
     rounds: int = 0
     family: str = ""                         # one that solvers.py can calculate: merge, line, lamps, walk
     mine: str = ""                           # line: the user's mark
@@ -121,6 +124,7 @@ Answer with one JSON object without spaces only: {"cols":<columns>,"rows":<rows>
 
 TURN = """You play a game from its picture. Points are x,y from 0 to 1000 across and down the picture.
 Moves: ["click","开始"] a word or a thing in the picture, named by its text or by how it looks ("the red card on the left"); it is found and hit exactly, so prefer this
+["hover","the can"] only rests the mouse on it: many games then tell what it is
 ["click",x,y] a place without a name  ["right_click",x,y]  ["drag",x1,y1,x2,y2]  ["key","up"] (up down left right space enter escape tab, a letter or a digit)  ["wait",1]
 Answer with one JSON object only, in this order, every text as short as possible:
 {"see":"<the state in one line, exact: score, positions, numbers, whose turn>","can":"<everything that can be chosen now>","last":"better" or "worse" or "same" (what your last move did to the score or the state),"learned":"<what the last result shows about the rules, or empty>",
@@ -169,7 +173,7 @@ def in_words(move: list) -> str:
     kind = move[0]
     if kind == "key":
         return "按 " + {"up": "↑", "down": "↓", "left": "←", "right": "→", "space": "空格", "enter": "回车"}.get(move[1], move[1].upper())
-    return {"click": "点一下", "right_click": "点右键", "drag": "拖动", "wait": "等一下"}[kind]
+    return {"click": "点一下", "right_click": "点右键", "drag": "拖动", "wait": "等一下", "hover": "把鼠标停上去看看"}[kind]
 
 
 def parse(raw: str) -> dict | None:
@@ -191,7 +195,7 @@ def allowed(move) -> list | None:
     if kind == "key":
         key = str(rest[0]).lower().removeprefix("arrow").strip() if rest else ""
         return ["key", key] if key in KEYS else None
-    need = {"click": 2, "right_click": 2, "drag": 4, "wait": 1}[kind]
+    need = {"click": 2, "right_click": 2, "hover": 2, "drag": 4, "wait": 1}[kind]
     if len(rest) < need or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in rest[:need]):
         return None
     if kind == "wait":
@@ -201,7 +205,7 @@ def allowed(move) -> list | None:
 
 def place(move, texts: list[Text]):
     """["click","开始"] becomes ["click",x,y] of that text. Other moves stay as they are."""
-    if isinstance(move, list) and len(move) >= 2 and move[0] in ("click", "right_click") and isinstance(move[1], str):
+    if isinstance(move, list) and len(move) >= 2 and move[0] in ("click", "right_click", "hover") and isinstance(move[1], str):
         wanted = move[1].strip()
         hits = [t for t in texts if t.text == wanted] or [t for t in texts if alike(t.text, wanted)] or [t for t in texts if len(wanted) > 1 and wanted.lower() in t.text.lower()]
         return [move[0], hits[0].x, hits[0].y] if hits else [move[0], *move[2:4]]
@@ -220,6 +224,11 @@ class AnyGame:
         self.eyes = Eyes(world.look, read, sleep)
         self.before: list[Text] | None = None                    # the texts before the last move
         self.messages: dict[str, int] = {}   # sentences the game showed: the move at which they were last seen
+        self.way: dict | None = None         # the entry of the last move in the notebook
+        self.scene_before: Image.Image | None = None             # the picture before the last click
+        self.idle = 0                        # moves in a row that did nothing
+        self.touchy: list[tuple[int, int]] = []                  # where the picture answers to the mouse resting there
+        self.held: tuple[int, int] | None = None                 # where the last click brought up something, perhaps into the hand
         self.changed = False                 # the last click did something
         self.fresh: list[tuple[int, int]] = []                   # where the last click brought up something
         self.told: list[str] = []            # what the user says about this round; it is not kept for the next
@@ -344,7 +353,8 @@ class AnyGame:
         said = [f'"{t.text}" at {t.x},{t.y}' for t in texts[:40]]
         marked = [f'"{t.text}" at {t.x},{t.y}' for t in new] + [f"something at {x},{y}" for x, y in places]
         return ("; ".join(said) or "none could be read") + (
-            f"\nNEW since your last click, so probably what you can choose now: {'; '.join(marked)}. Take one of them; clicking the same thing again only takes them away." if 0 < len(marked) <= 6 else
+            f"\nNEW since your last click: {'; '.join(marked)}. Either these are what you can choose now: take one of them. Or it is a thing that you now hold: "
+            "then click the empty place where it belongs, or whom to use it on. Clicking the same thing again only takes them away." if 0 < len(marked) <= 6 else
             "\nYour last click changed the scene. Look for words and things that were not there before, also large or grey ones standing in the scene: they are what you can choose now." if self.changed else "")
 
     def study(self) -> None:
@@ -353,7 +363,8 @@ class AnyGame:
         self.poor = 0
         self.say("没有起色，停下来把前面的记录对一遍")
         t0 = time.monotonic()
-        picture, quick = self.settled(), self.eyes.restless
+        picture = self.settled()
+        quick = self.eyes.restless or bool(self.book.turn)       # with known rules there is less to find out
         image = encode_image(picture, max_tokens=max(self.tokens, FINE), min_tokens=min(200, self.tokens))
         ask = user_message(STUDY % (self._known(), "\n".join(self.record), self._listed(self.eyes.texts(picture))), [image])
         self.eyes.begin(picture)
@@ -383,6 +394,8 @@ class AnyGame:
             how = self._calculated(before)
             if how:
                 return how
+        if self.idle >= 3 and self.book.family not in LEGENDS and self.probe(before):
+            return "moved"
         for again in (False, True, True):    # until the picture it thought about is still the picture there is
             data = self._think(before)
             if self.stop():
@@ -397,6 +410,9 @@ class AnyGame:
         else:                                # it goes on and on: a move for a picture that is gone would be blind
             return "nothing"
         self.memo, seen = str(data.get("memo", ""))[:300], str(data.get("see", ""))[:140]
+        if self.way is not None:             # what the last move that worked has led to
+            self.way["then"] = f"{self.way['then']}; then saw: {seen}"[:260]
+            self.way = None
         if self.past and self.record:
             self.record[-1] += f" | then: {seen} | {data.get('last', '')}"
             went_on = data.get("last") != "worse" and self.book.family not in LEGENDS and not self.past[-1][2].startswith("nothing") and [p[1:] for p in self.past].count(self.past[-1][1:]) < 3
@@ -412,6 +428,7 @@ class AnyGame:
             self.again = move
             self._round_ended(before)
             return "over"
+        self.idle += 1
         if move is None or name in self.dead or self._beside_dead(move):
             self.past.append((seen, name, "not possible" if move is None else "did nothing before, not tried again"))
             self.closer = True
@@ -419,11 +436,13 @@ class AnyGame:
         known = list(self.eyes.seen)
         self.eyes.moved()
         self._do(move, str(data.get("think", "")))
-        happened = self.eyes.happened(before, self.settled())
+        at = tuple(move[1:3]) if "click" in move[0] else None
+        happened = self.eyes.happened(before, self.settled(), at)
         if happened.startswith("nothing") and move[0] != "wait":
             self.sleep(0.9)                  # some things take a moment before they begin
-            happened = self.eyes.happened(before, self.settled())
+            happened = self.eyes.happened(before, self.settled(), at)
         self.closer = happened.startswith("nothing")
+        happened += self._put_down(before, move)
         if move[0] != "wait":                # choices stay while it waits
             self.changed = "click" in move[0] and not self.closer
             after = self.eyes.present or before
@@ -431,16 +450,63 @@ class AnyGame:
             old = [*((t.x, t.y) for t in self.eyes.texts(before)), *self.fresh]                  # there something went away
             near = lambda p, others: any(abs(p[0] - o[0]) < 60 and abs(p[1] - o[1]) < 60 for o in others)  # noqa: E731
             self.before, places = (known, [p for p in new_things(before, after) if not near(p, old)]) if here else (None, [])
+            self.scene_before = before if here else None
             self.fresh = [p for p in places[:5] if not self.eyes.name(after, *p)]
         self.past.append((seen, name, happened))
         self.record.append(f"- saw: {seen} | did {name} | {happened}")
+        if not self.closer and move[0] != "wait":
+            self._worked(view(before), seen, name, happened)
         if move[0] == "wait":
             self.dead.clear()                # what did nothing a moment ago may work now
         elif self.closer:
             self.dead.add(name)
             return "nothing"
         self.dead.clear()
+        self.idle = 0 if move[0] not in ("wait", "hover") else self.idle
         return "moved"
+
+    def probe(self, before: Image.Image) -> bool:
+        """Several moves in a row did nothing: feel for what reacts instead of thinking about it. First the mouse only passes over the
+        picture; if nothing answers to that, it clicks from place to place until something happens."""
+        self.idle = 0
+        self.say("这几步都没反应，我用鼠标探一探哪里能点")
+        texts = self.eyes.texts(before)
+        free = [(x, y) for x, y in PROBES if not any(HANDS_OFF.search(t.text) and abs(t.x - x) < 130 and abs(t.y - y) < 60 for t in texts)]
+        if any(HANDS_OFF.search(t.text) for t in texts):
+            free = free if len(texts) < 4 else []                # a menu: it has names, there is nothing to feel for
+        found = []
+        for kind in ("hover", "click"):
+            for x, y in free:
+                if self.stop():
+                    return False
+                self.world.do([kind, x, y])
+                self.sleep(0.1)
+                now = self.eyes.look()
+                small = kind == "click" and self.eyes._small_change(before, now, (x, y))
+                if not small and (self.eyes.restless and roughly(before, now)[0] <= self.eyes._much() or not self.eyes.restless and difference(before, now)[0] < MOVED):
+                    continue
+                if kind == "hover":
+                    found.append((x, y))
+                    continue
+                self.count += 1
+                now = self.settled()
+                happened = self.eyes.happened(before, now, (x, y) if kind == "click" else None)
+                if happened.startswith("nothing"):
+                    before = now
+                    continue
+                name = json.dumps(["click", x, y])
+                happened += self._put_down(before, ["click", x, y])
+                self.past.append(("feeling for what reacts", name, happened))
+                self.record.append(f"- feeling for what reacts | did {name} | {happened}")
+                self._worked(view(before), "feeling for what reacts", name, happened)
+                self.dead.clear()
+                self.before, self.fresh, self.scene_before = None, [], before
+                return True
+            if found and len(found) < len(free) // 2:            # not the pointer itself or the whole scene
+                self.touchy = found[:8]
+                self.dead.clear()
+                return False
+        return False
 
     def _found(self, move, said, picture: Image.Image):
         """The place of a thing that was named but whose name could not be read: the model points at it, which it does well."""
@@ -449,6 +515,36 @@ class AnyGame:
         at = self._ask(WHERE % said[1][:80].replace('"', "'"), picture, '{"x":', 24) or {}
         x, y = at.get("x"), at.get("y")
         return [move[0], x, y] if isinstance(x, (int, float)) and isinstance(y, (int, float)) and x >= 0 and y >= 0 else move
+
+    def _put_down(self, before: Image.Image, move: list) -> str:
+        """In words: what the last click brought up has gone from there, and something is now where this click went. So it was in the hand."""
+        after, held, self.held = self.eyes.present, self.held, None
+        if "click" not in move[0] or after is None or roughly(before, after)[0] > 0.3:
+            return ""
+        near = lambda a, b, far: abs(a[0] - b[0]) < far and abs(a[1] - b[1]) < far  # noqa: E731
+        places = new_things(before, after)
+        here = [p for p in places if near(p, move[1:3], 150)]
+        if held and here and not near(held, move[1:3], 150) and any(near(p, held, 120) for p in places):
+            return f"; what stood large at {held[0]},{held[1]} is now at {here[0][0]},{here[0][1]}, where you clicked: YOU HELD IT AND PUT IT DOWN THERE"
+        if len(places) == 1 or not here:
+            self.held = places[0] if places else held
+        elif here:
+            self.held = here[0]
+        return ""
+
+    def _worked(self, scene: str, seen: str, did: str, then: str) -> None:
+        """A fact, not a guess, so it is kept also when no round is ever finished."""
+        ways = self.book.ways
+        ways[:] = [w for w in ways if not (w.get("did") == did and unlike(w["view"], scene) < 0.05)][-59:]
+        self.way = {"view": scene, "saw": seen, "did": did, "then": then}
+        ways.append(self.way)
+
+    def _been_here(self, picture: Image.Image) -> str:
+        """What worked the last times in a scene that looks like this one."""
+        now = view(picture)
+        known = sorted(((unlike(w["view"], now), -i, w) for i, w in enumerate(self.book.ways) if w is not self.way), key=lambda k: k[:2])
+        lines = [f"- saw: {w['saw']} | did {w['did']} | {w['then']}" for far, _, w in known if far < 0.2][:5]
+        return "\nYou have been in a scene like this before. These moves did something there:\n" + "\n".join(lines) if lines else ""
 
     def _beside_dead(self, move: list) -> bool:
         """A click a hair's breadth beside one that did nothing is the same click."""
@@ -471,8 +567,15 @@ class AnyGame:
         shown = "\nWhat the game said lately and does not show now, the newest last (it may still count): " + ", ".join(f'"{t}" ({n} moves ago)' for t, n in lately) if lately else ""
         earlier = [p for p in self.eyes.moments if roughly(p, picture)[0] > 0.008]
         if earlier:
-            shown += f"\nThere are {len(earlier) + 1} pictures. The first {len(earlier) if len(earlier) > 1 else 'one'} shows what was there for a moment since your last move: note what matters in the memo. The last one is the game now."
-        return self._ask(NOW % (self._known(), self.memo or "none", lines, shown, self._listed(self.eyes.texts(picture))), picture, '{"see":"', 330, TURN, earlier)
+            shown += f"\nThere are pictures from before. The first {len(earlier) if len(earlier) > 1 else 'one'} shows what was there for a moment since your last move: note what matters in the memo. The next one is the game now."
+        if self.touchy:
+            shown += "\nThe picture reacts when the mouse rests at: " + "; ".join(f"{x},{y}" for x, y in self.touchy) + ". Something there can be used now."
+            self.touchy = []
+        close = self.eyes.close_up(self.scene_before, picture) if self.scene_before is not None and self.fresh else None
+        if close is not None:                # what it is, is not to be guessed from a few points
+            earlier = [*earlier, close]
+            shown += f"\nPicture {len(earlier)} is not the game but an enlarged part of it: what your last click brought up."
+        return self._ask(NOW % (self._known(), self.memo or "none", lines, self._been_here(picture) + shown, self._listed(self.eyes.texts(picture))), picture, '{"see":"', 330, TURN, earlier)
 
     def _do(self, move: list, why: str = "") -> None:
         self.count += 1
@@ -552,6 +655,7 @@ class AnyGame:
         self.dead.clear()
         self.memo, self.poor, self.doubts = "", 0, 0
         self.things, self.told, self.before, self.fresh, self.messages = {}, [], None, [], {}
+        self.scene_before = None
 
     def play(self, moves: int = 200, rounds: int = 1, seconds: float = 1800, until_won: bool = False) -> str:
         """Why it ended: over | stopped | stuck | nowhere (nothing it does changes anything) | long (moves or time used up)."""

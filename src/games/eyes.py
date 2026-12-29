@@ -4,6 +4,7 @@ A 3D scene sways and flickers all the time, so "the picture changed" says nothin
 went and whether it changed more than it does by itself."""
 from __future__ import annotations
 
+import base64
 import re
 import threading
 import time
@@ -80,6 +81,17 @@ def new_things(a: Image.Image, b: Image.Image, least: int = 6) -> list[tuple[int
             ys, xs = [p[0] for p in points], [p[1] for p in points]
             found.append((len(points), (int(min(xs)) + int(max(xs))) * 500 // SMALL_W, (int(min(ys)) + int(max(ys))) * 500 // SMALL_H))
     return [(x, y) for _, x, y in sorted(found, reverse=True)]
+
+
+def view(picture: Image.Image) -> str:
+    """The picture as a tiny one, in a few letters, to know a scene again."""
+    return base64.b64encode(picture.convert("RGB").resize((32, 18), Image.Resampling.BOX).tobytes()).decode()
+
+
+def unlike(a: str, b: str) -> float:
+    """How different two views are. Measured in a dark 3D game: the same place with other things on the table up to 0.13, another place from 0.55."""
+    x, y = (np.frombuffer(base64.b64decode(v), dtype=np.uint8).astype(np.float32) for v in (a, b))
+    return float(np.abs(x - y).mean() / (8 + (x.mean() + y.mean()) / 2)) if x.shape == y.shape else 9.0
 
 
 class Eyes:
@@ -172,6 +184,21 @@ class Eyes:
         self._known.append((picture, texts))
         return picture
 
+    def _small_change(self, before: Image.Image, after: Image.Image, at: tuple[int, int]) -> bool:
+        def part(p: Image.Image) -> Image.Image:
+            x, y, r = at[0] * p.width // 1000, at[1] * p.height // 1000, p.width // 30
+            return p.convert("RGB").crop((x - r, y - r, x + r, y + r)).filter(ImageFilter.GaussianBlur(p.width / 1000))
+        return difference(part(before), part(after))[0] > (0.15 if self.restless else 0.04)
+
+    @staticmethod
+    def close_up(before: Image.Image, now: Image.Image) -> Image.Image | None:
+        """The part of the picture where something is new, enlarged; None if that is most of it."""
+        share, box = roughly(before, now)
+        if box is None or (box[2] - box[0]) * (box[3] - box[1]) > 400_000:
+            return None
+        x1, y1, x2, y2 = (box[0] - 30) * now.width // 1000, (box[1] - 40) * now.height // 1000, (box[2] + 30) * now.width // 1000, (box[3] + 40) * now.height // 1000
+        return now.crop((max(0, x1), max(0, y1), min(now.width, x2), min(now.height, y2)))
+
     def moved(self) -> None:
         """A move is made now: what is seen from here on is its result."""
         self.passing.clear()
@@ -184,14 +211,17 @@ class Eyes:
         self.seen_before = list(self.seen)
         self._readings.clear()
 
-    def happened(self, before: Image.Image, after: Image.Image) -> str:
-        """What a move did, in words for the model. Begins with "nothing" if it did nothing."""
+    def happened(self, before: Image.Image, after: Image.Image, at: tuple[int, int] | None = None) -> str:
+        """What a move did, in words for the model. Begins with "nothing" if it did nothing. at: where the click went; a latch or a
+        switch is small, so there it looks closely."""
         new, gone = news(self.texts(before), self.texts(after))
         share, box = (roughly if self.restless else difference)(before, after)
         still = share <= max(0.008, 2 * self.natural) if self.restless else share < MOVED
         words = "; ".join(f"{title}: " + ", ".join(f'"{t.text}"' for t in some[:8]) for title, some in (("new texts", new), ("texts gone", gone)) if some)
         if words:
             return words
+        if (still or box is None) and at is not None and self._small_change(before, after, at):
+            return "something small changed right where you clicked: it did work. If there are more things like it, they are next"
         if still or box is None:
             return "nothing changed" + (" but the scene's own motion" if self.restless else "")
         if share > 0.4:

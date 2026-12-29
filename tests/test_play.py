@@ -45,10 +45,10 @@ def test_points_of_the_picture_become_points_of_the_screen():
     rested = []
     with WindowGame(c, 7, sleep=rested.append) as g:
         assert c.safety.allowed_windows == {7} and g.look().size == (400, 300)
-        for m in (["click", 500, 500], ["right_click", 0, 1000], ["drag", 0, 0, 1000, 1000], ["key", "up"], ["wait", 0.5]):
+        for m in (["click", 500, 500], ["right_click", 0, 1000], ["drag", 0, 0, 1000, 1000], ["key", "up"], ["wait", 0.5], ["hover", 0, 0]):
             g.do(m)
-    assert rested == [0.3, 0.3]                                         # many games only take a click on what the mouse already rests on
-    assert c.did == [("move", 300, 200), ("click", 300, 200), ("move", 100, 349), ("right", 100, 349), ("drag", 100, 50, 499, 349), ("press", "up"), ("wait", 500)] and c.safety.allowed_windows is None
+    assert rested == [0.3, 0.3, 0.3]                                         # many games only take a click on what the mouse already rests on
+    assert c.did == [("move", 300, 200), ("click", 300, 200), ("move", 100, 349), ("right", 100, 349), ("drag", 100, 50, 499, 349), ("press", "up"), ("wait", 500), ("move", 100, 50)] and c.safety.allowed_windows is None
 
 
 def test_in_a_browser_only_the_page_is_the_game():

@@ -99,7 +99,7 @@ def test_it_stops_when_told_or_when_it_gets_nowhere():
     stop[0] = True
     assert p.move() == "stopped" and w.did == []
     p, w, _ = player(*[turn(["key", "down"])] * 9)
-    assert p.play() == "nowhere" and len(w.did) == 1
+    assert p.play() == "nowhere" and [d for d in w.did if d[0] == "key"] == [["key", "down"]] and any(d[0] == "click" for d in w.did)      # it felt around as well
     p, w, _ = player("no", "still no")
     assert p.move() == "stuck"
     seen = []
@@ -290,3 +290,98 @@ def test_told_to_win_it_does_not_give_up_at_once():
     studied, p.move = [], lambda: "nothing"
     p.study = lambda: studied.append(1)
     assert p.play(until_won=True) == "nowhere" and len(studied) == 5 and p.play() == "nowhere" and len(studied) == 5
+
+
+def test_a_scene_is_known_again_and_what_worked_there_too(tmp_path):
+    p, w, _ = player(turn(["key", "up"], see="an open box"), turn(["key", "up"], see="a glass in the hand"))
+    p.move(), p.move()
+    save(tmp_path, "G", p.book)
+    book = load(tmp_path, "G")                                         # the next evening
+    p, w, m = player(turn(["key", "up"]), book=book)
+    p.learn()
+    p.move()
+    assert "You have been in a scene like this before" in m.asked[0] and '- saw: an open box | did ["key", "up"] | the picture changed' in m.asked[0]
+    assert "then saw: a glass in the hand" in m.asked[0]
+    p, w, m = player(turn(["key", "up"]), book=book)
+    p.eyes._look = lambda: Image.new("RGB", (200, 200), "red")
+    p.move()
+    assert "a scene like this" not in m.asked[0]
+
+
+class Hidden(Counter):
+    """Only one place reacts: to the mouse resting there (shy: only to a click)."""
+
+    def __init__(self, shy=False): super().__init__(); self.shy, self.lit = shy, False
+
+    def look(self):
+        img = super().look()
+        if self.lit:
+            ImageDraw.Draw(img).rectangle((150, 120, 199, 159), fill="red")
+        return img
+
+    def do(self, move):
+        self.did.append(move)
+        there = move[0] in ("hover", "click") and move[1] == 740 and move[2] == 700
+        self.lit = there and move[0] == "hover" and not self.shy
+        self.n += there and move[0] == "click"
+
+
+def test_when_nothing_answers_it_feels_for_what_reacts():
+    w, m = Hidden(), Model(turn(["wait", 1]))
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    p.idle = 3
+    p.move()
+    assert "reacts when the mouse rests at: 740,700" in m.asked[0] and not any(d[0] == "click" for d in w.did)
+    w, m = Hidden(shy=True), Model()
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    p.idle = 3
+    assert p.move() == "moved" and w.did[-1] == ["click", 740, 700] and p.book.ways[-1]["did"] == '["click", 740, 700]' and m.asked == []
+
+
+def test_it_does_not_feel_around_in_a_menu_or_near_a_way_out():
+    w, m = Hidden(), Model(turn(["wait", 1]), turn(["wait", 1]))
+    menu = [Text("开始", 500, 500), Text("多人游戏", 500, 600), Text("选项", 500, 700), Text("退出", 500, 800)]
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None, read=lambda picture: menu)
+    p.idle = 3
+    p.move()
+    assert all(d[0] == "wait" for d in w.did)
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None, read=lambda picture: [Text("Quit", 740, 700)])
+    p.idle = 3
+    p.move()
+    assert ["hover", 500, 500] in w.did and ["hover", 740, 700] not in w.did
+
+
+class Case(Counter):
+    """A click on the case takes a thing out, it stands large in front; the next click on a free field puts it down there."""
+
+    def __init__(self): super().__init__(); self.hand, self.down = False, []
+
+    def look(self):
+        img = Image.new("RGB", (640, 360), "black")
+        d = ImageDraw.Draw(img)
+        d.rectangle((270, 150, 370, 250), outline="white")
+        for x, y in self.down:
+            d.rectangle((x - 15, y - 15, x + 15, y + 15), fill="red")
+        if self.hand:
+            d.rectangle((300, 160, 350, 240), fill="red")
+        return img
+
+    def do(self, move):
+        self.did.append(move)
+        if move[0] == "click":
+            x, y = move[1] * 640 // 1000, move[2] * 360 // 1000
+            if self.hand and not 270 <= x <= 370:
+                self.hand = self.down.append((x, y)) is not None
+            elif 270 <= x <= 370:
+                self.hand = True
+
+
+def test_it_is_told_that_it_held_a_thing_and_put_it_down():
+    w, m = Case(), Model(turn(["click", 500, 500]), turn(["click", 150, 400]), turn(["click", 500, 500]))
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    p.move()
+    assert "HELD" not in p.past[-1][2]
+    p.move()
+    assert "is now at 151,40" in p.past[-1][2] and "YOU HELD IT AND PUT IT DOWN THERE" in p.past[-1][2] and "PUT IT DOWN" in p.book.ways[-1]["then"], p.past[-1]
+    p.move()
+    assert "HELD" not in p.past[-1][2]

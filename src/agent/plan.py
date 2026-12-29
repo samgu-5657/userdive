@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
+from .persona import CONTEXT, PERSONA, size
+
 ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "settings", "remind", "screenshot", "play", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
 SLOTS = {"key", "action", "when", "folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
@@ -131,6 +133,9 @@ time, arithmetic, a translation, general knowledge), answer {"say": "<short answ
 are the assistant on this computer. You can open programs, folders and web pages, search the internet, press buttons and
 keys, scroll, find things on the screen step by step, change Windows settings, copy texts, write notes, remind the user, and
 control music, volume and windows. You cannot delete, send or pay.
+""" + PERSONA + """So much for the wording. The choice of steps stays strict: a button the user names or describes is a click; looking at, going to or going back
+to a window is switch_window; "that", "over there", "one more" without anything on the screen or said before is a question ({"ask"}),
+never a see or a guess.
 If the user wants you to enter a password or a verification code for them, answer {"refuse": true}.
 Saving, scrolling and switching without further details refer to the current window: do not ask then.
 
@@ -160,14 +165,11 @@ Questions and answers to the user are always in Chinese.
 Command: """
 
 
-CHAT = """You are the assistant on somebody's computer. This was just heard through the microphone. Nothing is to be done. Say one
-short, natural, friendly sentence back in Chinese that fits it. Do not repeat it, do not claim to have done or seen anything,
-and promise nothing: you can only operate this computer, not lights, doors or other things in the room.
-Only the sentence, nothing else.
-%sHeard: """
+TALK = """
+(Nothing is to be done now. Answer only {"say": "<one short sentence that fits>"}: no steps, no promise, not the user's own words.)"""
 SMALL_TALK = "我在呢，你说。"
 # Words are all that follows a "say": a promise in it would be a lie, whatever the model means by it.
-PROMISE = re.compile(r"我(?:这就|马上就?|现在就|立刻)|(?:^|[，。！ ])(?:好的?|行|没问题)[，,！ ]*我(?:来|去|会)?(?:帮|给|替)你|我(?:已经)?记(?:住|下)了|已经?(?:帮|给|替)你")
+PROMISE = re.compile(r"我(?:这就|马上就?|现在就|立刻)|(?:^|[，。！ ])(?:好的?|行|没问题)[，,！ ]*我(?:来|去|会)?(?:帮|给|替)你|我(?:已经|都|会)?记(?:住|下)了|已经?(?:帮|给|替)你")
 ONLY_HERE = "这个我还没有做。电脑上的事，请直接说要我做什么；房间里的东西我动不了。"
 
 
@@ -311,7 +313,11 @@ class Interpreter:
         there = f"\nOn the screen now: {there}\n" if there else ""
         words = self.vocabulary()
         known = "\nNames this user often says (a similar-sounding garbled word probably means one of them): " + json.dumps(words, ensure_ascii=False) + "\n" if words else ""
-        return [user_message(self.prompt + known + past_lines(past) + there + now + "Command: " + json.dumps(text, ensure_ascii=False) + hint), *start]
+        end = there + now + "Command: " + json.dumps(text, ensure_ascii=False) + hint
+        past = list(past)
+        while past and size(self.prompt + known + past_lines(past) + end) > CONTEXT - 600:       # room for the answer
+            past.pop(0)                      # the oldest first
+        return [user_message(self.prompt + known + past_lines(past) + end), *start]
 
     def _depth(self, text: str, past) -> str:
         level = depth(text)
@@ -321,14 +327,14 @@ class Interpreter:
 
     def _reply(self, text: str, past, otherwise: str = "") -> Plan:
         """An answer for something that was no command. The user wants to hear one every time, not that it was not for us."""
-        try:
-            said = self.client.chat([user_message(CHAT % past_lines(past) + json.dumps(text, ensure_ascii=False))], max_tokens=200, extra=self.extra).content
-        except ModelClientError:
-            said = ""
-        said = said.strip().strip('"“”').strip()
         plain = lambda t: re.sub(r"\W", "", t)  # noqa: E731
-        good = plain(said) and plain(said) != plain(text) and "{" not in said and not PROMISE.search(said)
-        return Plan("say", message=said[:200] if good else otherwise or SMALL_TALK)
+        try:
+            said = self.client.chat(self._messages(text, TALK, True, past), max_tokens=200, extra=self.extra).content
+            plan = parse_plan(said if said.lstrip().startswith("{") else "{" + said)
+        except (PlanError, ModelClientError):
+            plan = Plan("ignore")
+        good = plan.kind == "say" and plain(plan.message) != plain(text) and not PROMISE.search(plan.message)
+        return plan if good else Plan("say", message=otherwise or SMALL_TALK)
 
     def guess(self, text: str, past=()):
         """A quick answer that can be thrown away: (cancel, result). result() is a Plan, or None if it needs thought."""

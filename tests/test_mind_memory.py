@@ -644,3 +644,15 @@ def test_a_click_ends_as_soon_as_its_switch_has_turned(rig, env, monkeypatch):  
     began = time.monotonic()
     assert r.hands._click({"target": "保存", "until": lambda: True}).status == "done" and clicks(env) > 0
     assert time.monotonic() - began < 2.5
+
+
+def test_a_full_page_gives_way_before_the_prompt_gets_too_long(thinking, monkeypatch):
+    from agent.persona import CONTEXT, size
+    r = thinking(["x"], *moves(["done", "好了"]))
+    page = [el(f"课程通知公告作业提交截止时间查看详情第{n}条请同学们注意按时完成", y=50 + n * 30) for n in range(150)] + [el("成绩查询", y=9000)]
+    monkeypatch.setattr(r.hands, "everything", lambda: page)
+    monkeypatch.setattr(r.hands, "settled", lambda *a: None)
+    r.agent.context.story = [("之前说的话" * 30, "worked: " + "结果很长" * 40)] * 4
+    see(r, "打开成绩查询")
+    asked = r.model.asked[0]
+    assert size(asked) <= CONTEXT - 500 and "成绩查询" in asked[asked.index("<screen>"):]              # what was asked for stays in the list

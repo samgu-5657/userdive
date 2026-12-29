@@ -302,7 +302,7 @@ def test_command_scoring():
 
 def test_speech_that_was_no_command_gets_an_answer_and_nothing_is_done(rig):
     """The user's wish: a reply from the model every time, never only that it was not meant for it."""
-    r = rig(["刷新"], {"ignore": True}, "听起来是个好项目呀")
+    r = rig(["刷新"], {"ignore": True}, {"say": "听起来是个好项目呀"})
     r.agent.interpreter = Interpreter(r.model, spoken=True)
     out = r.agent.run("他昨天说这个项目挺好的")
     assert out.status == "done" and out.message == out.told == "听起来是个好项目呀" and clicks(r.env) == 0
@@ -646,7 +646,7 @@ def test_searching_opens_the_result_page_in_the_browser_that_was_named_or_is_in_
 
 
 def test_what_was_said_before_is_known_but_no_text_from_the_screen(rig):
-    r = rig(["刷新"], steps(("copy_text", {"target": "时间"}), ("tell", {"text": "{copied}"})), {"ask": "搜索什么？"}, {"say": "你好！"}, {"ignore": True}, "想吃点热的吗",
+    r = rig(["刷新"], steps(("copy_text", {"target": "时间"}), ("tell", {"text": "{copied}"})), {"ask": "搜索什么？"}, {"say": "你好！"}, {"ignore": True}, {"say": "想吃点热的吗"},
             steps(("click", {"target": "没有的按钮"})), {"say": "好"})
     r.hands._copy_text = lambda s: (r.hands.copied.append("屏幕上的秘密"), hands_module.Outcome("done", "已抄下"))[1]
     r.agent.run("几点开会")
@@ -654,7 +654,7 @@ def test_what_was_said_before_is_known_but_no_text_from_the_screen(rig):
     out = r.agent.run("你好")
     assert out.status == "done" and out.message == out.told == "你好！"
     assert r.agent.run("今天吃什么").message == "想吃点热的吗" and len(r.agent.past) == 4
-    asked = r.model.asked[-1]
+    asked = r.model.asked[-2]                # the last one is the beginning of the reply, written for the model
     assert "几点开会" in asked and '["copy_text", "时间"]' in asked and "worked" in asked and "搜索什么？" in asked and "秘密" not in asked
     r.agent.run("点没有的按钮")
     r.agent.run("不是")
@@ -695,11 +695,11 @@ def test_a_search_site_can_be_named_and_repeating_the_words_is_no_answer(rig, mo
 def test_talk_never_promises_what_will_not_be_done(message, promise):
     from agent.plan import ONLY_HERE
     assert review("把门关上", parse_plan(json.dumps({"say": message}, ensure_ascii=False))).message == (ONLY_HERE if promise else message)
-    said = Interpreter(FakeModel({"say": message}, "门我够不着呀"), spoken=True).interpret("把门关上")
+    said = Interpreter(FakeModel({"say": message}, {"say": "门我够不着呀"}), spoken=True).interpret("把门关上")
     assert (said.kind, said.message) == ("say", "门我够不着呀" if promise else message)
 
 
-@pytest.mark.parametrize("answer", ["我操， 可以", "", '{"ignore": true}', "好的，我这就去"])
+@pytest.mark.parametrize("answer", [{"say": "我操， 可以"}, "", {"ignore": True}, {"say": "好的，我这就去"}, {"steps": [["open_app", "x"]]}])
 def test_an_unusable_reply_is_replaced_by_a_plain_one(answer):
     from agent.plan import SMALL_TALK
     plan = Interpreter(FakeModel({"ignore": True}, answer), spoken=True).interpret("我操，可以")
@@ -711,3 +711,25 @@ def test_a_quick_answer_that_ignores_is_thrown_away():
         def stream_chat(self, messages, **kw):
             return SimpleNamespace(cancelled=False, cancel=lambda: None, result=lambda: SimpleNamespace(content='"ignore":true}'))
     assert Interpreter(Model(), quick=True).guess("今天天气不错")[1]() is None
+
+
+# ------------------------------------------------------------------ how she speaks
+def test_her_character_is_one_text_in_the_unchanging_part_of_both_prompts():
+    from agent import mind, persona, plan
+    for prompt in (plan.PROMPT, mind.ASK):
+        assert prompt.count(persona.PERSONA) == 1
+    assert plan.PROMPT.index('{"say":') < plan.PROMPT.index(persona.PERSONA) < plan.PROMPT.index('{"refuse": true}')
+    assert mind.ASK.index('["tell",') < mind.ASK.index(persona.PERSONA) < mind.ASK.index("Answer with one JSON object only")
+    texts = [p.read_text(encoding="utf-8") for p in Path(persona.__file__).parent.glob("*.py")]
+    assert sum("隔壁家的少女" in t for t in texts) == 1                               # written down once
+    first, second = (Interpreter(FakeModel(), spoken=True)._messages(t)[0]["content"] for t in ("你好", "打开记事本"))
+    assert first.rindex("你好") > first.index(persona.PERSONA) + len(persona.PERSONA) and first[:6000] == second[:6000]
+
+
+def test_a_long_conversation_gives_way_before_the_prompt_gets_too_long():
+    from agent.persona import CONTEXT, size
+    i = Interpreter(FakeModel(), spoken=True)
+    long = [(f"第 {n} 句" + "很长的话" * 60, "x" * 200) for n in range(4)]
+    text = i._messages("继续", past=long)[0]["content"]
+    assert size(text) <= CONTEXT - 600 and "第 3 句" in text and "第 0 句" not in text
+    assert "第 0 句" in i._messages("继续", past=[("第 0 句", "ok")] * 4)[0]["content"]

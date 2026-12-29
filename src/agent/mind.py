@@ -20,6 +20,7 @@ from typing import Callable
 from executor.safety import SafetyState
 from model_client import user_message
 
+from .persona import CONTEXT, PERSONA, size
 from .plan import SECRET, quoted
 from .reading import browser_tabs, inside, page_area
 from .sounds import misheard
@@ -53,6 +54,7 @@ Moves:
 ["ask","one short question"] only the user can decide or knows this, or they must sign in themselves. Ends the work
 ["fail","why"] it cannot be done here, in the user's language. Ends the work
 
+""" + PERSONA + """
 Answer with one JSON object only: {"see":"<what matters on the screen, a few words>","do":["click",12]}
 Do what the user's latest words ask, understood from the conversation, and nothing more. Stop as soon as it is reached:
 - "open", "choose", "go to" something: done once your move has opened or chosen it. What is inside was not asked for.
@@ -287,11 +289,16 @@ class Mind:
             hints += trail.note(page)
             wanted += " " + " ".join(w for near in sounds.values() for w in near)
             tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
-            items = shortened(items, wanted)
-            screen = shown(items, area) or "(nothing readable; use look)"
-            if tabs:
-                screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
-            move = self._next(self.prompt(ctx, meanwhile, did, hints, title, screen))
+            for longest in (LONGEST, 2200, 1500, 800):           # less of the page if everything together would be too long
+                fits = shortened(items, wanted, longest)
+                screen = shown(fits, area) or "(nothing readable; use look)"
+                if tabs:
+                    screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
+                prompt = self.prompt(ctx, meanwhile, did, hints, title, screen)
+                if size(ASK + prompt) <= CONTEXT - 500:          # room for the answer
+                    break
+            items = fits
+            move = self._next(prompt)
             if ctx.news:                                         # said while it was thinking: that thought is out of date
                 continue
             if move is None:

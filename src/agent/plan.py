@@ -92,8 +92,11 @@ Saving, scrolling and switching without further details refer to the current win
 
 Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
-If it is not meant for the computer (people talking to each other, a video, half a sentence without a request),
-answer {"ignore": true}.
+If nothing in it asks for something to be done on a computer (people talking to each other, a video, half a sentence
+without a request), answer {"ignore": true}.
+Naming a button to press is always meant for the computer, however it is said ("你摁登录按钮", "按那个绿色的按钮"), also after
+other words such as a text read aloud from the screen ("还没有开始，你按开始按钮"): only the request counts, as a click.
+A mere name that could be a button ("登录", "刷新") without a verb for pressing it: ask whether to click it.
 The first word is sometimes cut off or garbled ("b 浏览器", "闭记事本"). If you cannot tell whether something should be
 opened or closed, ask. Never guess the verb.
 

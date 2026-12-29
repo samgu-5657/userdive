@@ -537,3 +537,18 @@ def test_the_title_is_read_when_it_has_settled(rig, monkeypatch):
     monkeypatch.setattr(r.hands, "_title", lambda hwnd: "正在打开" if now[0] < 0.3 else "无法访问此页面")
     r.hands.settle_s = 1.0
     assert r.hands._settled_title(1) == "无法访问此页面" and 0.6 < now[0] < 0.8          # not the whole second
+
+
+def test_without_a_window_named_the_topmost_one_is_meant_but_never_the_assistants_own(rig, monkeypatch):
+    r = rig(["开灯"])
+    w = lambda hwnd, process, **more: {"hwnd": hwnd, "process_name": process, "pid": 5, "class_name": "X", "title": "t", "minimized": False, **more}  # noqa: E731
+    above = [w(11, "python.exe", pid=hands_module.os.getpid()), w(12, "claude.exe"), w(13, "powershell.exe"),
+             w(14, "code.exe", minimized=True), w(15, "explorer.exe", class_name="Progman")]
+    windows, real = above + [w(1, "msedge.exe"), w(2, "chrome.exe")], r.hands._read
+    monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"windows": windows} if a == "list_windows" else real(a, **p))
+    assert r.hands._in_view() == 1
+    r.hands.window = None
+    assert r.hands._click({"target": "开灯按钮"}).status == "done" and r.hands.window == 1
+    r.hands.window, windows[:] = None, above
+    before = clicks(r.env)
+    assert r.hands._click({"target": "开灯按钮"}).status == "failed" and clicks(r.env) == before

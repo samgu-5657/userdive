@@ -4,6 +4,7 @@ An Outcome never claims more than was checked: "done" was verified, "unsure" was
 """
 from __future__ import annotations
 
+import os
 import re
 import time
 from dataclasses import dataclass, replace
@@ -21,6 +22,9 @@ from locator.match import clean
 from .plan import COPIED, Step, quoted, web_address
 from .project import asks_for_trust, describe, editor_says, look_through, report
 from .reading import inside, page_area
+
+DESKTOP = {"Progman", "WorkerW", "Shell_TrayWnd"}
+CONTROLLED_FROM = {"claude.exe", "windowsterminal.exe", "openconsole.exe", "conhost.exe", "powershell.exe", "pwsh.exe", "cmd.exe"}
 
 PROCESSES = {"notepad": "notepad.exe", "edge": "msedge.exe", "chrome": "chrome.exe", "vscode": "code.exe"}
 APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
@@ -96,6 +100,15 @@ class Hands:
             if value or time.monotonic() >= end or self.ctl.safety.state is not SafetyState.RUNNING:
                 return value
             time.sleep(poll_s)
+
+    def _in_view(self) -> int | None:
+        """The window the user is looking at when they name none and none was used yet: the topmost one that is neither
+        this program nor the window it is controlled from. The list goes from top to bottom."""
+        for w in (self._read("list_windows") or {}).get("windows", []):
+            if w.get("pid") != os.getpid() and not w.get("minimized") and w.get("class_name") not in DESKTOP \
+                    and (w.get("process_name") or "").lower() not in CONTROLLED_FROM:
+                return w["hwnd"]
+        return None
 
     def _front(self) -> dict:
         return ((self._read("get_active_window") or {}).get("window")) or {}
@@ -217,6 +230,7 @@ class Hands:
         return Outcome("done", f"已在记事本里新建 {name}{moved}")
 
     def _copy_text(self, s) -> Outcome:
+        self.window = self.window or self._in_view()
         if self.window is None:
             return failed("不知道要从哪个窗口抄，请先打开它")
         if self.reader is None:
@@ -492,6 +506,7 @@ class Hands:
         return Outcome("done", text)
 
     def _scroll(self, s) -> Outcome:
+        self.window = self.window or self._in_view()
         if self.window is None or not self._focus(self.window):
             return failed("不知道要滚动哪个窗口")
         b = (self._read("get_window_bounds", hwnd=self.window) or {})
@@ -626,6 +641,7 @@ class Hands:
             moved = self._switch_window({"app": s["app"]})
             if moved.status != "done":
                 return moved
+        self.window = self.window or self._in_view()
         hwnd = self.window
         if hwnd is None:
             return failed("不知道要在哪个窗口里点，请说出窗口的名字")

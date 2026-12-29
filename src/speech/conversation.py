@@ -10,6 +10,8 @@ from __future__ import annotations
 import queue
 import re
 import threading
+import time
+from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
@@ -25,6 +27,14 @@ MAX_WAITING = 3
 AHEAD_S = 0.6                            # so long a silence: start understanding, before the sentence has surely ended.
                                          # Sooner, the last word is often still missing and the early start was in vain
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
+
+
+@dataclass
+class Halt:
+    """One stop by voice, measured. The microphone's own delay (some hundredths of a second) is not in it."""
+    words: str
+    after_s: float                       # from the end of the spoken word to the stop; 0: stopped before it had ended
+    ended_s: float | None = None         # from the stop until the task had really returned
 
 
 def clean(raw: str) -> str:
@@ -47,6 +57,8 @@ class Conversation:
         self._go_on = False              # the user said so, or pressed the talk key
         self._skip = False               # the rest of a sentence that already stopped the task
         self._partial, self._loud, self._quiet_s = "", 0.0, 0.0            # words so far; recent loudness; silence since
+        self.halts: list[Halt] = []
+        self._halted_at = self._came_at = 0.0
         self._question: str | None = None                  # the command the agent asked back about
         self._closing = False
         self._threads = [threading.Thread(target=t, daemon=True, name=n)
@@ -72,11 +84,11 @@ class Conversation:
             self._round += 1
             self._need_go_on, self._go_on, self._skip = False, True, False     # pressing the key is a clear "go on"
             n, resampler = self._round, StreamingResampler(self._rate, DEFAULT_SAMPLE_RATE_OUT)
-            self._sound.put((n, None))   # makes the hearing thread forget the last round
+            self._sound.put((n, None, 0.0))   # makes the hearing thread forget the last round
 
             def take(chunk: np.ndarray) -> None:          # audio thread: only hand over
                 mono = chunk.reshape(len(chunk), -1).mean(axis=1) if chunk.ndim > 1 else chunk
-                self._sound.put((n, resampler.process(mono)))
+                self._sound.put((n, resampler.process(mono), time.monotonic()))
             self.source.start(take)
             self._listening = True
         self.show("mic", "on")
@@ -95,7 +107,7 @@ class Conversation:
             if self._listening:
                 self._close_mic()
             self._closing = True
-        self._sound.put((0, None))
+        self._sound.put((0, None, 0.0))
         self._drop_waiting()
         self._todo.put(None)
         for t in self._threads:
@@ -111,7 +123,7 @@ class Conversation:
     # ------------------------------------------------------------ hearing
     def _hear(self) -> None:
         while True:
-            n, samples = self._sound.get()
+            n, samples, self._came_at = self._sound.get()
             if self._closing:
                 return
             if samples is None:
@@ -119,18 +131,21 @@ class Conversation:
                 continue
             if n != self._round or not len(samples):
                 continue
+            self._measure(samples)
             for heard in self.ears.feed(samples):
                 if n != self._round:                       # the key was pressed meanwhile
                     break
                 self._on(heard)
                 self._partial = heard.text if heard.kind == "partial" else ""
-            self._think_ahead(samples)
+            self._think_ahead()
 
-    def _think_ahead(self, samples: np.ndarray) -> None:
+    def _measure(self, samples: np.ndarray) -> None:
         """Judged by loudness: the recogniser writes new words only every half second, also in the middle of a sentence."""
         level = float(np.sqrt(np.mean(samples ** 2)))
         self._loud = max(level, self._loud * 0.98)
         self._quiet_s = self._quiet_s + len(samples) / DEFAULT_SAMPLE_RATE_OUT if level <= 0.12 * self._loud else 0.0
+
+    def _think_ahead(self) -> None:
         if self._quiet_s < AHEAD_S or not self._partial:
             return
         text, self._partial = clean(self._partial), ""         # once for these words
@@ -162,6 +177,8 @@ class Conversation:
             self.ctl.emergency_stop(OWN_WORDS)
         else:
             self.ctl.safety.pause(OWN_WORDS)
+        self._halted_at = time.monotonic()
+        self.halts.append(Halt(words, self._quiet_s + max(0.0, self._halted_at - self._came_at)))
         self._drop_waiting()
         self.show("halted", words)
 
@@ -226,6 +243,8 @@ class Conversation:
                 continue
             finally:
                 self._busy.clear()
+                if self._stopped and self.halts:
+                    self.halts[-1].ended_s = time.monotonic() - self._halted_at
             if r.status == "ask":
                 self._question = text
             # Done, e.g. the mouse still moved after a click on "执行"; or nothing was even begun.

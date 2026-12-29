@@ -86,6 +86,8 @@ def main() -> int:
         text = {"on": f"已打开，请说话。再按 {KEY} 关闭", "off": "已关闭"}.get(text, text) if kind == "mic" else text
         end = "\r" if kind == "hearing" else "\n"
         print(f"[{LABEL[kind]}] {text}".ljust(70), end=end, flush=True)
+        if kind == "halted" and talk is not None:
+            print(f"       第 {len(talk.halts)} 次喊停，说完后 {talk.halts[-1].after_s:.1f} 秒停下")
     try:
         hands = Hands(ctl, Locator(VisionGrounder(client, MUSE), repicker=Chooser(client, max_tokens=500, effort="low")),
                       approver, FOLDER, reader=Reader(client), spare=Path.home() / "Desktop" / "LCA")
@@ -121,6 +123,8 @@ def main() -> int:
             keys.stop()
         if talk is not None:
             talk.close()
+            if talk.halts:
+                print(f"一共喊停 {len(talk.halts)} 次，最慢 {max(h.after_s for h in talk.halts):.1f} 秒停下")
         if bar is not None:
             bar.close()
         ctl.close()

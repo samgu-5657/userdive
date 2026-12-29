@@ -291,3 +291,17 @@ def test_the_strip_on_the_screen_says_what_is_going_on():
     calls = []
     api = SimpleNamespace(GetAncestor=lambda h, f: h + 1, SetWindowDisplayAffinity=lambda h, a: calls.append((h, a)) or 1)
     assert hide_from_screenshots(5, api) and calls == [(6, 0x11)]
+
+
+def test_a_stop_is_measured_from_the_end_of_the_word(talk):
+    talk.gate.clear()
+    talk.c.toggle()
+    loud, silent = np.full(1600, 0.3, dtype=np.float32), np.zeros(1600, dtype=np.float32)        # 0.1 s each
+    talk.c.ears.script = [[Heard("sentence", "打开浏览器")], [], [], [], [Heard("keyword", "停止")]]
+    talk.source.take(loud)
+    until(lambda: talk.c.busy)
+    for chunk in (loud, silent, silent, silent):
+        talk.source.take(chunk)
+    until(lambda: talk.c.halts and talk.c.halts[0].ended_s is not None)
+    halt, = talk.c.halts
+    assert halt.words == "停止" and 0.25 < halt.after_s < 0.6 and halt.ended_s < 1

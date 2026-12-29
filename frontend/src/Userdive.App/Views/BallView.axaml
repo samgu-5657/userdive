@@ -46,6 +46,6 @@
       </Button>
       <Button x:Name="Home" Classes="b dot" ToolTip.Tip="回主页" AutomationProperties.Name="回主页"><c:Icon Kind="home" Size="17" /></Button>
     </StackPanel>
-    <c:Figure x:Name="TheBody" Look="{Binding Look}" Loud="{Binding Loud}" Cursor="Hand" AutomationProperties.Name="聆汐：开关麦克风" />
+    <c:Figure x:Name="TheBody" Look="{Binding Look}" Loud="{Binding Loud}" Cursor="Hand" AutomationProperties.Name="澪汐：开关麦克风" />
   </DockPanel>
 </UserControl>

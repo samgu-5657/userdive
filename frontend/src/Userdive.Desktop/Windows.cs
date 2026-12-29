@@ -13,7 +13,7 @@ namespace Userdive.Desktop;
 
 public sealed class MainWindow : Window
 {
-    public const string TitleText = "聆汐";
+    public const string TitleText = "澪汐";
 
     public MainWindow(DeskModel desk)
     {
@@ -83,7 +83,7 @@ public sealed class BallWindow : AsideWindow
     public BallWindow(DeskModel desk)
     {
         _desk = desk;
-        Title = "悬浮的聆汐";
+        Title = "悬浮的澪汐";
         DataContext = desk;
         Content = _view;
         Fit();
@@ -156,7 +156,7 @@ public sealed class BallWindow : AsideWindow
 
     private bool IsOnTheRight() => Where is { } s && Position.X + Width * RenderScaling / 2 > s.Bounds.X + s.Bounds.Width / 2.0;
 
-    /// <summary>聆汐 stays where she was put down; only the buttons change sides.</summary>
+    /// <summary>澪汐 stays where she was put down; only the buttons change sides.</summary>
     private void ChooseSide()
     {
         var left = IsOnTheRight();
@@ -171,7 +171,7 @@ public sealed class StripWindow : AsideWindow
 {
     public StripWindow(DeskModel desk)
     {
-        Title = "聆汐在做什么";
+        Title = "澪汐在做什么";
         DataContext = desk;
         Content = new StripView();
         (Width, Height, IsHitTestVisible) = (820, 64, false);

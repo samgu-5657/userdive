@@ -4,8 +4,8 @@
 
 ```text
 frontend/
-├── src/Userdive.App/       所有看得见的东西：主题、聆汐、页面、状态。没有窗口，桌面和网页共用
-├── src/Userdive.Desktop/   桌面程序：主窗口、悬浮聆汐、文字条、确认框，启动并看管 Python
+├── src/Userdive.App/       所有看得见的东西：主题、澪汐、页面、状态。没有窗口，桌面和网页共用
+├── src/Userdive.Desktop/   桌面程序：主窗口、悬浮澪汐、文字条、确认框，启动并看管 Python
 ├── src/Userdive.Landing/   官网的页面，里面嵌着真正的主窗口和一个演示后台
 ├── src/Userdive.Site/      把官网放进浏览器（WebAssembly）
 └── tests/Userdive.Tests/   不用屏幕的测试，会把每一页真的画出来
@@ -15,12 +15,12 @@ src/bridge/                 Python 这一侧的桥
 ## 设计规则
 
 1. **只有三种颜色**：底色 `#F7F8FC`、墨色 `#161B33`、强调色 `#5B4BFF`。更浅的都是它们的半透明。夜晚时底色和墨色对调。颜色只写在 `Theme.axaml`，网页的首屏样式抄同样三个值。
-2. **状态不靠颜色区分**，靠聆汐的表情、姿势、小图标和文字。
+2. **状态不靠颜色区分**，靠澪汐的表情、姿势、小图标和文字。
 3. 标题用得意黑，正文用系统中文字体；网页和缺字体的 Linux 用自带的 Noto Sans SC。
 4. 会动的东西都要听“安静一点”的设置；网页还要听系统的“减少动态效果”。
 5. 说清楚没有的功能，不放点了没反应的按钮。
 
-聆汐的样子（`Look`）：`off` 待命、`listening` 在听、`thinking` 在想、`acting` 在做、`paused` 停一半、`ask` 问你、`halted` 停手、`speaking` 在读、`gone` 后台不在。
+澪汐的样子（`Look`）：`off` 待命、`listening` 在听、`thinking` 在想、`acting` 在做、`paused` 停一半、`ask` 问你、`halted` 停手、`speaking` 在读、`gone` 后台不在。
 
 图标是占位：在 Windows 上，运行时从用户自己的系统里读取 MSI 安装程序的图标，不随包分发；macOS 用系统的默认图标；Linux 用 Tango 主题的程序图标。
 
@@ -48,11 +48,11 @@ src/bridge/                 Python 这一侧的桥
 |---|---|
 | `hello` | `protocol`、`platform`、`can_act`、`data`、`settings`、`choices` |
 | `write` | `kind`（you / result / hint / bad）、`text` |
-| `state`、`face` | 方式、状态文字、麦克风、忙不忙；聆汐的样子 |
+| `state`、`face` | 方式、状态文字、麦克风、忙不忙；澪汐的样子 |
 | `model`、`models`、`model_line` | 模型状态；文件列表；“试一试”的一行结果 |
 | `guide` | 还缺哪些文件：`steps[]` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
-| `ball`、`ball_state`、`strip` | 悬浮聆汐和文字条；`through` 为真时鼠标点击要穿过她 |
+| `ball`、`ball_state`、`strip` | 悬浮澪汐和文字条；`through` 为真时鼠标点击要穿过她 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
 | `window`、`open_folder` | 请窗口缩小、出现、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |

@@ -45,4 +45,4 @@ jobs:
           (cd files && sha256sum Lingxi-* | tee SHA256SUMS.txt)
           [ "$(ls files/Lingxi-* | wc -l)" = 4 ] || { echo "::error::four files were expected"; exit 1; }
           python packaging/changelog.py notes "${GITHUB_REF_NAME#v}" > notes.md
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "聆汐 ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "澪汐 ${GITHUB_REF_NAME#v}" --notes-file notes.md

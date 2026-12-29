@@ -58,7 +58,7 @@
           <StackPanel Spacing="24" VerticalAlignment="Center">
             <TextBlock x:Name="Headline" Classes="big" FontSize="88" LineHeight="98" Text="你说，&#x0a;我听着呢。" />
             <TextBlock Classes="lead" MaxWidth="480" HorizontalAlignment="Left"
-                       Text="聆汐是住在你电脑里的桌面助手：听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型跑在你自己的显卡上，不连云端。" />
+                       Text="澪汐是住在你电脑里的桌面助手：听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型跑在你自己的显卡上，不连云端。" />
             <WrapPanel ItemSpacing="12" LineSpacing="12">
               <Button Classes="b main huge" Click="Get">
                 <StackPanel Orientation="Horizontal" Spacing="10"><c:Icon Kind="down" Size="20" /><TextBlock Text="{Binding DownloadWord}" VerticalAlignment="Center" /></StackPanel>
@@ -70,7 +70,7 @@
             <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Center" Margin="150,0,0,0" BoxShadow="none">
               <TextBlock Text="{Binding Mood.Words}" FontSize="15" />
             </Border>
-            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="200" Command="{Binding NextMoodCommand}" AutomationProperties.Name="点一点聆汐">
+            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="200" Command="{Binding NextMoodCommand}" AutomationProperties.Name="点一点澪汐">
               <Button.Styles>
                 <Style Selector="Button.b:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.b:pressed /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="Transparent" />
@@ -135,7 +135,7 @@
 
         <!-- downloads -->
         <StackPanel Classes="part" x:Name="Files">
-          <TextBlock Classes="big" Text="把聆汐装进电脑" />
+          <TextBlock Classes="big" Text="把澪汐装进电脑" />
           <TextBlock Classes="lead" Text="{Binding VersionWord}" />
           <ItemsControl ItemsSource="{Binding Offers}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -227,7 +227,7 @@
     <c:Glass VerticalAlignment="Top" HorizontalAlignment="Center" Margin="16,16,16,0" Padding="8,6" CornerRadius="28">
       <StackPanel Orientation="Horizontal" Spacing="6">
         <c:Figure Width="40" Height="40" IsCalm="True" Look="off" />
-        <TextBlock Classes="loud" Text="聆汐" FontSize="22" VerticalAlignment="Center" Margin="2,0,14,0" />
+        <TextBlock Classes="loud" Text="澪汐" FontSize="22" VerticalAlignment="Center" Margin="2,0,14,0" />
         <StackPanel Classes="links" Orientation="Horizontal" Spacing="4">
           <Button Classes="b small ghost" Content="试玩" Click="Go" Tag="Play" />
           <Button Classes="b small ghost" Content="下载" Click="Go" Tag="Files" />

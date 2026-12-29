@@ -6,7 +6,7 @@ using Avalonia.Threading;
 namespace Userdive.App.Controls;
 
 /// <summary>
-/// The small diver of 0.1.0, still drawn where there is no picture of 聆汐. Its face and hands tell what is
+/// The small diver of 0.1.0, still drawn where there is no picture of 澪汐. Its face and hands tell what is
 /// going on. Drawn from code in three colours, so it is sharp at any size and follows the theme.
 /// </summary>
 public sealed class Sprite : Control

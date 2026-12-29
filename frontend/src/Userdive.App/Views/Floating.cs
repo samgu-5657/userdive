@@ -9,7 +9,7 @@ using Userdive.App.Models;
 
 namespace Userdive.App.Views;
 
-/// <summary>聆汐 on the desktop. A press on it is the microphone; the two buttons come out when they are of use.</summary>
+/// <summary>澪汐 on the desktop. A press on it is the microphone; the two buttons come out when they are of use.</summary>
 public partial class BallView : UserControl
 {
     private readonly Figure _body;

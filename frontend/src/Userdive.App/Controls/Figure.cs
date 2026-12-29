@@ -8,7 +8,7 @@ using Avalonia.Platform;
 namespace Userdive.App.Controls;
 
 /// <summary>
-/// 聆汐. Shows the picture for her mood, Assets/Portrait/{Part}-{Look}.webp, and fades from one to the next. A mood without
+/// 澪汐. Shows the picture for her mood, Assets/Portrait/{Part}-{Look}.webp, and fades from one to the next. A mood without
 /// a picture of its own shows "off"; as long as there is no picture at all, the small diver of 0.1.0 is drawn instead.
 /// </summary>
 public sealed class Figure : Panel

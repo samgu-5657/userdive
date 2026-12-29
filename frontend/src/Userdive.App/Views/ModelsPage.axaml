@@ -6,7 +6,7 @@
              x:DataType="m:DeskModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel MaxWidth="820" Margin="24,18,24,28" Spacing="16">
-      <TextBlock Classes="title" Text="聆汐的大脑" />
+      <TextBlock Classes="title" Text="澪汐的大脑" />
       <Border Classes="card">
         <StackPanel Spacing="12">
           <DockPanel>

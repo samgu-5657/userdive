@@ -9,7 +9,7 @@
     <StackPanel IsVisible="{Binding !HasTalk}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="24,0,24,190">
       <c:Figure x:Name="Big" Width="190" Height="190" Look="{Binding Look}" Loud="{Binding Loud}" />
       <TextBlock Classes="loud" Text="今天想让我做什么？" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource Ink}" />
-      <TextBlock Classes="soft" Text="我是聆汐，住在你的电脑里。看、听、想都在本机，不连云端。" HorizontalAlignment="Center" />
+      <TextBlock Classes="soft" Text="我是澪汐，住在你的电脑里。看、听、想都在本机，不连云端。" HorizontalAlignment="Center" />
       <ItemsControl ItemsSource="{Binding Ideas}" HorizontalAlignment="Center" Margin="0,12,0,0">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
@@ -96,7 +96,7 @@
           <DockPanel LastChildFill="False">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Button Classes="b small" Classes.on="{Binding IsVoice}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="voice"
-                      ToolTip.Tip="打开悬浮的聆汐，点她一下开始说话" ToolTip.ShowOnDisabled="True">
+                      ToolTip.Tip="打开悬浮的澪汐，点她一下开始说话" ToolTip.ShowOnDisabled="True">
                 <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="mic" Size="16" /><TextBlock Text="用说的" VerticalAlignment="Center" /></StackPanel>
               </Button>
               <Button Classes="b small" Classes.on="{Binding IsType}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="type"
@@ -111,7 +111,7 @@
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" IsVisible="{Binding CanAct}">
               <Button Classes="b small ghost" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
-                      ToolTip.Tip="打开或收起悬浮的聆汐" AutomationProperties.Name="悬浮的聆汐"><c:Icon Kind="ghost" Size="17" /></Button>
+                      ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Icon Kind="ghost" Size="17" /></Button>
               <Button Classes="b small ghost" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
                       AutomationProperties.Name="再读一遍"><c:Icon Kind="sound" Size="17" /></Button>
             </StackPanel>

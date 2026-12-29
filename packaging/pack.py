@@ -124,7 +124,7 @@ def appimage(folder: Path, file: Path) -> None:
 
 def dmg(folder: Path, file: Path, version: str) -> None:
     image = folder.parent / "image"
-    app = image / "聆汐.app" / "Contents"
+    app = image / "澪汐.app" / "Contents"
     (app / "Resources").mkdir(parents=True)
     (folder / "backend").rename(app / "Resources" / "backend")
     for name in ("LICENSE.txt", "THIRD-PARTY.md"):
@@ -149,7 +149,7 @@ def dmg(folder: Path, file: Path, version: str) -> None:
     run("codesign", "--force", "--sign", "-", app.parent)
     run("codesign", "--verify", "--strict", app.parent)
     (image / "Applications").symlink_to("/Applications")
-    run("hdiutil", "create", "-volname", "聆汐", "-srcfolder", image, "-ov", "-format", "UDZO", file)
+    run("hdiutil", "create", "-volname", "澪汐", "-srcfolder", image, "-ov", "-format", "UDZO", file)
 
 
 def main() -> int:

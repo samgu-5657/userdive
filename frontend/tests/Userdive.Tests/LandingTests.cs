@@ -68,6 +68,14 @@ public class LandingTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("Noto Sans SC", FontWeight.Normal), InlineData("Noto Sans SC", FontWeight.Bold), InlineData("Smiley Sans Oblique", FontWeight.Normal)]
+    public void Every_font_of_the_page_can_write_her_name(string family, FontWeight weight)
+    {
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface($"avares://Userdive.App/Assets/Fonts#{family}", weight: weight), out var font));
+        Assert.All("澪汐".EnumerateRunes(), r => Assert.True(font.CharacterToGlyphMap.ContainsGlyph(r.Value), $"{r} is missing"));
+    }
+
     [Fact]
     public void The_changelog_is_read()
     {

@@ -21,16 +21,16 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="安静一点" />
-            <TextBlock Classes="soft" FontSize="12" Text="聆汐站着不动，页面也不做动画" />
+            <TextBlock Classes="soft" FontSize="12" Text="澪汐站着不动，页面也不做动画" />
           </StackPanel>
           <Panel Grid.Column="1" VerticalAlignment="Center"><ToggleSwitch IsChecked="{Binding Settings.IsCalm}" AutomationProperties.Name="安静一点" /></Panel>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
           <StackPanel Spacing="2" VerticalAlignment="Center">
-            <TextBlock Text="悬浮聆汐的大小" />
+            <TextBlock Text="悬浮澪汐的大小" />
             <TextBlock Classes="soft" FontSize="12" Text="可以拖到屏幕上任何地方，下次还在那里" />
           </StackPanel>
-          <Panel Grid.Column="1" VerticalAlignment="Center"><ListBox Classes="segments" ItemsSource="{Binding Settings.Balls}" SelectedItem="{Binding Settings.Ball}" AutomationProperties.Name="悬浮聆汐的大小" /></Panel>
+          <Panel Grid.Column="1" VerticalAlignment="Center"><ListBox Classes="segments" ItemsSource="{Binding Settings.Balls}" SelectedItem="{Binding Settings.Ball}" AutomationProperties.Name="悬浮澪汐的大小" /></Panel>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
           <StackPanel Spacing="2" VerticalAlignment="Center">
@@ -61,7 +61,7 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="说话的快捷键" />
-            <TextBlock Classes="soft" FontSize="12" Text="不想点聆汐时，按这个键开关麦克风" />
+            <TextBlock Classes="soft" FontSize="12" Text="不想点澪汐时，按这个键开关麦克风" />
           </StackPanel>
           <Panel Grid.Column="1" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><TextBox Classes="line" Width="230" Text="{Binding Settings.TalkKey}" AutomationProperties.Name="说话的快捷键" /><Button Classes="b small" Content="保存" Command="{Binding Settings.SaveCommand}" CommandParameter="talk_key" /></StackPanel></Panel>
         </Grid>

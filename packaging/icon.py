@@ -1,4 +1,4 @@
-"""Makes the icons of all three systems from one square picture of 聆汐. Needs Pillow; run it at home and commit the result.
+"""Makes the icons of all three systems from one square picture of 澪汐. Needs Pillow; run it at home and commit the result.
 
     .venv\\Scripts\\python.exe packaging\\icon.py face.png [face-small.png]
 

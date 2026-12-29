@@ -14,7 +14,7 @@ from .wire import Wire
 LOOKS = {voice_bar.OFF: "off", voice_bar.LISTENS: "listening", voice_bar.WORKS: "acting", voice_bar.WAITS: "paused", voice_bar.HALTED: "halted"}
 STEPS_OF_LOUDNESS = 4
 ELSEWHERE = {"选上面一种方式开始": "选下面一种方式开始", "先在上面选一种方式": "先在下面选一种方式",          # the buttons are below here
-             "已打开小球：点一下": "聆汐来了：点她一下", "点小球或": "点聆汐或", "点一下小球就不读了": "点她一下就不读了"}
+             "已打开小球：点一下": "澪汐来了：点她一下", "点小球或": "点澪汐或", "点一下小球就不读了": "点她一下就不读了"}
 
 
 class Root:

@@ -5,18 +5,21 @@
              x:Class="Userdive.App.Views.HomePage"
              x:DataType="m:DeskModel">
   <Panel>
-    <!-- nothing said yet: the sprite and one question -->
-    <StackPanel IsVisible="{Binding !HasTalk}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="24,0,24,190">
-      <c:Sprite x:Name="Big" Width="190" Height="190" Look="{Binding Look}" Loud="{Binding Loud}" />
-      <TextBlock Classes="loud" Text="今天想让我做什么？" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource Ink}" />
-      <TextBlock Classes="soft" Text="我是小潜，住在你的电脑里。看、听、想都在本机，不连云端。" HorizontalAlignment="Center" />
-      <ItemsControl ItemsSource="{Binding Ideas}" HorizontalAlignment="Center" Margin="0,12,0,0">
+    <!-- 澪汐 herself; the glass below stands in front of her -->
+    <c:Figure x:Name="Big" Part="full" Look="{Binding Look}" Loud="{Binding Loud}" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,4,14,26" Cursor="Hand" />
+
+    <Panel x:Name="Left">
+    <!-- nothing said yet: one question -->
+    <StackPanel IsVisible="{Binding !HasTalk}" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="12" Margin="52,0,10,190">
+      <TextBlock Classes="loud" Text="今天想让我&#x0a;做什么？" FontSize="54" LineHeight="64" Foreground="{DynamicResource Ink}" />
+      <TextBlock Classes="soft" Text="我是澪汐，住在你的电脑里。看、听、想都在本机，不连云端。" />
+      <ItemsControl ItemsSource="{Binding Ideas}" Margin="0,12,0,0">
         <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+          <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="x:String">
-            <Button Classes="b small" Content="{Binding}" Command="{Binding $parent[ItemsControl].((m:DeskModel)DataContext).UseCommand}"
+            <Button Classes="b small" HorizontalAlignment="Left" Content="{Binding}" Command="{Binding $parent[ItemsControl].((m:DeskModel)DataContext).UseCommand}"
                     CommandParameter="{Binding}" />
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -25,43 +28,49 @@
 
     <!-- the conversation -->
     <ScrollViewer x:Name="Scroll" IsVisible="{Binding HasTalk}" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding Talk}" MaxWidth="820" Margin="24,20,24,220">
+      <ItemsControl ItemsSource="{Binding Talk}" MaxWidth="760" Margin="24,20,16,216">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="m:Bubble">
             <Panel>
-              <Border IsVisible="{Binding IsYou}" HorizontalAlignment="Right" MaxWidth="560" Background="{DynamicResource Accent}"
+              <Border IsVisible="{Binding IsYou}" HorizontalAlignment="Right" MaxWidth="460" Background="{DynamicResource Accent}"
                       CornerRadius="20,20,6,20" Padding="17,11">
                 <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22" Foreground="{DynamicResource OnAccent}" />
               </Border>
-              <Border IsVisible="{Binding IsResult}" HorizontalAlignment="Left" MaxWidth="620" Background="{DynamicResource Tint}"
+              <Border IsVisible="{Binding IsResult}" HorizontalAlignment="Left" MaxWidth="520" Background="{DynamicResource Tint}"
                       CornerRadius="20,20,20,6" Padding="17,11">
                 <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22" Foreground="{DynamicResource Ink}" />
               </Border>
-              <Border IsVisible="{Binding IsBad}" HorizontalAlignment="Left" MaxWidth="620" Background="{DynamicResource Ink}"
+              <Border IsVisible="{Binding IsBad}" HorizontalAlignment="Left" MaxWidth="520" Background="{DynamicResource Ink}"
                       CornerRadius="20,20,20,6" Padding="14,11,17,11">
                 <Grid ColumnDefinitions="Auto,*">
                   <c:Icon Kind="alert" Size="18" Margin="0,2,8,0" VerticalAlignment="Top" TextElement.Foreground="{DynamicResource Ground}" />
                   <SelectableTextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22" Foreground="{DynamicResource Ground}" />
                 </Grid>
               </Border>
-              <TextBlock Classes="soft" IsVisible="{Binding IsHint}" Text="{Binding Text}" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="620" />
+              <TextBlock Classes="soft" IsVisible="{Binding IsHint}" Text="{Binding Text}" TextAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" />
             </Panel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
+    </Panel>
+
+    <Border x:Name="Says" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Background="{DynamicResource Accent}"
+            CornerRadius="18,18,4,18" Padding="16,9">
+      <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" /></Transitions></Border.Transitions>
+      <TextBlock x:Name="Line" FontSize="15" Foreground="{DynamicResource OnAccent}" />
+    </Border>
 
     <!-- where one speaks to it: floats above the conversation, which shines through -->
-    <StackPanel VerticalAlignment="Bottom" MaxWidth="820" Margin="24,0,24,20" Spacing="10">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <c:Sprite Width="62" Height="62" Look="{Binding Look}" Loud="{Binding Loud}" IsVisible="{Binding HasTalk}" Margin="0,0,10,-6" />
-        <c:Glass Grid.Column="1" Classes="flat" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="14,7">
+    <StackPanel VerticalAlignment="Bottom" MaxWidth="940" Margin="24,0,24,20" Spacing="10">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <c:Glass Classes="flat" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="14,7">
           <TextBlock Text="{Binding Status}" FontSize="13" TextTrimming="CharacterEllipsis" />
         </c:Glass>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" IsVisible="{Binding CanHalt}">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" IsVisible="{Binding CanHalt}">
           <Button Classes="b" Command="{Binding DoCommand}" CommandParameter="pause">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <c:Icon Kind="pause" Size="16" IsVisible="{Binding !CanGoOn}" />
@@ -75,7 +84,7 @@
             </StackPanel>
           </Button>
         </StackPanel>
-      </Grid>
+      </StackPanel>
 
       <c:Glass Padding="10">
         <StackPanel Spacing="8">
@@ -96,7 +105,7 @@
           <DockPanel LastChildFill="False">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Button Classes="b small" Classes.on="{Binding IsVoice}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="voice"
-                      ToolTip.Tip="打开悬浮的小潜，点它一下开始说话" ToolTip.ShowOnDisabled="True">
+                      ToolTip.Tip="打开悬浮的澪汐，点她一下开始说话" ToolTip.ShowOnDisabled="True">
                 <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="mic" Size="16" /><TextBlock Text="用说的" VerticalAlignment="Center" /></StackPanel>
               </Button>
               <Button Classes="b small" Classes.on="{Binding IsType}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="type"
@@ -111,7 +120,7 @@
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" IsVisible="{Binding CanAct}">
               <Button Classes="b small ghost" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
-                      ToolTip.Tip="打开或收起悬浮的小潜" AutomationProperties.Name="悬浮的小潜"><c:Icon Kind="ghost" Size="17" /></Button>
+                      ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Icon Kind="ghost" Size="17" /></Button>
               <Button Classes="b small ghost" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
                       AutomationProperties.Name="再读一遍"><c:Icon Kind="sound" Size="17" /></Button>
             </StackPanel>

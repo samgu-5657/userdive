@@ -68,19 +68,22 @@ public partial class LandingView : UserControl
         _scroll = this.FindControl<ScrollViewer>("Whole")!;
         _swim.Tick += (_, _) => _step();
         AddHandler(PointerWheelChangedEvent, (_, _) => _swim.Stop(), RoutingStrategies.Tunnel);          // the visitor's hand comes first
-        var star = this.FindControl<Sprite>("Star")!;
-        PointerMoved += (_, e) => star.Watch(e.GetPosition(star));
+        var star = this.FindControl<Figure>("Star")!;
         SizeChanged += (_, e) =>
         {
             var narrow = e.NewSize.Width < Pair.Narrow + 60;
             Classes.Set("narrow", narrow);
             var line = this.FindControl<TextBlock>("Headline")!;
             (line.FontSize, line.LineHeight) = narrow ? (54, 62) : (88, 98);
-            star.Width = star.Height = Math.Clamp(e.NewSize.Width - 90, 0, 400);          // a tab in the background has no size at first
+            star.Width = Math.Clamp(e.NewSize.Width - 60, 0, 430);
+            star.Height = star.Width * 1.46;          // a tab in the background has no size at first
         };
     }
 
     private LandingModel? Model => DataContext as LandingModel;
+
+    /// <summary>The next mood is on its way already; she hops into it.</summary>
+    private void Touched(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(() => this.FindControl<Figure>("Star")!.Poke(Model?.Mood.Look ?? "speaking"));
 
     private async void Get(object? sender, RoutedEventArgs e)
     {
@@ -130,7 +133,7 @@ public partial class LandingView : UserControl
         if (this.FindControl<Control>(name) is not { } part || part.TranslatePoint(default, _scroll) is not { } at) return;
         var (from, to) = (_scroll.Offset.Y, Math.Clamp(_scroll.Offset.Y + at.Y - 96, 0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height)));
         _swim.Stop();
-        if (GetValue(Sprite.IsCalmProperty))
+        if (GetValue(Figure.IsCalmProperty))
         {
             _scroll.Offset = new Vector(0, to);
             return;

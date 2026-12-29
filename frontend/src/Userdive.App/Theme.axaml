@@ -4,7 +4,7 @@
         x:Class="Userdive.App.Theme">
   <!--
     Three colours and nothing else: ground, ink, accent. Everything softer is one of them made transparent.
-    At night ground and ink change places. States are told apart by icons, words and the face of the sprite, never by a
+    At night ground and ink change places. States are told apart by icons, words and the face of 澪汐, never by a
     fourth colour. docs/FRONTEND.md
   -->
   <Styles.Resources>
@@ -51,7 +51,16 @@
     </FluentTheme.Palettes>
   </FluentTheme>
 
-  <Style Selector="c|Sprite">
+  <!-- a window of its own, which inherits nothing: without this a browser has no Chinese letters for it -->
+  <Style Selector="ToolTip">
+    <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+    <Setter Property="Background" Value="{DynamicResource Ink}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ground}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12,7" />
+  </Style>
+  <Style Selector="c|Figure">
     <Setter Property="Ink" Value="{DynamicResource InkColor}" />
     <Setter Property="Ground" Value="{DynamicResource GroundColor}" />
     <Setter Property="Accent" Value="{DynamicResource AccentColor}" />
@@ -213,6 +222,29 @@
         <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
       </Style>
       <Style Selector="^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      </Style>
+    </Style>
+  </Style>
+
+  <Style Selector="ListBox.wardrobe">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="AutoScrollToSelectedItem" Value="False" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+    </Setter>
+    <Style Selector="^ ListBoxItem">
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Padding" Value="6,6,6,9" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource TintMore}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      </Style>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
       </Style>

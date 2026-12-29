@@ -119,12 +119,12 @@ jobs:
           USERDIVE_CHECK_PAUSE: "4"
         run: |
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" frontend/artifacts/*.dmg
-          cp -R "$RUNNER_TEMP/dmg/Userdive.app" "$RUNNER_TEMP/"
+          cp -R "$RUNNER_TEMP/dmg/澪汐.app" "$RUNNER_TEMP/"
           hdiutil detach "$RUNNER_TEMP/dmg"
           (sleep 20; screencapture -x screen-${{ matrix.target }}.png || true) &
-          bash packaging/say.sh "$RUNNER_TEMP/Userdive.app/Contents/MacOS/Userdive" --check
+          bash packaging/say.sh "$RUNNER_TEMP/澪汐.app/Contents/MacOS/Userdive" --check
           wait
-          codesign --verify --strict "$RUNNER_TEMP/Userdive.app"          # it did not write into itself
+          codesign --verify --strict "$RUNNER_TEMP/澪汐.app"          # it did not write into itself
 
       - uses: actions/upload-artifact@v7
         if: always()

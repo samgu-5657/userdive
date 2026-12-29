@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- The one place for the version. A tag vX.Y.Z must say the same (packaging/changelog.py checks it). -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Userdive</Product>
     <Company>Userdive</Company>
     <Copyright>Apache-2.0</Copyright>

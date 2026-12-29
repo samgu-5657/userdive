@@ -3,6 +3,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Userdive.App.Backend;
+using Userdive.App.Controls;
 
 namespace Userdive.App.Models;
 
@@ -31,6 +32,13 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     // Only the front end's own; kept by it.
     [ObservableProperty] public partial bool IsNight { get; set; }
     [ObservableProperty] public partial bool IsCalm { get; set; }
+    [ObservableProperty] public partial Outfit Outfit { get; set; } = Wardrobe.Worn;
+    public Outfit[] Outfits => Wardrobe.All;
+
+    partial void OnOutfitChanged(Outfit value)
+    {
+        if (value is not null) Wardrobe.Worn = value;           // a list that is being filled has no choice for a moment
+    }
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {

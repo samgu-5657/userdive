@@ -53,7 +53,7 @@ def main() -> int:
         wire.send("trouble", text=f"刚才出了点问题。详细信息在 {errors}")
 
     if not a.try_out and not only_one():
-        wire.send("fatal", text="助手已经开着了。请先关掉另一个“桌面助手”窗口，再打开这个。")
+        wire.send("fatal", text="澪汐已经开着了。请先关掉那个窗口（旧版叫“桌面助手”），再打开这个。")
         return 2
     try:
         os.environ.setdefault("LCA_MODEL_LOG_DIR", str(data / "logs" / "model_calls"))

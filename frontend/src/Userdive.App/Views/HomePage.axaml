@@ -42,6 +42,50 @@
       </Style>
       <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
     </Style>
+    <!-- the switches are smaller beads of the same string; one that is on carries a pearl -->
+    <Style Selector="Button.bead">
+      <Setter Property="Background" Value="{DynamicResource Ground}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource InkLine}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel x:Name="Bead" ClipToBounds="False" Width="38" Height="38" Background="Transparent" RenderTransform="translateY(0px)">
+            <Panel.Transitions><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="BackEaseOut" /></Transitions></Panel.Transitions>
+            <Ellipse x:Name="Rim" Margin="1" Fill="{TemplateBinding Background}" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.6" />
+            <Ellipse Margin="4" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1" />
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Panel x:Name="Pearl" Width="12" Height="12" Margin="0,-2,-2,0" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False">
+              <Ellipse Fill="{DynamicResource OnAccent}" Stroke="{DynamicResource Accent}" StrokeThickness="1.6" />
+              <Ellipse Width="3" Height="3" Margin="3,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{DynamicResource Accent}" Opacity="0.45" />
+            </Panel>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource PearlLit}" />
+        <Style Selector="^ /template/ Panel#Bead"><Setter Property="RenderTransform" Value="translateY(-2px)" /></Style>
+      </Style>
+      <Style Selector="^:pressed /template/ Panel#Bead"><Setter Property="RenderTransform" Value="translateY(1px)" /></Style>
+      <Style Selector="^.on">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OnAccent}" />
+        <Style Selector="^ /template/ Ellipse#Rim"><Setter Property="Stroke" Value="{DynamicResource Ink}" /></Style>
+        <Style Selector="^ /template/ Panel#Pearl"><Setter Property="IsVisible" Value="True" /></Style>
+      </Style>
+      <Style Selector="^:not(.on) c|Figure"><Setter Property="Opacity" Value="0.5" /></Style>
+    </Style>
+    <Style Selector="c|Trim.thread">
+      <Setter Property="Kind" Value="wave" />
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="Margin" Value="-5,0" />
+      <Setter Property="ZIndex" Value="-1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Ink" Value="{DynamicResource Accent}" />
+    </Style>
     <Style Selector="c|Trim.string">
       <Setter Property="Kind" Value="wave" />
       <Setter Property="Width" Value="22" />
@@ -153,24 +197,26 @@
           </TextBox>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
             <TextBlock Classes="soft" Text="动手操作只支持 Windows" IsVisible="{Binding !CanAct}" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <!-- switches: filled is on, a line through the icon is off -->
-            <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding CanAct}">
-              <Button Classes="b bead" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
-                      ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Icon Kind="ghost" Size="17" /></Button>
-              <Button Classes="b bead" Classes.on="{Binding Settings.Strip}" Command="{Binding Settings.FlipCommand}" CommandParameter="strip" ToolTip.Tip="{Binding Settings.StripTip}"
+            <!-- switches: on is filled and has a pearl, off has a line through its icon -->
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding CanAct}">
+              <Button Classes="bead" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
+                      ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Figure Part="face" Width="28" Height="28" Look="off" IsCalm="True" /></Button>
+              <c:Trim Classes="thread" />
+              <Button Classes="bead" Classes.on="{Binding Settings.Strip}" Command="{Binding Settings.FlipCommand}" CommandParameter="strip" ToolTip.Tip="{Binding Settings.StripTip}"
                       AutomationProperties.Name="悬浮气泡的文字">
                 <Panel><c:Icon Kind="chat" Size="17" IsVisible="{Binding Settings.Strip}" /><c:Icon Kind="chat-off" Size="17" IsVisible="{Binding !Settings.Strip}" /></Panel>
               </Button>
-              <Button Classes="b bead" Classes.on="{Binding Settings.IsOnTop}" Command="{Binding Settings.FlipCommand}" CommandParameter="on_top" ToolTip.Tip="{Binding Settings.OnTopTip}"
+              <c:Trim Classes="thread" />
+              <Button Classes="bead" Classes.on="{Binding Settings.IsOnTop}" Command="{Binding Settings.FlipCommand}" CommandParameter="on_top" ToolTip.Tip="{Binding Settings.OnTopTip}"
                       AutomationProperties.Name="头像和气泡置顶">
                 <Panel><c:Icon Kind="pin" Size="17" IsVisible="{Binding Settings.IsOnTop}" /><c:Icon Kind="pin-off" Size="17" IsVisible="{Binding !Settings.IsOnTop}" /></Panel>
               </Button>
-              <Border Width="1" Height="20" Background="{DynamicResource InkLine}" Margin="4,0" VerticalAlignment="Center" />
-              <Button Classes="b bead" Classes.on="{Binding Settings.Speak}" Command="{Binding Settings.FlipCommand}" CommandParameter="speak" ToolTip.Tip="{Binding Settings.SpeakTip}"
+              <c:Trim Classes="thread" />
+              <Button Classes="bead" Classes.on="{Binding Settings.Speak}" Command="{Binding Settings.FlipCommand}" CommandParameter="speak" ToolTip.Tip="{Binding Settings.SpeakTip}"
                       AutomationProperties.Name="语音播报">
                 <Panel><c:Icon Kind="sound" Size="17" IsVisible="{Binding Settings.Speak}" /><c:Icon Kind="sound-off" Size="17" IsVisible="{Binding !Settings.Speak}" /></Panel>
               </Button>
-              <Button Classes="b small ghost" Padding="8,0" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
+              <Button Classes="b small ghost" Padding="8,0" Margin="6,0,0,0" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
                       AutomationProperties.Name="再读一遍"><c:Icon Kind="again" Size="17" /></Button>
             </StackPanel>
           </StackPanel>

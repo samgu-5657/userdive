@@ -177,7 +177,7 @@ public sealed class Figure : Control
         var life = _shown switch { "acting" or "speaking" => 1.45f, "listening" or "ask" => 1.15f, "gone" or "paused" => 0.7f, _ => 1f };
         var hop = 0.0;
         if (now - _hoppedAt is >= 0 and < 0.75 and var h)
-            hop = h < 0.1 ? -0.05 * Math.Sin(h / 0.1 * Math.PI) : h < 0.45 ? 0.055 * Math.Sin((h - 0.1) / 0.35 * Math.PI) : -0.035 * Math.Sin((h - 0.45) / 0.3 * Math.PI) * (1 - (h - 0.45) / 0.3);
+            hop = h < 0.1 ? -0.025 * Math.Sin(h / 0.1 * Math.PI) : h < 0.45 ? 0.028 * Math.Sin((h - 0.1) / 0.35 * Math.PI) : -0.018 * Math.Sin((h - 0.45) / 0.3 * Math.PI) * (1 - (h - 0.45) / 0.3);
         var open = _shown is "off" or "listening" or "thinking" or "acting" or "ask" or "halted";
         var blink = open && now > _blinkAt ? Math.Clamp(1.6 - Math.Abs((now - _blinkAt) / 0.085 - 1.1) * 1.5, 0, 1) : 0;
         var talk = _shown == "speaking" ? Math.Max(0, Math.Sin(now * 11) * 0.6 + Math.Sin(now * 7.3) * 0.5) : 0;

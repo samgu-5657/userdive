@@ -20,7 +20,7 @@ public readonly record struct Pose(float Time, float Life, SKPoint Look, SKPoint
 
 /// <summary>
 /// Moves a flat picture the way a puppet moves: the picture lies on a net of points, and the points are pushed about, the
-/// eyes most of all, then the face, the head, the hair and the cloth. The net is fine at the face and wide elsewhere.
+/// eyes most of all, then the upper body, the hair and the cloth. The net is fine at the face and wide elsewhere.
 /// </summary>
 internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, string look, float part, Pose pose, bool fades) : ICustomDrawOperation
 {
@@ -59,7 +59,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         for (var i = 0; i < w; i++)
         {
             var at = new SKPoint(xs[i], ys[j]);
-            var to = Bend(at);
+            var to = Bend(at, name == "figure" ? "off" : name);
             double x = place.X + (to.X - cut.X) * scale, y = place.Y + (to.Y - cut.Y) * scale;
             // a hop: up in the air, and wider while she lands
             if (pose.Hop > 0) y -= pose.Hop * place.Height;
@@ -105,57 +105,62 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         return t * t * (3 - 2 * t);
     }
 
-    /// <summary>Where a point of the picture goes. All numbers are pixels of the picture.</summary>
-    internal SKPoint Bend(SKPoint p)
+    /// <summary>Where a point of the picture goes. face: whose eyes lie there. All numbers are pixels of the picture.</summary>
+    internal SKPoint Bend(SKPoint p, string face = "off")
     {
         var (f, t, life) = (worn.FaceAt, pose.Time, pose.Life);
         float fx = (float)f.X, fy = (float)f.Y, x = p.X, y = p.Y;
         float ox = p.X - fx, oy = p.Y - fy;
 
-        // eyes: the irises slide, the lashes nearly stay
-        foreach (var eye in (ReadOnlySpan<Point>)[worn.LeftEye, worn.RightEye])
+        // eyes: each iris slides as a whole and keeps its size, so that both stay equally big
+        if (worn.Eyes.TryGetValue(face, out var eyes))
         {
-            float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y, near = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.8f), 5, 19);
-            x += pose.Look.X * 5.8f * near;
-            y += pose.Look.Y * 3.4f * near;
+            foreach (var eye in (ReadOnlySpan<Point>)[eyes.Left, eyes.Right])
+            {
+                float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y, near = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.7f), 11, 22);
+                x += pose.Look.X * 2.6f * near;
+                y += pose.Look.Y * 1.5f * near;
+            }
         }
         if (pose.Talk > 0)
         {
             float mx = p.X - (float)worn.Mouth.X, my = p.Y - (float)worn.Mouth.Y;
-            y += (my + 5) * pose.Talk * 0.55f * Soft(MathF.Sqrt(mx * mx * 0.6f + my * my), 5, 22);
+            y += (my + 5) * pose.Talk * 0.4f * Soft(MathF.Sqrt(mx * mx * 0.6f + my * my), 5, 22);
         }
 
-        // the face turns more than the head, the head more than the neck: that is what turning looks like
-        float head = Soft(MathF.Sqrt(ox * ox + oy * oy * 0.9f), 95, 235), face = Soft(MathF.Sqrt(ox * ox * 0.9f + oy * oy), 26, 92);
-        x += pose.Look.X * (17 * head + 11.5f * face);
-        y += pose.Look.Y * (9.5f * head + 8f * face);
-        var tilt = (pose.Tilt + pose.Look.X * 0.05f + MathF.Sin(t * 0.9f) * 0.014f * life) * head;
-        float nx = x - fx, ny = y - (fy + 92);
+        // She leans from the waist: head, neck and shoulders go together, and nothing is pulled off the body.
+        var up = Math.Clamp((430 - oy) / 480, 0, 1);
+        var lean = up * up * (3 - 2 * up);
+        x += pose.Look.X * 6.5f * lean;
+        y += pose.Look.Y * 2.5f * lean;
+        var tilt = (pose.Tilt * 0.6f + pose.Look.X * 0.012f + MathF.Sin(t * 0.9f) * 0.008f * life) * lean;
+        float nx = x - fx, ny = y - (fy + 210);
         x += -ny * tilt;
         y += nx * tilt;
-
-        // the shoulders follow, the feet stay
-        x += pose.Look.X * 6.5f * Math.Clamp((900 - oy) / 700, 0, 1) * (1 - head);
+        // the face a very little more than the hair around it: enough for the eye to see a turn
+        var front = Soft(MathF.Sqrt(ox * ox * 0.9f + oy * oy), 30, 110);
+        x += pose.Look.X * 2.4f * front;
+        y += pose.Look.Y * 1.8f * front;
 
         // breath: the chest rises, the shoulders with it
         var breath = MathF.Sin(t * 1.7f) * life;
         var chest = Soft(MathF.Sqrt(ox * ox * 0.6f + (oy - 185) * (oy - 185)), 40, 210);
-        y -= breath * 3.4f * chest;
-        x += ox * breath * 0.009f * chest;
+        y -= breath * 2.6f * chest;
+        x += ox * breath * 0.007f * chest;
 
         // hair and cloth: the further out and down, the freer
         var free = Math.Clamp((MathF.Abs(ox) - 85) / 230, 0, 1) * Math.Clamp((oy + 40) / 260, 0, 1);
         var side = ox < 0 ? 0f : 1.4f;
-        x += (MathF.Sin(t * 1.35f - p.Y * 0.0105f + side) * 12f * life + pose.Lag.X * 34) * free;
-        y += (MathF.Cos(t * 1.1f - p.Y * 0.008f + side) * 4.5f * life + pose.Lag.Y * 14) * free;
+        x += (MathF.Sin(t * 1.35f - p.Y * 0.0105f + side) * 9f * life + pose.Lag.X * 24) * free;
+        y += (MathF.Cos(t * 1.1f - p.Y * 0.008f + side) * 4f * life + pose.Lag.Y * 12) * free;
         var skirt = Math.Clamp((oy - 330) / 420, 0, 1) * (1 - 0.8f * Soft(MathF.Abs(ox), 30, 110) * Math.Clamp((oy - 800) / 60, 0, 1));
-        x += (MathF.Sin(t * 1.05f + p.X * 0.006f - p.Y * 0.004f) * 10f * life + pose.Lag.X * 24) * skirt;
-        y += MathF.Sin(t * 1.3f + p.X * 0.012f) * 2.6f * life * skirt;
+        x += (MathF.Sin(t * 1.05f + p.X * 0.006f - p.Y * 0.004f) * 8f * life + pose.Lag.X * 18) * skirt;
+        y += MathF.Sin(t * 1.3f + p.X * 0.012f) * 2.4f * life * skirt;
 
         // the one lock that never lies down
         var lock_ = Math.Clamp((-oy - 112) / 70, 0, 1) * Soft(MathF.Abs(ox), 40, 170);
-        x += (MathF.Sin(t * 2.3f) * 4.5f * life + pose.Lag.X * 26) * lock_;
-        y += pose.Lag.Y * 12 * lock_;
+        x += (MathF.Sin(t * 2.3f) * 3.5f * life + pose.Lag.X * 18) * lock_;
+        y += pose.Lag.Y * 8 * lock_;
         return new SKPoint(x, y);
     }
 }

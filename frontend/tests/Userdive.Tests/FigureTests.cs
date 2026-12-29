@@ -1,4 +1,5 @@
 using Avalonia;
+using SkiaSharp;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
@@ -18,7 +19,7 @@ public class FigureTests
         Assert.Equal(id, outfit.Id);
         Assert.Equal((832, 1216), (Wardrobe.Picture(outfit, "figure").Width, Wardrobe.Picture(outfit, "figure").Height));
         Assert.All([.. Wardrobe.Moods, "blink"], name => Assert.Equal((176, 176), (Wardrobe.Picture(outfit, name).Width, Wardrobe.Picture(outfit, name).Height)));
-        Assert.All([outfit.LeftEye, outfit.RightEye, outfit.Mouth], at => Assert.True(outfit.FaceRect.Deflate(20).Contains(at)));
+        Assert.All([.. outfit.Eyes.Values.SelectMany(e => new[] { e.Left, e.Right }), outfit.Mouth], at => Assert.True(outfit.FaceRect.Deflate(20).Contains(at)));
         Assert.True(new Rect(Outfit.Whole).Contains(outfit.FaceRect));
     }
 
@@ -108,11 +109,65 @@ public class FigureTests
         }
     }
 
+    [Theory, MemberData(nameof(Outfits))]
+    public void Both_eyes_stay_equally_big_wherever_she_looks(string id)
+    {
+        var worn = Wardrobe.Find(id);
+        foreach (var (face, eyes) in worn.Eyes)
+        foreach (var x in (float[])[-1, 0, 1])
+        foreach (var y in (float[])[-1, 0, 1])
+        {
+            var puppet = new Puppet(default, default, worn, "off", face, 1, new Pose(2.3f, 1, new(x, y), new(-x, 0), 0.05f, 0, 0, 0), false);
+            (float W, float H) Size(Point eye)
+            {
+                float ex = (float)eye.X, ey = (float)eye.Y;
+                return (puppet.Bend(new(ex + 10, ey), face).X - puppet.Bend(new(ex - 10, ey), face).X, puppet.Bend(new(ex, ey + 11), face).Y - puppet.Bend(new(ex, ey - 11), face).Y);
+            }
+            var (left, right) = (Size(eyes.Left), Size(eyes.Right));
+            Assert.InRange(left.W / right.W, 0.96f, 1.04f);
+            Assert.InRange(left.H / right.H, 0.96f, 1.04f);
+            Assert.All([left.W / 20, right.W / 20, left.H / 22, right.H / 22], part => Assert.InRange(part, 0.94f, 1.06f));
+        }
+    }
+
+    [Theory, MemberData(nameof(Outfits))]
+    public void Her_head_stays_on_her_shoulders(string id)
+    {
+        // From the forehead down to the collar neighbouring points move nearly alike, so the neck is neither pulled nor pushed aside.
+        var worn = Wardrobe.Find(id);
+        foreach (var x in (float[])[-1, 1])
+        foreach (var y in (float[])[-1, 1])
+        {
+            var puppet = new Puppet(default, default, worn, "off", "off", 1, new Pose(0, 0, new(x, y), default, 0, 0, 0, 0), false);
+            SKPoint Way(double down) { var at = new SKPoint((float)worn.FaceAt.X, (float)(worn.FaceAt.Y + down)); return puppet.Bend(at, "paused") - at; }
+            for (var down = -100; down < 330; down += 10)
+            {
+                var pull = Way(down + 10) - Way(down);
+                Assert.True(Math.Abs(pull.X) < 0.9 && Math.Abs(pull.Y) < 0.7, $"{id}: {pull} at {down} below the face");
+            }
+            Assert.True(Math.Abs(Way(0).X) < 16, $"{id}: the face moves {Way(0).X}");
+        }
+    }
+
     [Fact]
     public void Standing_still_nothing_is_bent()
     {
         var puppet = new Puppet(default, default, Wardrobe.All[0], "off", "off", 1, default, false);
-        for (var y = 0; y < 1216; y += 50) for (var x = 0; x < 832; x += 50) Assert.Equal(new SkiaSharp.SKPoint(x, y), puppet.Bend(new(x, y)));
+        for (var y = 0; y < 1216; y += 50) for (var x = 0; x < 832; x += 50) Assert.Equal(new SKPoint(x, y), puppet.Bend(new(x, y)));
+    }
+
+    /// <summary>All outfits looking to all sides, side by side.</summary>
+    [AvaloniaFact]
+    public void Every_outfit_can_look_around()
+    {
+        var row = new WrapPanel();
+        foreach (var outfit in Wardrobe.All)
+            foreach (var (look, to) in new[] { ("off", new SKPoint(-1, 0.3f)), ("off", new(0, 0)), ("off", new(1, -0.3f)), ("listening", new(-1, 0)), ("thinking", new(0.6f, -0.8f)), ("acting", new(1, 0)), ("ask", new(-1, -0.5f)), ("halted", new(1, 0.5f)) })
+                row.Children.Add(new Figure { Part = "bust", Outfit = outfit.Id, Look = look, Still = new Pose(1.2f, 1, to, new(-to.X * 0.4f, 0), 0, 0, 0, 0), Width = 240, Height = 240 });
+        var window = new Window { Width = 1920, Height = 1680, Content = row, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, "Looking");
+        window.Close();
     }
 
     /// <summary>A few seconds of her life as single pictures; only made when somebody wants to see them.</summary>
@@ -126,8 +181,8 @@ public class FigureTests
         for (var i = 0; i < (film ? 72 : 2); i++)
         {
             var t = i / 12f;
-            var look = new SkiaSharp.SKPoint(MathF.Sin(t * 1.05f), MathF.Sin(t * 2.1f) * 0.6f);
-            var lag = new SkiaSharp.SKPoint(-MathF.Cos(t * 1.05f - 0.5f) * 0.6f, 0.1f);
+            var look = new SKPoint(MathF.Sin(t * 1.05f), MathF.Sin(t * 2.1f) * 0.6f);
+            var lag = new SKPoint(-MathF.Cos(t * 1.05f - 0.5f) * 0.6f, 0.1f);
             var talks = i is > 48 and < 64;
             var pose = new Pose(t, 1, look, lag, talks ? 0.03f * MathF.Sin(t * 3.4f) : 0, i is > 48 and < 53 ? 0.05f * MathF.Sin((i - 48) / 5f * MathF.PI) : 0, i is 14 or 15 or 38 ? 1 : 0, talks ? MathF.Max(0, MathF.Sin(t * 11)) : 0);
             foreach (var f in (Figure[])[big, small]) (f.Still, f.Look) = (pose, talks ? "speaking" : "off");

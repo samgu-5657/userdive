@@ -51,6 +51,7 @@ try {
     if ($p.ExitCode) { throw "msiexec /x: $($p.ExitCode)" }
     foreach ($f in $exe, $link) { if (Test-Path $f) { throw "left behind: $f" } }
     'everything is there'
+    exit 0                                     # or the page of the run takes over what the engine said to --help, which is 1
 } catch {
     Show-Trouble "$_"
     exit 1

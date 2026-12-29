@@ -128,12 +128,15 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         if: always()
+        continue-on-error: true                 # only a picture: a lost connection must not cost the package
         with:
           name: screen-${{ matrix.target }}
           path: screen-*.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
-        with:
+        id: first
+        continue-on-error: true
+        with: &package
           name: package-${{ matrix.target }}
           path: |
             frontend/artifacts/*.msi
@@ -141,3 +144,8 @@ jobs:
             frontend/artifacts/*.dmg
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
+      - name: Upload the package again if the connection was lost
+        if: steps.first.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with: *package

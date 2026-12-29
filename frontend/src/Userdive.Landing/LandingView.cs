@@ -76,7 +76,7 @@ public partial class LandingView : UserControl
             Classes.Set("narrow", narrow);
             var line = this.FindControl<TextBlock>("Headline")!;
             (line.FontSize, line.LineHeight) = narrow ? (54, 62) : (88, 98);
-            star.Width = star.Height = Math.Min(400, e.NewSize.Width - 90);
+            star.Width = star.Height = Math.Clamp(e.NewSize.Width - 90, 0, 400);          // a tab in the background has no size at first
         };
     }
 

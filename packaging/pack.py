@@ -99,7 +99,7 @@ def msi(folder: Path, file: Path, version: str) -> None:
     extra = folder.parent / "extra"
     extra.mkdir()
     run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", HERE / "windows" / "shortcut.ps1", "-To", extra / "Userdive.lnk")
-    run(os.environ.get("WIX", "wix"), "build", HERE / "windows" / "Userdive.wxs", "-arch", "x64", "-d", f"Version={version}",
+    run(os.environ.get("USERDIVE_WIX", "wix"), "build", HERE / "windows" / "Userdive.wxs", "-arch", "x64", "-d", f"Version={version}",
         "-bindpath", f"app={folder}", "-bindpath", f"extra={extra}", "-o", file)
     file.with_suffix(".wixpdb").unlink(missing_ok=True)
 
@@ -133,7 +133,12 @@ def dmg(folder: Path, file: Path, version: str) -> None:
         plistlib.dump(info, f)
     # Signed by nobody ("-"): Apple silicon starts nothing that has no signature at all. Everything beside the program counts as code.
     for part in sorted(p for p in (app / "MacOS").rglob("*") if p.is_file() and p.name != "Userdive"):
-        subprocess.run(["codesign", "--force", "--sign", "-", str(part)], check=True, capture_output=True)
+        signed = subprocess.run(["codesign", "--verify", str(part)], capture_output=True).returncode == 0
+        if not signed:                                                           # what Microsoft has signed stays as it is
+            part.chmod(part.stat().st_mode | 0o200)
+            done = subprocess.run(["codesign", "--force", "--sign", "-", str(part)], capture_output=True, text=True)
+            if done.returncode:
+                raise SystemExit(f"codesign {part.name}: {done.stderr}")
     run("codesign", "--force", "--sign", "-", app.parent)
     run("codesign", "--verify", "--strict", app.parent)
     (image / "Applications").symlink_to("/Applications")

@@ -93,12 +93,14 @@
   </Style>
   <Style Selector="c|Glass">
     <Setter Property="CornerRadius" Value="28" />
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
           <Border x:Name="Shadow" CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Float}" />
-          <!-- Avalonia 12.2 blurs a whole rectangle, whatever clips it: so only the one that fits inside the round corners. -->
-          <Border x:Name="Blur" Margin="8.5" BackdropEffect="blur(20)" />
+          <Border CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+            <Border BackdropEffect="blur(20)" />
+          </Border>
           <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{DynamicResource Glass}" BorderBrush="{DynamicResource InkLine}" BorderThickness="1" />
           <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" />
         </Panel>
@@ -106,9 +108,6 @@
     </Setter>
     <Style Selector="^.flat /template/ Border#Shadow">
       <Setter Property="BoxShadow" Value="none" />
-    </Style>
-    <Style Selector="^.flat /template/ Border#Blur">
-      <Setter Property="Margin" Value="5.5" />
     </Style>
   </Style>
   <Style Selector="Border.capsule">

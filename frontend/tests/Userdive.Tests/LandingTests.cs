@@ -31,6 +31,18 @@ public class LandingTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(1, 1), InlineData(60, 900), InlineData(320, 568), InlineData(3840, 2160)]
+    public void No_size_breaks_the_page(int width, int height)
+    {
+        var window = new Window { Width = width, Height = height, Content = new LandingView { DataContext = Model("", null) } };
+        window.Show();
+        Pictures.Shoot(window, "Any");
+        window.Width = 1280;
+        Pictures.Shoot(window, "Any");
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void Visitors_are_offered_the_file_for_their_system()
     {

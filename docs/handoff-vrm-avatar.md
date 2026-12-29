@@ -122,3 +122,43 @@
 3. 与用户确认 Open Questions（尤其是高精度美术资产来源与是否安装 Blender）。
 4. 端到端跑通 CharacterStudio 拼搭/自定义导入/导出 + Blender HIP RT 烘焙（如已安装 Blender）。
 5. 补齐全部 15 处真机截图对照、`BallView`/`StripView` 透明与穿透测试、自动/手动 fallback 录屏，完善 PR 描述交付。
+
+---
+
+## 10. Opus 接手确认（2026-12-29 14:00）
+
+读过：本文件、`git log origin/main..HEAD`（4 个提交）、全部新增代码与测试。**PR 还不存在**，所以没有 PR 描述和评论可读；open questions 只有第 8 节这 4 条。
+
+### 10.1 我理解的已完成 / 未完成
+
+已完成，不重做：
+- 三层结构：`Userdive.App`（不认识 MonoGame）← 接口 `IAvatar3DRenderer` ← `Userdive.Avatar3D`，只由桌面端注入。
+- 离屏渲染再交给 Avalonia 画（而不是嵌子窗口）。
+- 共享配置 `AvatarConfig`、三档模式（自动 / 3D / Live2D）、设置页开关、保存到 `front.json`。
+- GLB/VRM 容器解析；VRM 1.0 使用条款字段；15 处形象位置的盘点。
+- 重跑过：`AvatarPipelineTests` + `Avatar3DTests` 7 项、Python 35 项，都通过；`git diff origin/main -- src/` 为 0 行。
+
+未完成：第 6 节全部 5 条，加上 10.3 里的问题。
+
+### 10.2 推进顺序
+1. 先修让 3D 出不来或会卡界面的问题（10.3 的 A–E），每条配测试。
+2. 渲染器：贴图、骨骼蒙皮、表情形变、分层卡通着色、描边、抗锯齿。
+3. 模型：用 Blender 脚本生成带骨骼、表情、贴图和烘焙光影的全身 / 上半身。
+4. CharacterStudio 实跑：拼搭、自定义网格与贴图、导出，再导回本仓库。
+5. 官网 6 处（见 F）。
+6. 15 处逐个截图对照、fallback 验证、全量回归，写 PR。
+
+### 10.3 文档与代码实际状态对不上的地方
+| | 文档说法 | 实际 |
+|---|---|---|
+| A | 桌面端已接入 3D | `Program.cs` 用 `places.Data` 当模型根目录，模型却随程序装在 `AppContext.BaseDirectory/assets/avatar`。安装版和 `--check` 都找不到模型，**悄悄退回 2D，而设置页仍显示“当前：3D”**。只有在仓库里直接运行时碰巧能找到。 |
+| B | 自动 fallback 已完成 | `GpuProbe` 问的是 Vulkan，渲染用的却是 OpenGL；没有 `vulkaninfo` 时一律当作“有显卡”。软件渲染（llvmpipe、GDI Generic、SwiftShader）识别不出来。 |
+| C | 未提及 | `Figure.Render` 在界面线程上同步等渲染结果，最长 2 秒；多个形象同时在屏时会互相排队。 |
+| D | 跟随鼠标、动画已生效 | 缓存键把时间取到 0.1 秒，动画最多每秒约 10 张。 |
+| E | “法线描边 / cel 光照” | 着色是 `BasicEffect` 的普通 Phong；没有贴图、蒙皮、形变；`PreferMultiSampling` 只作用于后台缓冲，离屏目标没有抗锯齿。 |
+| F | 15 处都由 3D 管线覆盖 | 其中 6 处（10–15）在官网，跑在浏览器里；`GpuProbe` 对浏览器固定返回“不可用”，MonoGame DesktopGL 也不能在浏览器里跑，所以这 6 处目前必然是 2D。 |
+| G | Blender 未安装 | 没有“安装”，但本机有一份用户同意下载过的便携版 5.2.6（在另一个会话的临时目录里），可以直接用。 |
+| H | 授权表 | MonoGame 写作“MS-PL / MIT”，要按包里的许可证核实。 |
+
+### 10.4 与用户之前的决定有关的约束
+- 用户定稿过一个高精度 3D 头模，并说过“不用上传，留在本地就行”。本分支是公开的，所以**不把那个头模放进来**，也不放能重新生成它的脚本；是否采用列入 open questions。

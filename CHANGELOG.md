@@ -5,6 +5,8 @@
 
 ## [未发布]
 
+## [0.2.0] - 2026-12-29
+
 ### 新增
 
 - 澪汐：住在软件里的二次元角色，代替小精灵小潜。主页有全身立绘，悬浮窗和提示里是半身像，九种表情说明她在做什么。
@@ -38,5 +40,6 @@
 - 安装包没有签名，第一次打开时系统会提醒。
 - 模型不在安装包里，要自己下载。
 
-[未发布]: https://github.com/samgu-5657/userdive/compare/v0.1.0...HEAD
+[未发布]: https://github.com/samgu-5657/userdive/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/samgu-5657/userdive/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samgu-5657/userdive/releases/tag/v0.1.0

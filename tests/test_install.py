@@ -200,8 +200,26 @@ def test_check_setup_low_disk_python_and_missing_package(tmp_path: Path) -> None
     assert by_id["pkg:httpx"].status == "ok"
     assert by_id["pkg:pillow"].status == "missing"
     disk_items = [item for item in report.checks if item.id.startswith("disk:")]
-    assert disk_items and all(item.status == "problem" for item in disk_items)
+    assert disk_items and all(item.status == "notice" for item in disk_items)
     assert all("25.0 GB" in item.detail for item in disk_items)
+
+
+def test_low_disk_alone_is_only_a_reminder(tmp_path: Path) -> None:
+    """Whoever has all files in place needs no more room for them."""
+    rocm, model, speech, req = _create_complete_layout(tmp_path)
+    sizes = _fake_sizes(model, rocm)
+    report = check_setup.run_checks(
+        rocm_dir=rocm,
+        model_path=model,
+        speech_dir=speech,
+        requirements_path=req,
+        python_version=(3, 12, 0),
+        dist_exists_fn=lambda _name: True,
+        file_size_fn=lambda p: sizes[p],
+        disk_free_fn=lambda _p: 10 * 1024**3,
+    )
+    assert report.ok and report.typing_ready
+    assert "[提醒]" in check_setup.format_report_text(report)
 
 
 def test_check_setup_cli_json_and_exit_code(tmp_path: Path) -> None:

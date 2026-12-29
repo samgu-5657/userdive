@@ -29,8 +29,8 @@ Write-Host "项目目录：$ProjectRoot"
 # Step 1: Check Windows 11, 64-bit.
 Write-Step "1" "检查操作系统（需要 Windows 11 64 位）..."
 $os = [Environment]::OSVersion
-$isWindows = ($os.Platform -eq [PlatformID]::Win32NT)
-$isWin11 = ($isWindows -and $os.Version.Major -ge 10 -and $os.Version.Build -ge 22000)
+$onWindows = ($os.Platform -eq [PlatformID]::Win32NT)
+$isWin11 = ($onWindows -and $os.Version.Major -ge 10 -and $os.Version.Build -ge 22000)
 $is64Bit = [Environment]::Is64BitOperatingSystem
 if (-not ($isWin11 -and $is64Bit)) {
     $arch = if ($is64Bit) { "64 位" } else { "32 位" }

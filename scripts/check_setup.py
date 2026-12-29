@@ -44,6 +44,7 @@ STATUS_LABELS = {
     "ok": "通过",
     "missing": "缺少",
     "problem": "有问题",
+    "notice": "提醒",
 }
 
 _REQ_NAME_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
@@ -55,10 +56,14 @@ class CheckItem:
 
     id: str
     name: str
-    status: str  # "ok" | "missing" | "problem"
+    status: str  # "ok" | "missing" | "problem" | "notice" (does not stop anything from working)
     detail: str
     fix: str
     category: str = "core"  # "core" | "speech"
+
+    @property
+    def fine(self) -> bool:
+        return self.status in ("ok", "notice")
 
     @property
     def status_label(self) -> str:
@@ -78,11 +83,11 @@ class SetupReport:
 
     @property
     def ok(self) -> bool:
-        return all(item.status == "ok" for item in self.checks)
+        return all(item.fine for item in self.checks)
 
     @property
     def typing_ready(self) -> bool:
-        return all(item.status == "ok" for item in self.checks if item.category != "speech")
+        return all(item.fine for item in self.checks if item.category != "speech")
 
     @property
     def voice_ready(self) -> bool:
@@ -91,7 +96,7 @@ class SetupReport:
     @property
     def only_speech_missing(self) -> bool:
         speech_items = [item for item in self.checks if item.category == "speech"]
-        return self.typing_ready and any(item.status != "ok" for item in speech_items)
+        return self.typing_ready and any(not item.fine for item in speech_items)
 
     @property
     def summary(self) -> str:
@@ -430,9 +435,9 @@ def run_checks(
                 CheckItem(
                     f"disk:{key}",
                     f"磁盘剩余空间（{key}）",
-                    "problem",
+                    "notice",
                     f"当前仅剩 {_format_gb(free_bytes)}，少于建议的 {_format_gb(min_free_bytes)}。",
-                    "请清理磁盘空间（至少预留 25 GB），或把模型放到空间充足的磁盘。",
+                    "模型还没下载时，请先腾出 25 GB，或把模型放到别的磁盘；模型都已放好就不用管。",
                 )
             )
         else:

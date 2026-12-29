@@ -24,7 +24,7 @@ public class LandingTests
     public void The_page_can_be_drawn(string name, int width, bool night)
     {
         var view = new LandingView { DataContext = Model("windows", night ? null : Sample) };
-        view.SetValue(App.Controls.Sprite.IsCalmProperty, true);
+        view.SetValue(App.Controls.Figure.IsCalmProperty, true);
         var window = new Window { Width = width, Height = 5600, Content = view, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
         window.Show();
         Pictures.Shoot(window, name);

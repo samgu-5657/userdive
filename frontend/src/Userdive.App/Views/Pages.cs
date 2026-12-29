@@ -58,7 +58,7 @@ public partial class MainView : UserControl
 
     private void Calm(bool calm)
     {
-        SetValue(Sprite.IsCalmProperty, calm);
+        SetValue(Figure.IsCalmProperty, calm);
         _shown.PageTransition = calm ? null : new CompositePageTransition
         {
             PageTransitions =
@@ -96,7 +96,16 @@ public partial class HomePage : UserControl
     public void Watch(PointerEventArgs e)
     {
         var big = this.FindControl<Figure>("Big")!;
-        if (big.IsEffectivelyVisible) big.Watch(e.GetPosition(big));
+        big.Watch(e.GetPosition(big));
+    }
+
+    /// <summary>She stands at the right; what is said keeps to the left of her. In a narrow window she takes less room.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        var room = Math.Clamp(e.NewSize.Width * 0.43, 240, 520);
+        this.FindControl<Figure>("Big")!.Width = room;
+        this.FindControl<Panel>("Left")!.Margin = new Thickness(0, 0, room - 60, 0);
     }
 
     private void Asked(string what)

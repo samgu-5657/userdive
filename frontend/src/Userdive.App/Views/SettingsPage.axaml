@@ -9,6 +9,21 @@
     <StackPanel MaxWidth="820" Margin="24,18,24,70" Spacing="16">
       <TextBlock Classes="title" Text="按你的习惯来" />
       <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="head" Text="澪汐的衣装" />
+          <ListBox Classes="wardrobe" ItemsSource="{Binding Settings.Outfits}" SelectedItem="{Binding Settings.Outfit}" AutomationProperties.Name="澪汐的衣装">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="c:Outfit">
+                <StackPanel Spacing="2">
+                  <c:Figure Outfit="{Binding Id}" Width="92" Height="92" IsCalm="True" />
+                  <TextBlock Text="{Binding Name}" FontSize="13" HorizontalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
         <StackPanel Spacing="16">
         <TextBlock Classes="head" Text="样子" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">

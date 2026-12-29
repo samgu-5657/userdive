@@ -8,6 +8,10 @@
 
 ![澪汐的表情](docs/images/new-moods.png)
 
+![七套衣装](docs/images/new-wardrobe.png)
+
+立绘是在本机用 AI 生成的原创形象，设定见 [CHARACTER.md](docs/CHARACTER.md)。
+
 你可以这样说：
 
 - “打开记事本，写上明天下午三点开会，然后保存”

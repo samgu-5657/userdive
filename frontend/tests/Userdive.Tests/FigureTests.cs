@@ -1,65 +1,68 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
-using Avalonia.Threading;
+using Avalonia.Styling;
 using Userdive.App.Controls;
+using Userdive.App.Models;
 
 namespace Userdive.Tests;
 
-public class FigureTests : IDisposable
+public class FigureTests
 {
-    private readonly Func<string, Stream?> _before = Figure.Open;
+    public static TheoryData<string> Outfits => [.. Wardrobe.All.Select(o => o.Id)];
 
-    public FigureTests() => Figure.Forget();
-
-    public void Dispose()
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
+    public void Every_outfit_is_complete(string id)
     {
-        Figure.Open = _before;
-        Figure.Forget();
+        var outfit = Wardrobe.Find(id);
+        Assert.Equal(id, outfit.Id);
+        Assert.Equal(new PixelSize(832, 1216), Wardrobe.Picture(outfit, "figure").PixelSize);
+        Assert.All(Wardrobe.Moods, mood => Assert.Equal(new PixelSize(176, 176), Wardrobe.Picture(outfit, mood).PixelSize));
+        Assert.True(new Rect(Outfit.Whole).Contains(outfit.FaceRect));
     }
 
-    private static Stream Picture()
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public void Every_mood_can_be_told_from_the_others(bool night)
     {
-        var stream = new MemoryStream();
-        using (var bitmap = new WriteableBitmap(new PixelSize(8, 16), new Vector(96, 96), PixelFormat.Bgra8888)) bitmap.Save(stream, new PngBitmapEncoderOptions());
-        stream.Position = 0;
-        return stream;
-    }
-
-    private static (Window, Figure) Show(string look)
-    {
-        var figure = new Figure { Look = look, IsCalm = true, Part = "full" };
-        var window = new Window { Width = 200, Height = 300, Content = figure };
+        var row = new WrapPanel { Margin = new Thickness(10) };
+        foreach (var look in Pictures.Looks) row.Children.Add(new Figure { Look = look, Loud = 3, IsCalm = true, Width = 200, Height = 200 });
+        foreach (var look in Pictures.Looks) row.Children.Add(new Figure { Look = look, IsCalm = true, Part = "face", Width = 64, Height = 64 });
+        var window = new Window { Width = 1040, Height = 500, Content = row, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
         window.Show();
-        Dispatcher.UIThread.RunJobs();
-        return (window, figure);
-    }
-
-    [AvaloniaFact]
-    public void Without_pictures_the_small_diver_stands_in()
-    {
-        Figure.Open = _ => null;
-        var (window, figure) = Show("thinking");
-        Assert.Equal("thinking", Assert.IsType<Sprite>(Assert.Single(figure.Children)).Look);
-        figure.Look = "ask";
-        Assert.Equal("ask", ((Sprite)figure.Children[0]).Look);
+        Pictures.Shoot(window, night ? "Moods-night" : "Moods");
         window.Close();
     }
 
     [AvaloniaFact]
-    public void Every_mood_shows_its_picture_or_the_quiet_one()
+    public void The_whole_wardrobe_can_be_drawn()
     {
-        var asked = new List<string>();
-        Figure.Open = name => { asked.Add(name); return name is "full-off" or "full-ask" ? Picture() : null; };
-        var (window, figure) = Show("off");
-        var quiet = Assert.IsType<Image>(Assert.Single(figure.Children)).Source;
-        figure.Look = "ask";
-        Assert.NotSame(quiet, ((Image)figure.Children[^1]).Source);
-        figure.Look = "speaking";                                            // has none
-        Assert.Same(quiet, ((Image)figure.Children[^1]).Source);
-        Assert.Equal(asked.Count, asked.Distinct().Count());                 // each is read once
+        var row = new WrapPanel();
+        foreach (var outfit in Wardrobe.All) row.Children.Add(new Figure { Outfit = outfit.Id, Part = "full", IsCalm = true, Look = "speaking", Width = 300, Height = 440 });
+        var window = new Window { Width = 1210, Height = 890, Content = row, RequestedThemeVariant = ThemeVariant.Dark };
+        window.Show();
+        Pictures.Shoot(window, "Wardrobe");
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Changing_clothes_reaches_everybody_and_strange_names_change_nothing()
+    {
+        var settings = new SettingsModel(new Recorder());
+        var told = 0;
+        void Count() => told++;
+        Wardrobe.Changed += Count;
+        try
+        {
+            settings.Outfit = Wardrobe.Find("snow");
+            settings.Outfit = null!;                                         // a list that is being filled has no choice for a moment
+            Assert.Equal(("snow", 1), (Wardrobe.Worn.Id, told));
+            Assert.Equal("tide", Wardrobe.Find("armour").Id);
+        }
+        finally
+        {
+            Wardrobe.Changed -= Count;
+            Wardrobe.Worn = Wardrobe.All[0];
+        }
     }
 }

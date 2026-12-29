@@ -133,7 +133,7 @@ public sealed class BallWindow : AsideWindow
 
     private void Fit()
     {
-        var side = _desk.BallSize * 1.5;         // the setting is the size of the old ball; ears, hands and sound come on top
+        var side = _desk.BallSize * 2.2;         // the setting is the size of the old ball; head, shoulders and sound need more
         (Width, Height) = (side + BallView.ExtrasWidth, side);
     }
 

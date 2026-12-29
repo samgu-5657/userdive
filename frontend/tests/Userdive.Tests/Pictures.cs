@@ -93,17 +93,4 @@ public class Pictures
         Shoot(window, "Small");
         window.Close();
     }
-
-    [AvaloniaTheory]
-    [InlineData(false), InlineData(true)]
-    public void Every_mood_has_a_face_of_its_own(bool night)
-    {
-        var row = new WrapPanel { Margin = new Thickness(10) };
-        foreach (var look in Looks) row.Children.Add(new Sprite { Look = look, Moment = 1.3, Loud = 3, Width = 200, Height = 200 });
-        foreach (var look in Looks) row.Children.Add(new Sprite { Look = look, Moment = 1.3, Width = 56, Height = 56 });
-        var window = new Window { Width = 1040, Height = 500, Content = row, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
-        window.Show();
-        Shoot(window, night ? "Moods-night" : "Moods");
-        window.Close();
-    }
 }

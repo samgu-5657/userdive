@@ -8,9 +8,10 @@
   <meta property="og:title" content="澪汐：你说，我听着呢">
   <meta property="og:description" content="模型在你自己的显卡上跑，不连云端。开源，可以在网页里先试玩。">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://samgu-5657.github.io/userdive/lingxi.webp">
   <meta name="theme-color" content="#F7F8FC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161B33" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/png" href="icon.png">
   <script type="importmap"></script>
   <style>
     /* The same three colours as frontend/src/Userdive.App/Theme.axaml */
@@ -23,31 +24,20 @@
     #first { position: fixed; inset: 0; z-index: 9; background: var(--ground); display: grid; place-content: center; justify-items: center;
       gap: 14px; padding: 24px; text-align: center; transition: opacity .45s }
     #first.gone { opacity: 0; pointer-events: none }
-    #first svg { width: 168px; animation: bob 1.6s ease-in-out infinite }
+    #first img { border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); animation: bob 1.6s ease-in-out infinite }
     #first h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); line-height: 1.25 }
     #first p { margin: 0; max-width: 34em; line-height: 1.8; opacity: .75 }
     #first a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px }
     #line { width: 220px; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--accent) 16%, transparent) }
     #bar { height: 100%; border-radius: 4px; background: var(--accent); transform: scaleX(.02); transform-origin: left; transition: transform .2s }
     @keyframes bob { 50% { transform: translateY(-8px) } }
-    @media (prefers-reduced-motion: reduce) { #first svg { animation: none } }
+    @media (prefers-reduced-motion: reduce) { #first img { animation: none } }
   </style>
 </head>
 <body>
   <div id="out"></div>
   <main id="first">
-    <svg viewBox="0 0 120 120" aria-hidden="true">
-      <g fill="var(--accent)" stroke="var(--accent)" stroke-linejoin="round" stroke-linecap="round">
-        <path stroke-width="7" d="M27 46L22 22L44 31ZM93 46L98 22L76 31Z"/><path fill="none" stroke-width="3.4" d="M60 30Q58 20 64 13"/>
-        <ellipse cx="60" cy="66" rx="42" ry="39"/><circle cx="21" cy="84" r="7"/><circle cx="99" cy="84" r="7"/>
-        <ellipse cx="46" cy="103" rx="8" ry="4.5"/><ellipse cx="74" cy="103" rx="8" ry="4.5"/>
-      </g>
-      <circle cx="64" cy="13" r="4.6" fill="var(--ground)" stroke="var(--accent)" stroke-width="3"/>
-      <rect x="27" y="45" width="66" height="41" rx="20.5" fill="var(--ground)"/>
-      <g fill="var(--ink)"><ellipse cx="45.5" cy="63" rx="5.6" ry="7.8"/><ellipse cx="74.5" cy="63" rx="5.6" ry="7.8"/></g>
-      <g fill="var(--ground)"><circle cx="44" cy="60" r="2.2"/><circle cx="73" cy="60" r="2.2"/></g>
-      <path d="M54.6 73Q57.3 78 60 74Q62.7 78 65.4 73" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
+    <img src="lingxi.webp" width="168" height="168" alt="澪汐">
     <h1>你说，我听着呢</h1>
     <p>澪汐，住在你电脑里的桌面助手。听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型在本机运行，不连云端。</p>
     <div id="line"><div id="bar"></div></div>

@@ -22,7 +22,7 @@ src/bridge/                 Python 这一侧的桥
 
 澪汐的样子（`Look`）：`off` 待命、`listening` 在听、`thinking` 在想、`acting` 在做、`paused` 停一半、`ask` 问你、`halted` 停手、`speaking` 在读、`gone` 后台不在。
 
-图标是占位：在 Windows 上，运行时从用户自己的系统里读取 MSI 安装程序的图标，不随包分发；macOS 用系统的默认图标；Linux 用 Tango 主题的程序图标。
+她的设定、衣装、表情和软件图标见 [CHARACTER.md](CHARACTER.md)。立绘是插画，不受三种颜色的限制，但只能是蓝紫、白和少量浅粉。
 
 ## 和后端的约定
 

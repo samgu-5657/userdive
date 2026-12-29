@@ -34,7 +34,7 @@
     <Style Selector="StackPanel.mood">
       <Setter Property="Width" Value="250" />
       <Setter Property="Margin" Value="0,8" />
-      <Style Selector="^ c|Sprite"><Setter Property="Width" Value="164" /><Setter Property="Height" Value="164" /></Style>
+      <Style Selector="^ c|Figure"><Setter Property="Width" Value="164" /><Setter Property="Height" Value="164" /></Style>
     </Style>
     <!-- a narrow page -->
     <Style Selector="l|LandingView.narrow">
@@ -45,7 +45,7 @@
       <!-- the window of a desktop program is of no use on a telephone -->
       <Style Selector="^ :is(Control).wide"><Setter Property="IsVisible" Value="False" /></Style>
       <Style Selector="^ StackPanel.mood"><Setter Property="Width" Value="168" /></Style>
-      <Style Selector="^ StackPanel.mood c|Sprite"><Setter Property="Width" Value="126" /><Setter Property="Height" Value="126" /></Style>
+      <Style Selector="^ StackPanel.mood c|Figure"><Setter Property="Width" Value="126" /><Setter Property="Height" Value="126" /></Style>
     </Style>
   </UserControl.Styles>
 
@@ -67,16 +67,16 @@
             </WrapPanel>
           </StackPanel>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
-            <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Center" Margin="150,0,0,0" BoxShadow="none">
+            <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Center" Margin="190,0,0,-46" ZIndex="1" BoxShadow="none">
               <TextBlock Text="{Binding Mood.Words}" FontSize="15" />
             </Border>
-            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="200" Command="{Binding NextMoodCommand}" AutomationProperties.Name="点一点澪汐">
+            <Button Classes="b" Background="Transparent" Padding="0" CornerRadius="30" Command="{Binding NextMoodCommand}" AutomationProperties.Name="点一点澪汐">
               <Button.Styles>
                 <Style Selector="Button.b:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.b:pressed /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="Transparent" />
                 </Style>
               </Button.Styles>
-              <c:Figure x:Name="Star" Width="400" Height="400" Look="{Binding Mood.Look}" Loud="3" />
+              <c:Figure x:Name="Star" Part="full" Width="430" Height="628" Look="{Binding Mood.Look}" Loud="3" />
             </Button>
             <TextBlock Classes="soft" Text="点一点，她会换个心情" HorizontalAlignment="Center" />
           </StackPanel>
@@ -111,6 +111,25 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+
+        <!-- clothes -->
+        <l:Pair MaxWidth="1120" Margin="28,0" LeftShare="0.52" ColumnGap="40">
+          <StackPanel VerticalAlignment="Center" Spacing="22">
+            <TextBlock Classes="big" Text="今天穿哪一套？" />
+            <TextBlock Classes="lead" Text="七套衣装，点一下就换。整个网页里的她都会跟着换，软件里也一样，在“设置”里挑。" />
+            <ListBox Classes="wardrobe" ItemsSource="{Binding Demo.Settings.Outfits}" SelectedItem="{Binding Demo.Settings.Outfit}" AutomationProperties.Name="澪汐的衣装">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="c:Outfit">
+                  <StackPanel Spacing="2">
+                    <c:Figure Outfit="{Binding Id}" Width="104" Height="104" IsCalm="True" />
+                    <TextBlock Text="{Binding Name}" FontSize="14" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+          <c:Figure Part="full" Look="speaking" Height="640" HorizontalAlignment="Center" />
+        </l:Pair>
 
         <!-- why one can trust it: the one loud surface of the page -->
         <Border Background="{DynamicResource Accent}" Padding="0,84">
@@ -213,7 +232,7 @@
         <StackPanel Classes="part" Spacing="12">
           <c:Figure Width="120" Height="120" Look="gone" />
           <TextBlock Classes="soft" HorizontalAlignment="Center" TextAlignment="Center"
-                     Text="这个网页和桌面程序用同一套 Avalonia 界面写成，在你的浏览器里以 WebAssembly 运行，不收集任何信息。" />
+                     Text="这个网页和桌面程序用同一套 Avalonia 界面写成，在你的浏览器里以 WebAssembly 运行，不收集任何信息。&#x0a;澪汐的立绘是在本机用 AI 生成的原创形象。" />
           <WrapPanel HorizontalAlignment="Center" ItemSpacing="8">
             <Button Classes="b small" Content="源代码" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive" />
             <Button Classes="b small" Content="使用说明" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive/blob/main/docs/USER_GUIDE.md" />
@@ -226,7 +245,7 @@
     <!-- floats above everything -->
     <c:Glass VerticalAlignment="Top" HorizontalAlignment="Center" Margin="16,16,16,0" Padding="8,6" CornerRadius="28">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <c:Figure Width="40" Height="40" IsCalm="True" Look="off" />
+        <c:Figure Part="face" Width="40" Height="40" IsCalm="True" Look="off" />
         <TextBlock Classes="loud" Text="澪汐" FontSize="22" VerticalAlignment="Center" Margin="2,0,14,0" />
         <StackPanel Classes="links" Orientation="Horizontal" Spacing="4">
           <Button Classes="b small ghost" Content="试玩" Click="Go" Tag="Play" />

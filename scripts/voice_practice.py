@@ -11,8 +11,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PAGE = """<!doctype html><html lang="zh"><meta charset="utf-8"><title>语音练习页</title>
 <style>body{font:22px "Microsoft YaHei",sans-serif;padding:50px;transition:background .2s}button{font:inherit;padding:16px 34px;margin:14px}
-.on{background:#ffe9a8}</style><h1>语音练习页</h1><p id="s">灯现在是关着的</p>
+.on{background:#ffe9a8}li{margin:12px 0}b{color:#0a58ca}</style><h1>语音练习页</h1><p id="s">灯现在是关着的</p>
 <button id="a">开灯</button><button id="b">关灯</button><button disabled>抽奖</button>
+<ol><li>按一下 Ctrl+Alt+Shift+V，等屏幕最下面的长条变成绿色</li>
+<li>说：<b>点一下开灯按钮</b>，等网页变黄。再说：<b>点一下关灯按钮</b></li>
+<li>说：<b>点一下抽奖按钮</b>。长条变蓝后，马上说：<b>停止</b>。变红就成功了</li>
+<li>第 3 步一共做 20 次，长条上会写这是第几次</li>
+<li>做完再按一下 Ctrl+Alt+Shift+V</li></ol>
 <script>const set=(on)=>{document.body.className=on?"on":"";s.textContent=on?"灯现在是亮着的":"灯现在是关着的";fetch(on?"/on":"/off",{method:"POST"})}
 a.onclick=()=>set(true);b.onclick=()=>set(false)</script></html>""".encode()
 

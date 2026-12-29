@@ -75,6 +75,11 @@ class Conversation:
     def busy(self) -> bool:
         return self._busy.is_set()
 
+    @property
+    def stopped(self) -> bool:
+        """The task that ended last, or is ending, was stopped by voice."""
+        return self._stopped
+
     def toggle(self) -> bool:
         """The talk key. Returns whether the microphone is on now."""
         with self._lock:

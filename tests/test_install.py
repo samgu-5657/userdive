@@ -20,7 +20,7 @@ INSTALL_CMD = ROOT / "install.cmd"
 INSTALL_PS1 = ROOT / "scripts" / "install.ps1"
 CHECK_SETUP = ROOT / "scripts" / "check_setup.py"
 
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.append(str(ROOT / "scripts"))
 import check_setup  # noqa: E402
 
 

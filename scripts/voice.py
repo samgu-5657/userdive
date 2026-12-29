@@ -82,7 +82,9 @@ def main() -> int:
     news: queue.SimpleQueue = queue.SimpleQueue()          # for the strip on the screen, drawn by the main thread
 
     def show(kind: str, text: str) -> None:
-        news.put((kind, text))
+        count = f"（第 {len(talk.halts)} 次）" if kind == "halted" and talk is not None else ""
+        if not (kind == "result" and talk is not None and talk.stopped):       # the strip stays red until the next words
+            news.put((kind, text + count))
         text = {"on": f"已打开，请说话。再按 {KEY} 关闭", "off": "已关闭"}.get(text, text) if kind == "mic" else text
         end = "\r" if kind == "hearing" else "\n"
         print(f"[{LABEL[kind]}] {text}".ljust(70), end=end, flush=True)

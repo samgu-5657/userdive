@@ -1,0 +1,56 @@
+# The web page. Built again for every change on main and after every release, so that it always offers the latest files.
+name: Web page
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", "CHANGELOG.md", "packaging/release_info.py", ".github/workflows/pages.yml"]
+  pull_request:
+    paths: ["frontend/**", "CHANGELOG.md", "packaging/release_info.py", ".github/workflows/pages.yml"]
+  workflow_run:                                 # a release made by a workflow starts no other one by itself
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: frontend/global.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: dotnet workload install wasm-tools
+      - name: What the latest release offers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: (gh api "repos/$GITHUB_REPOSITORY/releases/latest" || echo '{}') | python packaging/release_info.py frontend/src/Userdive.Landing/release.json
+      - run: dotnet publish frontend/src/Userdive.Site -c Release -o site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/wwwroot
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

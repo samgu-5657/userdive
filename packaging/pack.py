@@ -83,12 +83,14 @@ def back_end(target: str, to: Path) -> None:
         (to / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / file, to / file)
     # Compiled now, because the installed program does not write into its own folder. The source is never compared again.
-    run(exe, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", to / "src", lib, env=clean)
+    run(exe, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", to, "-p", "backend", to / "src", lib, env=clean)
 
 
 def program(target: str, to: Path) -> None:
     dotnet = os.environ.get("DOTNET", "dotnet")
     run(dotnet, "publish", ROOT / "frontend" / "src" / "Userdive.Desktop", "-c", "Release", "-r", target, "-o", to, "-v", "quiet", "--nologo")
+    for symbols in to.glob("*.pdb"):
+        symbols.unlink()
     shutil.copy2(ROOT / "LICENSE", to / "LICENSE.txt")
     shutil.copy2(HERE / "THIRD-PARTY.md", to)
 

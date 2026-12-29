@@ -13,6 +13,7 @@ from .wire import Wire
 
 LOOKS = {voice_bar.OFF: "off", voice_bar.LISTENS: "listening", voice_bar.WORKS: "acting", voice_bar.WAITS: "paused", voice_bar.HALTED: "halted"}
 STEPS_OF_LOUDNESS = 4
+ELSEWHERE = {"选上面一种方式开始": "选下面一种方式开始", "先在上面选一种方式": "先在下面选一种方式"}          # the buttons are below here
 
 
 class Root:
@@ -73,19 +74,25 @@ class _Entry:
         self._wire.send("window", to="type")
 
 
+def placed(text: str) -> str:
+    for old, new in ELSEWHERE.items():
+        text = text.replace(old, new)
+    return text
+
+
 class Home:
     def __init__(self, root: Root, _desk: Any):
         self.wire = root.wire
         self.try_line, self.entry = _Line(self.wire), _Entry(self.wire)
 
     def write(self, kind: str, text: str) -> None:
-        self.wire.send("write", kind=kind, text=text)
+        self.wire.send("write", kind=kind, text=placed(text))
 
     def show_model(self, state: str, name: str, message: str) -> None:
         self.wire.tell("model", state=state, name=name, message=message)
 
     def show_state(self, mode: str, text: str, **more: bool) -> None:
-        self.wire.tell("state", mode=mode, text=text, **more)
+        self.wire.tell("state", mode=mode, text=placed(text), **more)
 
     def show_models(self, rows: list[dict], using: dict | None, how: str) -> None:
         self.wire.tell("models", rows=rows, using=using, how=how)

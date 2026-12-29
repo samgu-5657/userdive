@@ -64,6 +64,7 @@ def test_a_front_end_is_greeted_changes_a_setting_and_leaves(front, tmp_path):
     hello = front.until("hello")
     assert hello["can_act"] is False and hello["platform"] == sys.platform and hello["settings"]["ball"] == "中"
     guide = front.until("guide")
+    assert "上面" not in front.seen[1]["text"]
     assert [s["id"] for s in guide["steps"]][:3] == ["server", "model", "eyes"] and not any(s["done"] for s in guide["steps"])
     front.order("change", "ball", "大")
     assert front.until("setting")["value"] == "大"

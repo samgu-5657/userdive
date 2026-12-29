@@ -30,7 +30,8 @@ jobs:
         with:
           global-json-file: frontend/global.json
       - name: Test and draw every page
-        run: bash packaging/say.sh dotnet run --project frontend/tests/Userdive.Tests
+        run: bash ../packaging/say.sh dotnet run --project tests/Userdive.Tests
+        working-directory: frontend              # where global.json says which SDK
         env:
           USERDIVE_PICTURES: ${{ github.workspace }}/pictures
       - uses: actions/upload-artifact@v7

@@ -32,11 +32,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: dotnet workload install wasm-tools
+        working-directory: frontend              # where global.json says which SDK
       - name: What the latest release offers
         env:
           GH_TOKEN: ${{ github.token }}
         run: (gh api "repos/$GITHUB_REPOSITORY/releases/latest" || echo '{}') | python packaging/release_info.py frontend/src/Userdive.Landing/release.json
-      - run: bash packaging/say.sh dotnet publish frontend/src/Userdive.Site -c Release -o site
+      - run: bash ../packaging/say.sh dotnet publish src/Userdive.Site -c Release -o ../site
+        working-directory: frontend
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/wwwroot

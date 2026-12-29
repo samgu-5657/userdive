@@ -88,7 +88,8 @@ def back_end(target: str, to: Path) -> None:
 
 def program(target: str, to: Path) -> None:
     dotnet = os.environ.get("DOTNET", "dotnet")
-    run(dotnet, "publish", ROOT / "frontend" / "src" / "Userdive.Desktop", "-c", "Release", "-r", target, "-o", to, "-v", "quiet", "--nologo")
+    run(dotnet, "publish", ROOT / "frontend" / "src" / "Userdive.Desktop", "-c", "Release", "-r", target, "-o", to, "-v", "quiet", "--nologo",
+        cwd=ROOT / "frontend")                                                   # where global.json says which SDK
     for symbols in to.glob("*.pdb"):
         symbols.unlink()
     shutil.copy2(ROOT / "LICENSE", to / "LICENSE.txt")

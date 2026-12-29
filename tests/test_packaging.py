@@ -84,3 +84,12 @@ def test_no_icon_of_windows_is_shipped():
     wix = (ROOT / "packaging" / "windows" / "Userdive.wxs").read_text(encoding="utf-8")
     assert "<Icon" not in wix and "ARPPRODUCTICON" not in wix
     assert "<ApplicationIcon>" not in (ROOT / "frontend" / "src" / "Userdive.Desktop" / "Userdive.Desktop.csproj").read_text(encoding="utf-8")
+
+
+def test_dotnet_is_always_called_where_the_sdk_is_pinned():
+    """dotnet looks for global.json from the folder it is started in, not from the project."""
+    assert (ROOT / "frontend" / "global.json").exists()
+    for name in ("package.yml", "pages.yml"):
+        steps = re.split(r"\n      - ", (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
+        ours = [s for s in steps if re.search(r"dotnet (run|publish|workload)", s)]
+        assert ours and all("working-directory: frontend" in s for s in ours), name

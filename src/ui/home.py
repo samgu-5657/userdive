@@ -156,7 +156,7 @@ class Home:
         tk.Frame(root, bg=LINE, width=1).pack(side=tk.LEFT, fill=tk.Y)
         label(side, "桌面助手", 14, bold=True, anchor="w").pack(fill=tk.X, padx=20, pady=(24, 18))
         self._tabs, self.pages = {}, {}
-        for name, text in (("home", "主页"), ("model", "模型"), ("settings", "设置")):
+        for name, text in (("home", "主页"), ("model", "模型"), ("memory", "记忆"), ("settings", "设置")):
             tab = label(side, text, 11, anchor="w", padx=16, pady=9, cursor="hand2")
             tab.pack(fill=tk.X, padx=10, pady=2)
             tab.bind("<ButtonRelease-1>", lambda e, n=name: self.open(n))
@@ -168,6 +168,7 @@ class Home:
             self.pages[name] = tk.Frame(body, bg=GROUND, padx=26, pady=22)
         self._home(self.pages["home"])
         self._model(self.pages["model"])
+        self._memory(self.pages["memory"])
         self._settings(self.pages["settings"])
         self.page = ""
         self.open("home")
@@ -180,6 +181,8 @@ class Home:
         self.page = name
         if name == "model":
             self.desk.refresh_models()
+        elif name == "memory":
+            self.desk.show_memory()
 
     # ------------------------------------------------------------ home page
     def _home(self, page: tk.Frame) -> None:
@@ -296,6 +299,11 @@ class Home:
         Button(head, "打开模型文件夹", self.desk.open_models_folder, w=130, h=30).pack(side=tk.RIGHT)
         self.how = label(page, "", 9, SOFT, anchor="w", justify=tk.LEFT, wraplength=W - SIDE - 60)
         self.how.pack(side=tk.BOTTOM, fill=tk.X, pady=(10, 0))
+        self.list = self._scrolled(page)
+
+    @staticmethod
+    def _scrolled(page: tk.Frame) -> tk.Frame:
+        """A frame for rows that may be longer than the page."""
         box = tk.Frame(page, bg=LINE, padx=1, pady=1)
         box.pack(fill=tk.BOTH, expand=True)
         view = tk.Canvas(box, bg=PAPER, highlightthickness=0)
@@ -303,11 +311,35 @@ class Home:
         bar.pack(side=tk.RIGHT, fill=tk.Y)
         view.pack(fill=tk.BOTH, expand=True)
         view.configure(yscrollcommand=bar.set)
-        self.list = tk.Frame(view, bg=PAPER)
-        view.create_window(0, 0, window=self.list, anchor="nw", width=W - SIDE - 80)
-        self.list.bind("<Configure>", lambda e: view.configure(scrollregion=view.bbox("all")))
+        rows = tk.Frame(view, bg=PAPER)
+        view.create_window(0, 0, window=rows, anchor="nw", width=W - SIDE - 80)
+        rows.bind("<Configure>", lambda e: view.configure(scrollregion=view.bbox("all")))
         view.bind("<Enter>", lambda e: view.bind_all("<MouseWheel>", lambda e: view.yview_scroll(-e.delta // 120, "units")))
         view.bind("<Leave>", lambda e: view.unbind_all("<MouseWheel>"))
+        return rows
+
+    # ------------------------------------------------------------ memory page
+    def _memory(self, page: tk.Frame) -> None:
+        top = tk.Frame(page, bg=GROUND)
+        top.pack(fill=tk.X, pady=(0, 6))
+        label(top, "记忆", 16, bold=True).pack(side=tk.LEFT)
+        Button(top, "全部忘记", self.desk.forget_all, w=92, h=32).pack(side=tk.RIGHT)
+        Switch(top, self.desk.settings.remember, lambda on: self.desk.change("remember", on)).pack(side=tk.RIGHT, padx=(6, 16))
+        label(top, "记住经验", 10).pack(side=tk.RIGHT)
+        label(page, "它从做成的事里学到的：你常说的词、常去的网站、做成过的步骤。只存在这台电脑上，不对的可以删掉。\n"
+                    "你说“不是，……”时，刚才那次就不会记下来。不记你写的内容和密码。", 9, SOFT, anchor="w", justify=tk.LEFT).pack(fill=tk.X, pady=(0, 12))
+        self.memories = self._scrolled(page)
+
+    def show_memory(self, lines: list[tuple[str, str, str]]) -> None:
+        for child in self.memories.winfo_children():
+            child.destroy()
+        for table, name, text in lines:
+            row = tk.Frame(self.memories, bg=PAPER, padx=16, pady=6)
+            row.pack(fill=tk.X)
+            Button(row, "删除", lambda t=table, n=name: self.desk.forget(t, n), w=58, h=28).pack(side=tk.RIGHT, padx=(10, 0))
+            label(row, text, 10, anchor="w", justify=tk.LEFT, wraplength=W - SIDE - 210).pack(fill=tk.X)
+        if not lines:
+            label(self.memories, "还没有记住什么。多用几次就有了", 10, SOFT).pack(pady=24)
 
     def _choose_file(self) -> None:
         path = filedialog.askopenfilename(parent=self.root, title="选一个模型文件", filetypes=[("模型文件", "*.gguf")])
@@ -377,6 +409,11 @@ class Home:
         for rate in ("快", "正常", "慢"):
             b = self.rates[rate] = Button(f, rate, lambda v=rate: self.desk.change("speak_rate", v), w=52, h=30, main=s.speak_rate == rate)
             b.pack(side=tk.RIGHT, padx=3)
+        f = row("用什么搜索", "说“搜索……”时打开哪个网站")
+        self.engines = {}
+        for engine in ("百度", "必应", "谷歌"):
+            b = self.engines[engine] = Button(f, engine, lambda v=engine: self.desk.change("engine", v), w=52, h=30, main=s.engine == engine)
+            b.pack(side=tk.RIGHT, padx=3)
         f = row("小球大小", "小球可以拖到屏幕上任何地方，下次还在那里")
         self.ball_sizes = {}
         for size in ("大", "中", "小"):
@@ -400,7 +437,7 @@ class Home:
             self._entries[name].delete(0, tk.END)
             self._entries[name].insert(0, value)
             self._entries[name].xview_moveto(1)
-        for setting, buttons in (("ball", self.ball_sizes), ("speak_rate", self.rates)):
+        for setting, buttons in (("ball", self.ball_sizes), ("speak_rate", self.rates), ("engine", self.engines)):
             for text, b in buttons.items() if name == setting else ():
                 b.set(main=text == value)
 

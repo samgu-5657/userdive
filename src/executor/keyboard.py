@@ -28,7 +28,7 @@ VK: dict[str, int] = {
     "insert": 0x2D, "delete": 0x2E, "win": 0x5B, "rwin": 0x5C, "apps": 0x5D, "multiply": 0x6A, "add": 0x6B,
     "subtract": 0x6D, "decimal": 0x6E, "divide": 0x6F, "numlock": 0x90, "scrolllock": 0x91,
     "lshift": 0xA0, "rshift": 0xA1, "lctrl": 0xA2, "rctrl": 0xA3, "lalt": 0xA4, "ralt": 0xA5,
-    "volumemute": 0xAD, "volumedown": 0xAE, "volumeup": 0xAF,
+    "volumemute": 0xAD, "volumedown": 0xAE, "volumeup": 0xAF, "medianext": 0xB0, "mediaprevious": 0xB1, "mediaplay": 0xB3,
     **{f"f{i}": 0x6F + i for i in range(1, 25)},
     **{f"numpad{i}": 0x60 + i for i in range(10)},
 }

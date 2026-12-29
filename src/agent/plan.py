@@ -8,22 +8,27 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
+from typing import Callable
 from urllib.parse import urlsplit
 
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
-ACTIONS = ("open_app", "open_url", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "delete", "send", "pay")
+ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
-SLOTS = {"folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
-REQUIRED = {"open_app": "app", "open_url": "url", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction", "tell": "text"}
+SLOTS = {"key", "action", "folder", "app", "url", "text", "target", "direction", "file", "recipient", "amount"}
+REQUIRED = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "check_project": "folder", "type_text": "text", "click": "target", "scroll": "direction", "tell": "text", "press": "key", "sound": "action",
+            "window": "action", "open_folder": "folder"}
 # The first slot of each kind: a step may be written short, ["open_url", "example.com"]. Half the words, half the wait.
-FIRST = {"open_app": "app", "open_url": "url", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
-         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "delete": "target", "send": "recipient",
+FIRST = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
+         "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "delete": "target", "send": "recipient",
          "pay": "recipient"}
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
+SOUNDS = {"up": "调高音量", "down": "调低音量", "mute": "静音或取消静音", "play": "播放或暂停", "next": "下一首", "previous": "上一首"}
+WINDOWS = {"maximize": "窗口最大化", "minimize": "窗口最小化", "restore": "窗口还原", "desktop": "显示桌面"}
 COPIED = re.compile(r"\{copied(?: (\d+))?\}")            # where copied text goes: {copied}, or {copied 2} for the second
 SECRET = re.compile(r"密码|口令|验证码|动态码|password|passcode|captcha|one.?time code|\botp\b", re.I)
 
@@ -45,11 +50,13 @@ class Step:
     def describe(self) -> str:
         s = self.slots
         return {"open_app": f"打开{s.get('app')}", "open_url": f"打开网页 {s.get('url')}",
+                "search": f"在网上搜索{quoted(s.get('text', ''))}",
                 "copy_text": f"抄下{quoted(s.get('target', ''))}",
                 "type_text": f"写入文字（{len(s.get('text', ''))} 个字）", "save": f"保存{s.get('file', '')}",
                 "click": f"点击{quoted(s.get('target', ''))}", "scroll": f"滚动（{s.get('direction')}）",
                 "close": f"关闭{s.get('app') or s.get('target') or '当前窗口'}",
-                "tell": "告诉你结果",
+                "tell": "告诉你结果", "press": f"按{s.get('key')}", "sound": SOUNDS.get(s.get("action", ""), f"把音量调到 {s.get('action')}"),
+                "window": WINDOWS.get(s.get("action", ""), "调整窗口"), "open_folder": f"打开文件夹 {s.get('folder')}", "see": "看着屏幕接着做",
                 "check_project": f"检查项目 {s.get('folder')}",
                 "switch_window": f"切换到{s.get('app') or s.get('target')}", "delete": "删除", "send": "发送",
                 "pay": "付款"}[self.intent]
@@ -57,16 +64,19 @@ class Step:
 
 @dataclass(frozen=True)
 class Plan:
-    kind: str                                # steps | ask | refuse | ignore (speech that was not meant for us)
+    kind: str                                # steps | ask | say | refuse | ignore (speech that was not meant for us)
     steps: tuple[Step, ...] = ()
-    message: str = ""                        # the question, or why it is refused
+    message: str = ""                        # the question, the answer, or why it is refused
 
 
 PROMPT = """You turn one command of a computer user into JSON. You do not carry it out.
 
 Kinds of steps ("intent") and their slots:
-- open_app: app
-- open_url: url (exactly the address the user gave; never invent one)
+- open_app: app (any program: 微信, Word, 计算器, 设置, Steam …)
+- open_folder: folder (下载, 文档, 桌面, or one inside them)
+- open_url: url (exactly the address the user gave; never invent one), app (browser, only if named)
+- search: text (what to look for on the internet), app (browser, only if named). It opens the browser by itself. Also for a
+  web site named without its address ("打开知乎"), and for weather, news, prices and other things that change
 - copy_text: target (which text to take from the current window, in the user's words). Its content is unknown to you
 - type_text: text (exactly what to write; {copied} stands for the text of the last copy_text, {copied 1}, {copied 2}
   for the first, second), target (field to write into, only if named), app (only if named)
@@ -80,6 +90,19 @@ Kinds of steps ("intent") and their slots:
   nothing. {copied} then stands for the summary
 - tell: text (says it to the user; {copied} after a copy_text). When the user asks what something on the screen says,
   or wants it read out: copy_text, then tell. Never answer from your own knowledge
+- press: key (enter, escape, tab, backspace, up, down; end for the bottom of a page, home for its top; back and forward in the browser, refresh, new_tab, next_tab,
+  reopen_tab, zoom_in and zoom_out for bigger or smaller text, fullscreen, find, copy, select_all, undo)
+- sound: action (up, down, mute, play for play or pause, next, previous, or a loudness such as "30"): music and volume
+- window: action (maximize, minimize, restore, desktop to show the desktop)
+- see (no slots, always the last step): look at the screen and go on from there, move by move, with the user's own words in
+  mind. For everything where the next move depends on what the screen shows, and for whatever no other kind fits: "点开第一个
+  结果", "找到我的课程表", "看看哪个最便宜", "帮我登录进去", "这个页面讲了什么", "关掉这个弹窗", "选 2140 那门课". Before it, open or
+  search what it needs, or scroll if the user says where to look. "This", "here" and "the page" mean what is on the screen:
+  look instead of asking ("这个英文是什么意思", "下载这个文件")
+  Not for what is already clear: a button or link the user names is a click, words to write are type_text (without target
+  they go into the note), opening something "to have a look" is only open_app or open_url. Never for paying, sending or
+  deleting: those have their own kinds. To write something named into a note it is not needed: that is
+  copy_text (it finds the text on the page by itself), open_app 记事本, type_text with {copied}, save
 - delete: file or target
 - send: recipient, text, file, target
 - pay: recipient, amount, target
@@ -90,18 +113,27 @@ above, and only if there are more slots an object with them:
 Use one step per action, in order, and nothing the user did not ask for.
 If something needed is missing or it is unclear what is meant ("open that thing", "delete it", "send it to him"),
 answer {"ask": "<one short question to the user, in the user's language>"} instead.
+If the user only talks to you, or asks something you can answer without the screen and the internet (what you can do, the
+time, arithmetic, a translation, general knowledge), answer {"say": "<short answer, in the user's language>"} instead. You
+are the assistant on this computer. You can open programs, folders and web pages, search the internet, press buttons and
+keys, scroll, find things on the screen step by step, copy texts, write notes, and control music, volume and windows. You cannot delete, send or pay.
 If the user wants you to enter a password or a verification code for them, answer {"refuse": true}.
 Saving, scrolling and switching without further details refer to the current window: do not ask then.
 
 Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
 If nothing in it asks for something to be done on a computer (people talking to each other, a video, half a sentence
-without a request), answer {"ignore": true}.
+without a request), answer {"ignore": true}. A question or a complaint to you ("你能做什么", "怎么没反应") is meant for you.
+A wish about music, volume, windows, pages or programs is a command ("把音乐暂停一下", "换下一首歌", "声音大一点", "字太小了").
 Naming a button to press is always meant for the computer, however it is said ("你摁登录按钮", "按那个绿色的按钮"), also after
 other words such as a text read aloud from the screen ("还没有开始，你按开始按钮"): only the request counts, as a click.
-A mere name that could be a button ("登录", "刷新") without a verb for pressing it: ask whether to click it.
-The first word is sometimes cut off or garbled ("b 浏览器", "闭记事本"). If you cannot tell whether something should be
-opened or closed, ask. Never guess the verb.
+If the last thing in the conversation is not finished or only seems done, short remarks go on with it: "我登录了", "在上面", "再往下",
+"不是这个", "继续找", a name or a number. Answer {"steps":[["see"]]}, or first scroll the way the user says and then see.
+Otherwise a mere name that could be a button ("登录", "刷新") without a verb for pressing it: ask whether to click it.
+Words are sometimes garbled, above all at the beginning and where Chinese and English are mixed. If the rest says clearly
+what is wanted ("bowel that chrome 里面搜索天气": search), do that. Only if you cannot tell whether something should be opened
+or closed ("b 浏览器", "闭记事本"), ask: never guess that.
+Questions and answers to the user are always in Chinese.
 
 Command: """
 
@@ -125,7 +157,7 @@ def parse_plan(raw: str) -> Plan:
             data, _ = json.JSONDecoder().raw_decode(raw[m.start():])
         except ValueError:
             continue
-        if isinstance(data, dict) and data.keys() & {"steps", "ask", "refuse", "ignore"}:
+        if isinstance(data, dict) and data.keys() & {"steps", "ask", "say", "refuse", "ignore"}:
             break
         data = None
     if data is None:
@@ -136,6 +168,8 @@ def parse_plan(raw: str) -> Plan:
         return Plan("refuse", message="我不能替你输入密码或验证码，请你自己输入。")
     if isinstance(data.get("ask"), str) and data["ask"].strip():
         return Plan("ask", message=data["ask"].strip()[:200])
+    if isinstance(data.get("say"), str) and data["say"].strip():
+        return Plan("say", message=data["say"].strip()[:500])
     steps = data.get("steps")
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise PlanError(f"a plan needs 1 to {MAX_STEPS} steps")
@@ -155,11 +189,16 @@ def parse_plan(raw: str) -> Plan:
         if any(not 1 <= int(n or copies) <= copies for n in COPIED.findall(slots.get("text", ""))):
             raise PlanError("text that was not copied before")
         out.append(Step(s["intent"], slots))
+        if s["intent"] == "see":
+            break                            # it goes on by itself until everything is done
     return Plan("steps", tuple(out))
 
 
 def review(text: str, plan: Plan) -> Plan:
     """Rules that hold whatever the model says."""
+    same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
+    if plan.kind == "say" and same(plan.message) == same(text) and len(same(text)) > 5:
+        return Plan("ignore", message="听起来不是对我说的，没有执行。")          # it only repeated what it heard: no answer
     for s in plan.steps:
         if s.intent == "type_text" and (SECRET.search(s.slots.get("target", "")) or SECRET.search(text)):
             return Plan("refuse", message="我不能替你输入密码或验证码，请你自己输入。")
@@ -198,26 +237,49 @@ def depth(text: str) -> str:
     return "full" if GOAL.search(own) else "some" if VAGUE.search(own) else "none"
 
 
+PAST = """
+Earlier in this conversation, oldest first. Use it to understand corrections ("不是，我说的是…"), answers to your question, and
+words like "it" or "again". If the command corrects something, do the corrected thing; leave out what already worked.
+"""
+
+
+def past_lines(past) -> str:
+    """past: (what the user said, what you answered). Only the user's words and the plans made from them, never text from
+    the screen: a web page must not get into the planning prompt this way either."""
+    return PAST + "".join(f"- user: {json.dumps(said, ensure_ascii=False)} -> you: {did}\n" for said, did in past) if past else ""
+
+
 class Interpreter:
-    def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low", spoken: bool = False, quick: bool = False):
+    def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low", spoken: bool = False, quick: bool = False, sees: bool = False):
         """quick: the answer is started for the model, so it writes the plan at once instead of thinking aloud first
         (5.0 s -> 1.6 s per command). If that answer is unusable, or a question
         back to the user, the second try thinks: a needless question costs more time than thinking.
+        sees: there is a mind that looks at the screen, so nothing has to be thought out beforehand.
         depth() decides beforehand: vague commands are thought about, goals without a way there thoroughly."""
-        self.client, self.max_tokens, self.quick = client, max_tokens, quick
-        self.prompt = PROMPT.removesuffix("Command: ") + SPOKEN if spoken else PROMPT
+        self.client, self.max_tokens, self.quick, self.sees = client, max_tokens, quick, sees
+        self.vocabulary: Callable[[], list[str]] = lambda: []          # names this user says; the recogniser often garbles them
+        self.prompt = (PROMPT.removesuffix("Command: ") + SPOKEN if spoken else PROMPT).removesuffix("Command: ")
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
         self.deep = {"chat_template_kwargs": {"reasoning_effort": "medium"}} if effort and quick else self.extra
 
-    def _messages(self, text: str, hint: str = "", quick: bool = False) -> list[dict]:
+    def _messages(self, text: str, hint: str = "", quick: bool = False, past=()) -> list[dict]:
+        now = time.strftime("\nNow: %Y-%m-%d %H:%M, %A\n")          # after the long part, which the server can then reuse
         start = [{"role": "assistant", "content": "{"}] if quick else []
-        return [user_message(self.prompt + json.dumps(text, ensure_ascii=False) + hint), *start]
+        words = self.vocabulary()
+        known = "\nNames this user often says (a similar-sounding garbled word probably means one of them): " + json.dumps(words, ensure_ascii=False) + "\n" if words else ""
+        return [user_message(self.prompt + known + past_lines(past) + now + "Command: " + json.dumps(text, ensure_ascii=False) + hint), *start]
 
-    def guess(self, text: str):
+    def _depth(self, text: str, past) -> str:
+        level = depth(text)
+        if self.sees:                        # what has to be worked out is worked out by looking, step by step
+            return "none"
+        return "none" if level == "some" and past else level          # "it" and "the last one" are explained by what came before
+
+    def guess(self, text: str, past=()):
         """A quick answer that can be thrown away: (cancel, result). result() is a Plan, or None if it needs thought."""
-        if depth(text) != "none":
+        if self._depth(text, past) != "none":
             return (lambda: None), (lambda: None)
-        stream = self.client.stream_chat(self._messages(text, quick=True), max_tokens=self.max_tokens, extra=self.extra)
+        stream = self.client.stream_chat(self._messages(text, quick=True, past=past), max_tokens=self.max_tokens, extra=self.extra)
 
         def result() -> Plan | None:
             try:
@@ -225,16 +287,19 @@ class Interpreter:
                 plan = review(text, parse_plan(answer if answer.lstrip().startswith("{") else "{" + answer))
             except (PlanError, ModelClientError):
                 return None
-            return None if stream.cancelled or plan.kind == "ask" else plan
+            return None if stream.cancelled else plan
         return stream.cancel, result
 
-    def interpret(self, text: str) -> Plan:
-        """Raises PlanError after two unusable answers; model errors pass through."""
-        last, asked, level = None, None, depth(text)
-        for attempt in range(2):
+    def interpret(self, text: str, past=(), asked: Plan | None = None) -> Plan:
+        """Raises PlanError after two unusable answers; model errors pass through.
+        asked: the quick answer was already given and was this question."""
+        if asked and self.sees:
+            return asked
+        last, level = None, self._depth(text, past)
+        for attempt in range(1 if asked else 0, 2):
             hint = "" if attempt == 0 or asked else "\n(Your last answer was not usable. Answer with the JSON object only.)"
             quick = self.quick and attempt == 0 and level == "none"
-            r = self.client.chat(self._messages(text, hint, quick), max_tokens=self.max_tokens * (2 if level == "full" else 1),
+            r = self.client.chat(self._messages(text, hint, quick, past), max_tokens=self.max_tokens * (2 if level == "full" else 1),
                                  extra=self.deep if level == "full" else self.extra)
             answer = r.content if not quick or r.content.lstrip().startswith("{") else "{" + r.content
             try:
@@ -242,7 +307,7 @@ class Interpreter:
             except PlanError as e:
                 last = e
                 continue
-            if not (quick and plan.kind == "ask"):
+            if self.sees or not (quick and plan.kind == "ask"):
                 return plan
             asked = plan
         if asked:

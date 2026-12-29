@@ -57,7 +57,7 @@ class Session:
     def __init__(self, settings, *, live, **k):
         self.live, self.k, self.voice_problem, self.key_problem, self.closed = live, k, "", "", False
         self.said = []
-        self.talk = SimpleNamespace(busy=False, listening=False, can_go_on=False, stopped=False, submit=self.said.append,
+        self.talk = SimpleNamespace(busy=False, listening=False, can_go_on=False, stopped=False, asking=False, level=0.0, loudest=0.1, submit=self.said.append,
                                     toggle=lambda: self.said.append("mic"), pause=lambda: self.said.append("pause"),
                                     go_on=lambda: self.said.append("go on"), stop=lambda: self.said.append("stop"))
         Session.made.append(self)
@@ -79,7 +79,7 @@ def desk(tmp_path, monkeypatch):
     Session.made = []
     file = tmp_path / "local.json"
     save(Settings(start_model=False), file)
-    d = main.Desk(Root(), file=file, server=Server(), make_session=Session, speaker=Voice(), card=0)
+    d = main.Desk(Root(), file=file, server=Server(), make_session=Session, speaker=Voice(), card=0, diary=tmp_path / "logs" / "d.jsonl", memory_file=tmp_path / "memory.json")
 
     def until(check):
         end = time.monotonic() + 3
@@ -209,3 +209,11 @@ def test_closing_ends_everything(desk):
     s, ball = desk.session, desk.ball
     desk.close()
     assert s.closed and ball.closed and desk.server.state == "off"
+
+
+def test_the_diary_keeps_what_was_heard_but_no_results(desk):
+    desk._heard("said", "网页上写了什么")
+    desk._heard("told", "秘密内容")
+    desk._heard("result", "完成：秘密内容")
+    text = desk._diary.read_text(encoding="utf-8")
+    assert "网页上写了什么" in text and "秘密" not in text and "完成" in text

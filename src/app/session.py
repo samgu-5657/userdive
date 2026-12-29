@@ -4,18 +4,21 @@ from __future__ import annotations
 import ctypes
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Callable
 
-from agent import Agent, Approver, Hands, Interpreter, Reader, TaskResult
+from agent import Agent, Approver, Hands, Interpreter, Mind, Reader, TaskResult
+from agent.memory import Memory
 from executor.safety import HotkeyListener, SafetyState
 from executor.separate import ExecutorGone, SeparateExecutor
 from locator import Chooser, Locator, VisionGrounder, VisionOptions
 from model_client import LocalModelClient
 from speech.conversation import Conversation
 
-from .settings import DESKTOP, Settings
+from .programs import installed
+from .settings import DESKTOP, ENGINES, Settings
 
 
 class CannotStart(RuntimeError):
@@ -27,7 +30,7 @@ class PlanOnly:
     rest = None
 
     def __init__(self, agent: Agent):
-        self.agent = agent
+        self.agent, self.past = agent, agent.past
 
     def think_ahead(self, text: str) -> None:
         self.agent.think_ahead(text)
@@ -36,6 +39,9 @@ class PlanOnly:
         plan = self.agent.understand(text, typed)
         if isinstance(plan, TaskResult):
             return plan
+        self.agent._remember(text, plan, TaskResult("done", ""))
+        if plan.kind == "say":
+            return TaskResult("done", plan.message, told=plan.message)
         if plan.kind != "steps":
             return TaskResult("ask" if plan.kind == "ask" else "ignored" if plan.kind == "ignore" else "refused", plan.message)
         return TaskResult("done", "计划（没有执行）：" + "，然后".join(s.describe() for s in plan.steps))
@@ -66,9 +72,22 @@ def hands_off(quiet_s: float = 0.6, at_most_s: float = 6.0) -> None:
         time.sleep(0.05)
 
 
+class WholeWindow:
+    """Reads all of a window, also what is scrolled out of sight. Only reads; every thread needs its own access to Windows."""
+
+    def __init__(self):
+        self._own = threading.local()
+
+    def __call__(self, hwnd: int) -> list[dict]:
+        if not hasattr(self._own, "uia"):
+            from uia.automation import UIAClient
+            self._own.uia = UIAClient()
+        return self._own.uia.snapshot(self._own.uia.from_handle(hwnd), 6000, everything=True)
+
+
 class Session:
     def __init__(self, settings: Settings, *, live: bool, looking: VisionOptions, show: Callable[[str, str], None],
-                 confirm: Callable[[str, str, str], bool], heard_itself: Callable[[float], bool] = lambda at: False):
+                 confirm: Callable[[str, str, str], bool], memory: Memory | None = None, heard_itself: Callable[[float], bool] = lambda at: False):
         """Takes a second or two; raises CannotStart. live=False: only plans are shown, whatever is said or typed."""
         self.live, self.voice_problem, self.key_problem = live, "", ""
         self._show, self._acting = show, False
@@ -77,15 +96,22 @@ class Session:
         self.client = LocalModelClient()
         approver = Approver(confirm)
         try:
-            self.ctl = SeparateExecutor.start(confirm=approver)
+            programs = installed()
+            self.ctl = SeparateExecutor.start(confirm=approver, programs=programs)
         except (ExecutorGone, OSError) as e:
             raise CannotStart("操作电脑的程序没有启动成功") from e
         try:
             notes = Path(settings.notes_folder)
             hands = Hands(self.ctl, Locator(VisionGrounder(self.client, looking), repicker=Chooser(self.client, max_tokens=500, effort="low")),
-                          approver, notes, reader=Reader(self.client), spare=DESKTOP / "LCA")
-            agent = Agent(self.ctl, Interpreter(self.client, spoken=True, quick=True), hands, typed=Interpreter(self.client, quick=True),
+                          approver, notes, reader=Reader(self.client), spare=DESKTOP / "LCA",
+                          search_page=ENGINES[settings.engine])
+            hands.mind, hands.programs, hands.whole = Mind(self.client), programs, WholeWindow()
+            agent = Agent(self.ctl, Interpreter(self.client, spoken=True, quick=True, sees=True), hands,
+                          typed=Interpreter(self.client, quick=True, sees=True),
                           on_status=self._status)
+            if memory:
+                agent.memory, agent.context.ways = memory, memory.way
+                agent.interpreter.vocabulary = agent.typed.vocabulary = memory.vocabulary
             ears = source = NoMicrophone()
             try:
                 from speech.ears import Ears
@@ -97,6 +123,7 @@ class Session:
                 self.voice_problem = f"麦克风用不了，现在只能打字（{type(e).__name__}）"
             if self.voice_problem:
                 ears = source = NoMicrophone()
+            self._warm_up(agent)
             if self.ctl.start_hotkeys().errors:
                 raise CannotStart("急停快捷键 Ctrl+Alt+Shift+S 被别的程序占用，为了安全没有启动")
             if live:
@@ -112,6 +139,16 @@ class Session:
         except BaseException:
             self.close()
             raise
+
+    @staticmethod
+    def _warm_up(agent: Agent) -> None:
+        """Let the server read the long instructions now, so that the first sentence does not have to wait for it."""
+        def read():
+            try:
+                agent.interpreter.interpret("你好")
+            except Exception:  # noqa: BLE001 - the first real sentence will tell what is wrong
+                pass
+        threading.Thread(target=read, daemon=True, name="warm-up").start()
 
     def _status(self, step: str, state: str) -> None:
         self._acting = state == "running" and step != "理解指令"

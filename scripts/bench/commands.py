@@ -60,7 +60,7 @@ def main() -> int:
     if not health.model_id:
         print("the local model server is not running")
         return 1
-    ask, rows = Interpreter(client, quick=a.quick), []
+    ask, rows = Interpreter(client, quick=a.quick, sees=a.quick), []
     for c in commands:
         t0, steps, kind = time.perf_counter(), (), quick_command(c["text"])
         if kind is None:

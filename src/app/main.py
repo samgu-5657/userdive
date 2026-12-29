@@ -5,6 +5,7 @@ is shown by the main thread, so the window never hangs.
 """
 from __future__ import annotations
 
+import json
 import os
 import queue
 import threading
@@ -19,6 +20,8 @@ from ui.confirm_dialog import ConfirmDialog
 from ui.home import Home
 from ui.logic import ConfirmRequest
 from ui.voice_bar import VoiceBar
+
+from agent.memory import Memory
 
 from . import settings as store
 from .check import try_out
@@ -39,12 +42,14 @@ HOW = """换模型只要三步：
 
 class Desk:
     def __init__(self, root: tk.Tk, *, file: Path = store.FILE, server: ModelServer | None = None, make_session=Session,
-                 speaker: Speaker | None = None, card: int | None = None):
-        self.root, self._file, self._make_session = root, file, make_session
+                 speaker: Speaker | None = None, card: int | None = None, diary: Path = store.ROOT / "logs" / "voice_diary.jsonl",
+                 memory_file: Path = store.ROOT / "config" / "memory.json"):
+        self.root, self._file, self._make_session, self._diary = root, file, make_session, diary
         self.settings = store.load(file)
         self.server = server or ModelServer(store.ROOT / "logs" / "model_server.log")
         self.speaker = speaker or Speaker()
         self.card = card_memory() if card is None else card
+        self.memory = Memory(memory_file, self.settings.remember)
         self.files: list[ModelFile] = []
         self.session: Session | None = None
         self.mode = ""
@@ -113,7 +118,7 @@ class Desk:
         self.home.show_state(self.mode, text, mic=mic, can_mic=bool(s and not s.voice_problem), busy=state in ("thinking", "acting"),
                              go_on=state == "paused" and s is not None and s.talk.can_go_on, ball=self.ball is not None)
         if self.ball:
-            self.ball.show(state, mic, self._asks, bool(s and s.talk.stopped))
+            self.ball.show(state, mic, self._asks or bool(s and s.talk.asking), bool(s and s.talk.stopped), s.talk.level if mic else 0.0)
         now = (self.server.state, self.server.message, self.using)
         if now != self._shown_model:
             self._shown_model = now
@@ -289,7 +294,7 @@ class Desk:
 
         def work():
             return self._make_session(settings, live=mode != "plan", looking=look, show=lambda k, t: self._later(lambda: self._heard(k, t)),
-                                      confirm=self._confirm, heard_itself=self.speaker.heard_itself)
+                                      confirm=self._confirm, memory=self.memory, heard_itself=self.speaker.heard_itself)
 
         def after(result) -> None:
             if isinstance(result, CannotStart):
@@ -328,6 +333,7 @@ class Desk:
 
     def _heard(self, kind: str, text: str) -> None:
         """Something the conversation reports."""
+        self._note(kind, text)
         if self.strip and kind not in ("told", "again"):
             self.strip.show(kind, text)
         if kind in ("doing", "mic"):
@@ -344,8 +350,25 @@ class Desk:
                 self._read(self._last)
         elif kind == "again":
             self._read(self._last or "还没有结果可以读")
+        elif kind == "question":
+            self.home.write("hint", "（请直接回答，或说新的指令）")
         elif kind in ("waiting", "halted", "ask"):
             self.home.write("hint", {"halted": f"已停下（{text}）"}.get(kind, text))
+
+    def _note(self, kind: str, text: str) -> None:
+        """A diary of what was heard and how it ended, for finding out why something went wrong. Stays in logs/; results
+        are left out, they may contain text from the screen."""
+        if kind in ("hearing", "told", "again"):
+            return
+        s = self.session
+        line = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "text": text[:4] if kind == "result" else text[:200],
+                "level": round(s.talk.loudest, 3) if s and s.talk.listening else None}
+        try:
+            self._diary.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._diary, "a", encoding="utf-8") as f:
+                f.write(json.dumps(line, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
 
     def _read(self, text: str) -> None:
         self.speaker.say(text, self.settings.speak_rate)
@@ -435,6 +458,18 @@ class Desk:
         self.settings.ball_at = at
         self._save()
 
+    # ------------------------------------------------------------ memory
+    def show_memory(self) -> None:
+        self.home.show_memory(self.memory.lines())
+
+    def forget(self, table: str, name: str) -> None:
+        self.memory.forget(table, name)
+        self.show_memory()
+
+    def forget_all(self) -> None:
+        self.memory.forget_all()
+        self.show_memory()
+
     # ------------------------------------------------------------ settings
     def _save(self) -> bool:
         try:
@@ -468,10 +503,12 @@ class Desk:
             elif not value and self.strip:
                 self.strip.close()
                 self.strip = None
-        elif name in ("talk_key", "notes_folder") and self.session:
+        elif name in ("talk_key", "notes_folder", "engine") and self.session:
             words = "已保存，重新选一次使用方式后生效"
             if not self._working() and not self._busy:
                 self._leave()
+        elif name == "remember":
+            self.memory.on = value
         elif name == "server_folder":
             words = "已保存，下次启动模型时生效"
             self.refresh_models()

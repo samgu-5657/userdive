@@ -24,7 +24,7 @@ def view(kind: str, text: str, listening: bool, key: str = "Ctrl+Alt+Shift+V") -
     if kind == "mic" or not listening:
         return "麦克风关", OFF, f"按 {key} 开始说话"
     return {"hearing": ("在听", LISTENS, short), "said": ("听到了", WORKS, short), "doing": ("在做", WORKS, short),
-            "result": ("在听", LISTENS, short), "waiting": ("等你", WAITS, short), "ask": ("请确认", WAITS, short),
+            "result": ("在听", LISTENS, short), "waiting": ("等你", WAITS, short), "ask": ("请确认", WAITS, short), "question": ("问你", WAITS, short),
             "halted": ("已停下", HALTED, f"听到“{short}”，可以接着说")}.get(kind, ("在听", LISTENS, short))
 
 

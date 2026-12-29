@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit
+from urllib.parse import quote_plus, urlsplit
 
 from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
@@ -19,16 +19,27 @@ from executor.safety import SafetyState
 from locator import Location
 from locator.match import clean
 
-from .plan import COPIED, Step, quoted, web_address
+from .plan import COPIED, SOUNDS, WINDOWS, Step, quoted, web_address
 from .project import asks_for_trust, describe, editor_says, look_through, report
 from .reading import inside, page_area
 
+KEYS = {"enter": ("enter",), "回车": ("enter",), "return": ("enter",), "escape": ("escape",), "esc": ("escape",), "tab": ("tab",), "space": ("space",),
+        "空格": ("space",), "backspace": ("backspace",), "退格": ("backspace",), "up": ("up",), "down": ("down",), "left": ("left",), "right": ("right",),
+        "pageup": ("pageup",), "pagedown": ("pagedown",), "home": ("home",), "end": ("end",), "back": ("alt", "left"), "返回": ("alt", "left"),
+        "forward": ("alt", "right"), "refresh": ("f5",), "刷新": ("f5",), "f5": ("f5",),
+        "new_tab": ("ctrl", "t"), "next_tab": ("ctrl", "tab"), "reopen_tab": ("ctrl", "shift", "t"), "zoom_in": ("ctrl", "add"), "zoom_out": ("ctrl", "subtract"),
+        "fullscreen": ("f11",), "f11": ("f11",), "find": ("ctrl", "f"), "copy": ("ctrl", "c"), "select_all": ("ctrl", "a"), "undo": ("ctrl", "z")}
+SOUND_KEYS = {"up": ("volumeup", 5), "down": ("volumedown", 5), "mute": ("volumemute", 1), "play": ("mediaplay", 1), "next": ("medianext", 1),
+              "previous": ("mediaprevious", 1)}
+FOLDERS = {"下载": "Downloads", "download": "Downloads", "文档": "Documents", "document": "Documents", "桌面": "Desktop", "desktop": "Desktop"}
+SEARCHES = re.compile(r"搜索|搜一搜|查询|查找|地址|search|find|look up|address", re.I)      # Enter there sends nothing to anybody
 DESKTOP = {"Progman", "WorkerW", "Shell_TrayWnd"}
 CONTROLLED_FROM = {"claude.exe", "windowsterminal.exe", "openconsole.exe", "conhost.exe", "powershell.exe", "pwsh.exe", "cmd.exe"}
 
 PROCESSES = {"notepad": "notepad.exe", "edge": "msedge.exe", "chrome": "chrome.exe", "vscode": "code.exe"}
 APPS = {"notepad": ("记事本", "notepad", "笔记本"), "edge": ("edge", "浏览器", "browser"),
         "chrome": ("chrome", "谷歌"), "vscode": ("vs code", "vscode", "visual studio code", "代码编辑器")}
+ENGINES = {"谷歌": "https://www.google.com/search?q=", "必应": "https://www.bing.com/search?q=", "百度": "https://www.baidu.com/s?wd="}
 ADDRESS_BARS = ("地址和搜索栏", "Address and search bar")
 # Buttons that only make a popup go away. Nothing here agrees to, accepts or sends anything.
 DISMISS = re.compile(r"(关闭|关掉)(此|该)?(弹窗|弹出窗口|提示|对话框|窗口|广告|通知)?|(我)?知道了|以后再说|稍后(再说)?|暂不|不用了|跳过|×|✕|"
@@ -76,13 +87,21 @@ class Hands:
     ask_again_s = 0.8                        # how long to doubt what Windows says is at a point
 
     def __init__(self, ctl, locator, approver: Approver, folder: Path, *, reader=None, spare: Path | None = None,
-                 settle_s: float = 1.0, wait_s: float = 10.0):
+                 settle_s: float = 1.0, wait_s: float = 10.0, search_page: str = "https://www.bing.com/search?q="):
         self.ctl, self.locator, self.approver = ctl, locator, approver
         self.folder = folder                 # new documents go here; existing files are never touched
         self.reader = reader                 # finds the text to copy (agent.reading.Reader)
         self.spare = spare                   # used when folder cannot be made (drive gone, no permission)
-        self.settle_s, self.wait_s = settle_s, wait_s
+        self.settle_s, self.wait_s, self.search_page = settle_s, wait_s, search_page
         self.copied: list[str] = []          # texts copied in this task, in memory only
+        self.programs: dict[str, dict] = {}  # other programs that may be opened (app.programs)
+        self.mind = None                     # goes on by looking at the screen (agent.mind.Mind)
+        self.context = None                  # what it knows besides the screen (agent.mind.Context)
+        self.whole: Callable[[int], list[dict]] | None = None        # reads a window with what is scrolled out of sight
+        self.arrived = ""                    # title of the page where it ended
+        self.progress: Callable[[str], None] = lambda text: None
+        self.wrote_in: str | None = None     # name of the field written in last, until Enter
+        self.moves: list[str] = []           # what the last work towards a goal did, if it got there
         self.told: list[str] = []            # what the user asked to be told, in memory only
         self.window: int | None = None       # the window the task works in
         self.used: dict[str, int] = {}       # the window last worked with, per application
@@ -126,7 +145,8 @@ class Hands:
 
     def _app_id(self, name: str) -> str | None:
         low = name.lower()
-        return next((a for a, words in APPS.items() if any(w in low for w in words)), None)
+        named = re.sub(r"浏览器|browser", "", low)                    # "Chrome 浏览器" is Chrome; a mere "浏览器" is Edge
+        return next((a for text in (named, low) for a, words in APPS.items() if any(w in text for w in words)), None)
 
     def _state(self, hwnd: int):
         """What the window shows, as far as UI Automation can tell."""
@@ -177,8 +197,10 @@ class Hands:
 
     def _open_app(self, s) -> Outcome:
         app = self._app_id(s["app"])
-        if app is None:
-            return failed(f"我还不能打开“{s['app']}”，目前只支持记事本、Edge、Chrome 和 VS Code")
+        if app is None or len(clean(s["app"])) > 12:         # "Microsoft Edge WebView 设置" is not Edge
+            other = self._open_program(s["app"])
+            if app is None or other is not None:
+                return other or failed(f"这台电脑上没有找到“{s['app']}”，或者它不在我可以打开的范围里")
         if app == "notepad" and any(c.intent in ("type_text", "save") for c in self.coming):
             return self._new_note(next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None))
         r = self.ctl.launch_application(app)
@@ -188,6 +210,88 @@ class Hands:
         if not self._focus(self.window):
             return Outcome("unsure", f"{s['app']}已经打开，但不在最前面")
         return Outcome("done", f"已打开{s['app']}")
+
+    def _open_program(self, name: str) -> Outcome | None:
+        """Any program of the Start menu. None: there is none of this name."""
+        from app.programs import match
+        hits = match(name, self.programs)
+        if not hits:
+            return None
+        if len(hits) > 1:
+            return failed("有几个名字像的：" + "、".join(self.programs[i]["name"] for i in hits[:4]) + "。请说全名")
+        title = self.programs[hits[0]]["name"]
+        windows = lambda: (self._read("list_windows") or {}).get("windows", [])  # noqa: E731
+        before, front = {w["hwnd"] for w in windows()}, self._front().get("hwnd")
+        r = self.ctl.launch_application(hits[0], wait=False)
+        if not r.success:
+            return failed(f"没能打开{title}：{r.error}")
+
+        def came() -> int | None:            # a new window, or one that was there and has come to the front
+            now = self._front()
+            new = [w["hwnd"] for w in windows() if w["hwnd"] not in before and w.get("pid") != os.getpid()]
+            if new:
+                return now["hwnd"] if now.get("hwnd") in new else new[0]
+            other = now.get("hwnd")
+            return other if other and other != front and now.get("class_name") not in DESKTOP and now.get("pid") != os.getpid() else None
+        hwnd = self._wait(came, max(self.wait_s, 15.0))
+        if not hwnd:
+            already = [w["hwnd"] for w in windows() if title.lower() in w["title"].lower()]
+            if not already:
+                return Outcome("unsure", f"已让 Windows 打开{title}，但还没看到它的窗口，可能还在启动")
+            hwnd = already[0]
+        self.window = self.used[title] = hwnd
+        return Outcome("done", f"已打开{title}")
+
+    def _open_folder(self, s) -> Outcome:
+        said = s["folder"].strip().strip("“”\"")
+        key = next((k for k in FOLDERS if k in said.lower()), None)
+        root = Path.home() / FOLDERS[key] if key else Path.home() / "Documents"
+        inner = re.sub(r"[/\\]|(上面?|里面?|中|下面?)?的|文件夹|目录|里面?", " ", re.sub(re.escape(key), "", said, flags=re.I) if key else said).split()
+        path = root
+        if inner:
+            near = [p for base in ([root] if key else [Path.home() / f for f in ("Documents", "Desktop", "Downloads")]) if base.is_dir()
+                    for p in base.iterdir() if p.is_dir() and inner[0].lower() in p.name.lower()]
+            if len(near) != 1:
+                return failed(f"没有找到文件夹“{inner[0]}”" if not near else f"有 {len(near)} 个文件夹名字里有“{inner[0]}”，请说全名")
+            path = near[0]
+        before = {w["hwnd"] for w in (self._read("list_windows") or {}).get("windows", [])}
+        r = self.ctl.execute({"action": "file_open_in_explorer", "parameters": {"path": str(path)}})
+        if not r.success:
+            return failed(f"没能打开文件夹：{r.error}")
+        new = self._wait(lambda: next((w["hwnd"] for w in (self._read("list_windows") or {}).get("windows", []) if w["hwnd"] not in before), None))
+        if not new:
+            return Outcome("unsure", f"已让 Windows 打开“{path.name}”，但没看到新窗口")
+        self.window = new
+        return Outcome("done", f"已打开文件夹“{path.name}”")
+
+    def _sound(self, s) -> Outcome:
+        what = s["action"].strip().lower().rstrip("%")
+        if what.isdigit() and int(what) <= 100:              # each press is 2 %: all the way down, then up
+            presses = [("volumedown", 50)] + ([("volumeup", round(int(what) / 2))] if int(what) >= 2 else [])
+        elif what in SOUND_KEYS:
+            presses = [SOUND_KEYS[what]]
+        else:
+            return failed(f"我不知道怎么调“{s['action']}”")
+        for key, times in presses:
+            r = self.ctl.execute({"action": "press", "parameters": {"key": key, "repeat": times, "allow_repeat": True}})
+            if not r.success:
+                return failed(f"没有调成：{r.error}")
+        return Outcome("done", f"已把音量调到大约 {what}%" if what.isdigit() else "已" + SOUNDS[what])
+
+    def _window(self, s) -> Outcome:
+        what = s["action"].strip().lower()
+        if what in ("fullscreen", "full screen", "全屏"):
+            return self._press({"key": "fullscreen"})
+        if what == "desktop":
+            r = self.ctl.execute({"action": "hotkey", "parameters": {"keys": ["win", "d"]}})
+        elif what in WINDOWS:
+            self.window = self.window or self._in_view()
+            if self.window is None:
+                return failed("没有看到可以调整的窗口")
+            r = self.ctl.execute({"action": f"{what}_window", "parameters": {"hwnd": self.window}})
+        else:
+            return failed(f"我还不会这样调整窗口：{s['action']}")
+        return Outcome("done", "已" + WINDOWS[what]) if r.success else failed(f"没有调整成：{r.error}")
 
     def _new_note(self, name: str | None) -> Outcome:
         """Our own new file in Notepad: its window may also hold the user's tabs (see executor.own_tab)."""
@@ -270,6 +374,12 @@ class Hands:
         hwnd = self.window
         if hwnd is None:
             return failed("不知道要写在哪个窗口里，请先打开它")
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        area = page_area(els)                # the only search field, or the only field at all, needs no long look
+        fields = [e for e in els if e["control_type"] in ("Edit", "ComboBox") and e["name"] and inside(e["rect"], area)]
+        fields = [e for e in fields if SEARCHES.search(e["name"])] if SEARCHES.search(target) else fields
+        if area is not None and len(fields) == 1 and (SEARCHES.search(target) or target in ("输入框", "文本框")):
+            return self.write_into(fields[0], text)
         loc, why = self._find(hwnd, target, only={"Edit", "ComboBox"})
         if loc is None:
             return failed(f"没有找到{quoted(target)}：{why}")
@@ -286,7 +396,120 @@ class Hands:
         # The browser takes the text over a moment later: reading at once still shows the old value.
         if not self._wait(lambda: self._value(at) == text.strip(), 3.0, 0.1):
             return Outcome("unsure", f"已写入{quoted(target)}，但读回的内容不一样")
+        self.wrote_in = loc.name
+        self.ctl.execute({"action": "uia_focus", "parameters": at})            # so that Enter goes there
         return Outcome("done", f"已写入{quoted(target)}，读回一致")
+
+    def write_into(self, element: dict, text: str) -> Outcome:
+        """Write into this very field. Only a search field may be overwritten."""
+        hwnd, name = self.window, element["name"]
+        at = {"hwnd": hwnd, "control_type": element["control_type"]}
+        at.update({"name": name} if name else {"automation_id": element["automation_id"]})
+        if self._value(at) not in ("", text) and not SEARCHES.search(f"{name} {element.get('automation_id', '')}"):
+            return failed("那里已经有内容，我不会覆盖它")
+        if not self._focus(hwnd):
+            return failed("窗口不在最前面，没有写入")
+        self.ctl.execute({"action": "uia_focus", "parameters": at})
+        r = self.ctl.execute({"action": "uia_set_value", "parameters": {**at, "value": text}})
+        if not r.success:
+            return failed(f"没有写入：{r.error}")
+        self.wrote_in = name or element.get("automation_id", "")
+        if not self._wait(lambda: self._value(at) == text.strip(), 3.0, 0.1):
+            return Outcome("unsure", "已写入，但读回的内容不一样")
+        return Outcome("done", "已写入，读回一致")
+
+    def _press(self, s) -> Outcome:
+        """Keys from a short list. Enter may send what was written, so outside of search fields the user is asked."""
+        keys = KEYS.get(s["key"].strip().lower())
+        if keys is None:
+            return failed(f"我还不会按“{s['key']}”，没有执行")
+        self.window = self.window or self._in_view()
+        hwnd = self.window
+        if hwnd is None or not self._focus(hwnd):
+            return failed("不知道要在哪个窗口里按，没有执行")
+        if keys == ("enter",) and self.wrote_in is not None and not SEARCHES.search(self.wrote_in):
+            if not self.approver.ask_user("按回车", self._title(hwnd), f"刚在{quoted(self.wrote_in[:30] or '输入框')}里写了字，按回车可能会发送或提交"):
+                return failed("你没有同意，所以没有按回车")
+            self._after_question()
+            if not self._focus(hwnd):
+                return failed("窗口不在最前面，没有按回车")
+        before = self._state(hwnd)
+        action = {"action": "press", "parameters": {"key": keys[0]}} if len(keys) == 1 else {"action": "hotkey", "parameters": {"keys": list(keys)}}
+        r = self.ctl.execute(action)
+        if not r.success:
+            return failed(f"没有按{s['key']}：{r.error}")
+        if keys == ("enter",):
+            self.wrote_in = None
+        said = {"enter": "回车", "escape": "Esc", "tab": "Tab", "back": "返回", "refresh": "刷新"}.get(s["key"].strip().lower(), s["key"])
+        if self._wait(lambda: self._state(hwnd) != before, 3.0):
+            return Outcome("done", f"已按{said}，界面有变化")
+        return Outcome("unsure", f"已按{said}，但没有看到界面变化")
+
+    def web_page(self) -> str:
+        """The address in the browser that is in use, or ""."""
+        if self.window is None or self._tabs(self.window) == 0:
+            return ""
+        for bar in ADDRESS_BARS:
+            d = self._read("uia_get_text", hwnd=self.window, name=bar, control_type="Edit")
+            if d and d.get("text"):
+                return d["text"]
+        return ""
+
+    def _see(self, s) -> Outcome:
+        if self.mind is None or self.context is None:
+            return failed("现在没有能看着屏幕做事的模型，没有执行")
+        self.arrived = ""
+        return self.mind.work(self, self.context)
+
+    def everything(self) -> list[dict]:
+        """The window's elements, also those out of sight, each marked "visible"."""
+        if self.whole is not None:
+            try:
+                els = self.whole(self.window)
+                if els:
+                    return els
+            except Exception:  # noqa: BLE001 - then what is in sight has to do
+                pass
+        return (self._read("uia_snapshot", hwnd=self.window) or {}).get("elements", [])
+
+    def bring_into_view(self, element: dict) -> dict | None:
+        """Scroll until this control can be seen. Its place is known, so the way and the distance are too."""
+        kind = (element["name"], element["control_type"])
+        order = lambda els: sorted((e for e in els if (e["name"], e["control_type"]) == kind), key=lambda e: (e["rect"][1], e["rect"][0]))  # noqa: E731
+        first = order(self.everything())
+        nth = next((i for i, e in enumerate(first) if e["rect"] == element["rect"]), 0)
+        per_notch, stuck = 100.0, 0
+        for _ in range(14):
+            els = self.everything()
+            same, area = order(els), page_area([e for e in els if e.get("visible", True)])
+            if nth >= len(same) or self.ctl.safety.state is not SafetyState.RUNNING or not self._focus(self.window):
+                return None
+            e = same[nth]
+            left, top, right, bottom = e["rect"]
+            if area is None:
+                return e if e.get("visible", True) else None
+            middle, away = (area[1] + area[3]) // 2, (top + bottom) // 2 - (area[1] + area[3]) // 2
+            if e.get("visible", True) and area[1] + 60 <= (top + bottom) // 2 <= area[3] - 40:      # not under a fixed header
+                return e
+            if stuck >= 2:
+                return e if e.get("visible", True) else None
+            x = min(max((left + right) // 2, area[0] + 40), area[2] - 40) if stuck else (area[0] + area[2]) // 2   # a list inside the page?
+            notches = max(1, min(30, round(abs(away) / per_notch)))
+            r = self.ctl.scroll(x, middle, -notches if away > 0 else notches)
+            if not r.success:
+                return None
+
+            def moved():
+                now = order(self.everything())
+                return nth < len(now) and now[nth]["rect"][1] != top and now[nth]
+            now = self._wait(moved, 1.0, 0.05)
+            stuck = 0 if now else stuck + 1
+            if now:
+                time.sleep(min(0.25, self.settle_s))         # smooth scrolling comes to rest
+                last = order(self.everything())
+                gone = abs((last[nth]["rect"][1] if nth < len(last) else now["rect"][1]) - top)
+                per_notch = max(10.0, gone / notches)
+        return None
 
     def _tell(self, s) -> Outcome:
         text = self._filled(s["text"])
@@ -306,8 +529,9 @@ class Hands:
             return self._fill(s["target"], text)
         if "app" in s and self._app_id(s["app"]) != "notepad":
             return failed("我现在只会在自己新建的记事本文件或网页的输入框里写字，没有写入")
-        if self.note is None:
-            made = self._new_note(next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None))
+        name = next((c.slots["file"] for c in self.coming if c.intent == "save" and "file" in c.slots), None)
+        if self.note is None or (name and Path(name).stem != self.note.path.stem):           # a note of an earlier task keeps its own name
+            made = self._new_note(name)
             if made.status != "done":
                 return made
         if not self._focus(self.note.hwnd):  # the task may have been in the browser meanwhile
@@ -338,9 +562,7 @@ class Hands:
             url = web_address(s["url"])
         except ValueError:
             return failed("这不是可以打开的网址，没有执行")
-        app = self._app_id(s.get("app", "")) if s.get("app") else "edge"
-        if app not in ("edge", "chrome"):
-            app = "edge"
+        app = self._browser(s.get("app", ""))
         r = self.ctl.launch_application(app, [url])
         if not r.success or not r.data.get("hwnd"):
             return failed(f"没能打开网页：{r.error or '没有出现窗口'}")
@@ -361,6 +583,20 @@ class Hands:
         if not self._focus(hwnd):            # a page nobody sees is not what was asked for
             return Outcome("unsure", f"已打开 {url}，但浏览器不在最前面")
         return Outcome("done", f"已打开 {url}")
+
+    def _browser(self, name: str) -> str:
+        """The one that was named, else the one in use."""
+        app = self._app_id(name) if name else next((a for a, h in self.used.items() if h == self.window and a in ("edge", "chrome")), None)
+        return app if app in ("edge", "chrome") else "edge"
+
+    def _search(self, s) -> Outcome:
+        asked = s.get("app", "").lower()     # "换成必应搜" names the site, not a browser
+        page = ENGINES["必应"] if re.search("必应|bing", asked) else ENGINES["百度"] if re.search("百度|baidu", asked) else self.search_page
+        url = page + quote_plus(s["text"])
+        r = self._open_url({"url": url, "app": self._browser("" if page != self.search_page else s.get("app", ""))})
+        if r.status != "done":
+            return replace(r, message=r.message.replace(url, "搜索页"))
+        return Outcome("done", f"已搜索{quoted(s['text'])}")
 
     def _settled_title(self, hwnd: int) -> str:
         """The window's title once it has not changed for a moment (an error page announces itself there)."""
@@ -582,6 +818,26 @@ class Hands:
         self._after_question()
         return picked["name"]
 
+    def _this(self, hwnd: int, element: dict):
+        """Where this control is now: same name and kind, the nearest one to where it was."""
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        same = [e for e in els if e["name"] == element["name"] and e["control_type"] == element["control_type"]]
+        if not same:
+            return None
+        was = element["rect"]
+        now = min(same, key=lambda e: abs(e["rect"][0] - was[0]) + abs(e["rect"][1] - was[1]))
+        left, top, right, bottom = now["rect"]
+        return Location(True, "uia", "picked from the list", ((left + right) // 2, (top + bottom) // 2), (left, top, right, bottom), now["name"])
+
+    def settled(self, quiet_s: float = 0.5, at_most_s: float = 4.0) -> None:
+        """Wait until the window has stopped changing, e.g. a page that is still loading."""
+        end, state, since = time.monotonic() + at_most_s, self._state(self.window), time.monotonic()
+        while time.monotonic() < end and time.monotonic() - since < min(quiet_s, self.settle_s):
+            time.sleep(0.1)
+            now = self._state(self.window)
+            if now != state:
+                state, since = now, time.monotonic()
+
     def _named(self, hwnd: int, name: str):
         """Where the only control of this name is now, or None."""
         els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
@@ -656,7 +912,9 @@ class Hands:
         target, found, extra = s["target"], {}, []
 
         def build() -> dict | None:
-            if "instead" in found:           # the user has already agreed to another button
+            if "control" in s:               # exactly this one, picked from the window's own list
+                loc, why = self._this(hwnd, s["control"]) if self._focus(hwnd) else None, "它不在了"
+            elif "instead" in found:         # the user has already agreed to another button
                 loc, why = self._named(hwnd, found["instead"]) if self._focus(hwnd) else None, "画面变了"
             else:
                 loc, why = self._find(hwnd, target)

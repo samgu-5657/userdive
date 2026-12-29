@@ -99,6 +99,7 @@ class Ball:
         self.size, self._do, self._moved = size, do, moved
         self.presses = Presses()
         self.mic = self.asks = self.halted = False
+        self.ring = 0                        # how loud it is at the microphone
         self._hover, self._over, self._left_at = "", False, 0.0
         self._press: tuple[int, int, int, int] | None = None
         self._dragged = False
@@ -138,7 +139,8 @@ class Ball:
         """The small buttons are on the side with more room."""
         return self.x + paint.ball_window(self.size)[0] / 2 > self.window.winfo_screenwidth() / 2
 
-    def show(self, state: str, mic: bool, asks: bool = False, halted: bool = False) -> None:
+    def show(self, state: str, mic: bool, asks: bool = False, halted: bool = False, level: float = 0.0) -> None:
+        self.ring = min(4, round(level * 4))
         self.presses.now(state)
         self.mic, self.asks, self.halted = mic, asks, halted
         self.click_through(state == "acting" and not asks)
@@ -148,7 +150,7 @@ class Ball:
         state = self.presses.state
         look = "ask" if self.asks else "halted" if self.halted and state in ("listening", "off") else state
         extras = self._over or time.monotonic() - self._left_at < 0.7 or state in ("thinking", "acting", "paused")
-        want = (self.size, look, self.mic, extras, self.presses.go_on, self.left, self._hover)
+        want = (self.size, look, self.mic, extras, self.presses.go_on, self.left, self._hover, self.ring)
         if want != self._drawn:
             self._drawn = want
             put_picture(self.hwnd, paint.ball(*want))

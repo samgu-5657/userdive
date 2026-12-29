@@ -3,7 +3,8 @@ next press.
 
 - Stop words work the whole time and never wait for the model or for the task.
 - One task at a time. A sentence said meanwhile waits its turn; a stop also drops everything that waits.
-- After the user took over with mouse or keyboard, or used a hotkey, nothing is carried out until they say "继续".
+- Using the mouse or the keyboard ends the running task. A new sentence is a new command then, begun once the hands are
+  off again; "继续" goes on with the old task. After a stop or pause hotkey nothing is carried out until "继续".
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ AGAIN = re.compile(r"^(?:请|把|你|那|好|再|把?(?:刚才的)?结果|\s|[�
 MAX_WAITING = 3
 AHEAD_S = 0.6                            # so long a silence: start understanding, before the sentence has surely ended.
                                          # Sooner, the last word is often still missing and the early start was in vain
+SKIP_ENDS_S = 1.5                        # longer than the pause that ends a sentence
 RESUME = "\0resume"                     # stands for "the rest of the paused task" among the sentences
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
 
@@ -64,6 +66,7 @@ class Conversation:
         self._need_go_on = False
         self._go_on = False              # the user said so, or pressed the talk key
         self._skip = False               # the rest of a sentence that already stopped the task
+        self._level = 0.0
         self._partial, self._loud, self._quiet_s = "", 0.0, 0.0            # words so far; recent loudness; silence since
         self.halts: list[Halt] = []
         self._halted_at = self._came_at = 0.0
@@ -78,6 +81,23 @@ class Conversation:
     @property
     def listening(self) -> bool:
         return self._listening
+
+    @property
+    def level(self) -> float:
+        """How loud it is at the microphone now, 0 to 1: speech is about 0.3 to 1, a quiet room 0."""
+        if not self._listening or time.monotonic() - self._came_at > 0.5:
+            return 0.0
+        return min(1.0, max(0.0, self._level - 0.004) * 12)
+
+    @property
+    def asking(self) -> bool:
+        """The last thing it said was a question."""
+        return self._question is not None and not self.busy
+
+    @property
+    def loudest(self) -> float:
+        """The loudest of the last seconds, as measured (0 to 1)."""
+        return self._loud
 
     @property
     def busy(self) -> bool:
@@ -138,8 +158,14 @@ class Conversation:
         return True
 
     def _put(self, text: str, typed: bool) -> None:
+        tell = getattr(self.agent, "interject", None)
+        if self.busy and text != RESUME and not self._stopped and tell and tell(text):
+            self.show("waiting", f"听到了“{text}”，马上照你说的来")
+            return
         try:
             self._todo.put_nowait((text, typed))
+            if self.busy and text != RESUME:
+                self.show("waiting", f"听到了“{text}”，等手上这件做完就做")
         except queue.Full:
             self.show("waiting", f"等着做的已经有 {MAX_WAITING} 件，没有记下“{text}”")
 
@@ -216,9 +242,11 @@ class Conversation:
 
     def _measure(self, samples: np.ndarray) -> None:
         """Judged by loudness: the recogniser writes new words only every half second, also in the middle of a sentence."""
-        level = float(np.sqrt(np.mean(samples ** 2)))
+        level = self._level = float(np.sqrt(np.mean(samples ** 2)))
         self._loud = max(level, self._loud * 0.98)
         self._quiet_s = self._quiet_s + len(samples) / DEFAULT_SAMPLE_RATE_OUT if level <= 0.12 * self._loud else 0.0
+        if self._quiet_s > SKIP_ENDS_S:
+            self._skip = False               # the sentence with the stop word is over, even if nothing of it was written down
 
     def _think_ahead(self) -> None:
         if self._quiet_s < AHEAD_S or not self._partial:
@@ -281,6 +309,10 @@ class Conversation:
         self._put(text, False)
 
     # ------------------------------------------------------------ doing
+    def _by_hand(self) -> bool:
+        safety = self.ctl.safety
+        return safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical")
+
     def _ready(self) -> bool:
         """Between tasks the user works normally with mouse and keyboard, which the executor books as a takeover.
         A new command clears that, and a halt by voice. A halt by hotkey needs a clear "go on" first."""
@@ -289,8 +321,7 @@ class Conversation:
         if safety.state is SafetyState.RUNNING:
             return True
         by_voice = safety.reason == OWN_WORDS
-        by_hand = safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical")
-        if not (by_voice or by_hand or allowed):
+        if not (by_voice or self._by_hand() or allowed):
             return False
         safety.reset() if safety.state is SafetyState.STOPPED else safety.resume()
         return True
@@ -306,10 +337,12 @@ class Conversation:
             again = text == RESUME
             if again:
                 text, self._question = "继续刚才的任务", None
+            if self._question and getattr(self.agent, "past", None) is not None:
+                self._question = None                      # it knows what it asked, and whether this is an answer to it
             if self._question:
                 text, self._question = f"{self._question}（补充：{text}）", None
             self._stopped = False
-            if typed:
+            if typed or self._by_hand():
                 self._hands_off()
             if not self._ready():
                 self._need_go_on = True
@@ -326,6 +359,10 @@ class Conversation:
                 continue
             finally:
                 self._busy.clear()
+                late = getattr(self.agent, "unread", list)()
+                if not self._stopped and self.ctl.safety.state is SafetyState.RUNNING:
+                    for words in late:                     # said just as the task ended: a command of its own
+                        self._put(words, typed)
                 if self._stopped and self.halts and self.halts[-1].ended_s is None:
                     self.halts[-1].ended_s = time.monotonic() - self._halted_at
             if r.status == "ask":
@@ -333,10 +370,16 @@ class Conversation:
             # Done, e.g. the mouse still moved after a click on "执行"; or nothing was even begun.
             finished = r.status in ("done", "unsure", "ask", "refused", "ignored") or (r.status == "failed" and not r.log)
             if self.ctl.safety.state is not SafetyState.RUNNING and not self._stopped and not finished:
-                self._need_go_on = True                    # hands on the mouse, or a hotkey: the user is in charge
-                self._drop_waiting()
+                self._drop_waiting()                       # hands on the mouse, or a hotkey: the user is in charge
+                if self._by_hand():
+                    self.show("result", r.message)
+                    self.show("waiting", "你动了鼠标或键盘，已停下。说“继续”接着做，或直接说新的指令")
+                    continue
+                self._need_go_on = True
             if getattr(r, "told", ""):
                 self.show("told", r.told)
             self.show("result", r.message)
+            if r.status == "ask":
+                self.show("question", r.message)
             if self._need_go_on:
-                self.show("waiting", "你接管了。说“继续”，我接着做剩下的" if self.can_go_on else "你接管了。说“继续”，我再接着听指令")
+                self.show("waiting", "你按过停止或暂停键。说“继续”，我再接着听指令")

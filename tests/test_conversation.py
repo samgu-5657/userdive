@@ -138,13 +138,31 @@ def test_stop_words_do_nothing_while_nothing_runs(talk):
     assert talk.safety.log == [] and talk.done == []
 
 
-def test_after_a_takeover_only_go_on_helps(talk):
+def test_after_the_mouse_was_used_a_new_sentence_is_a_new_command(talk):
+    """Changed on 2026-12-28 at the user's wish: they had to say "继续" first, did not see that, and felt unheard."""
+    waited = []
+    talk.c._hands_off = lambda: waited.append(1)
     talk.c.toggle()
     talk.gate.clear()
     talk.say("第一件")
     until(lambda: talk.c.busy)
     talk.say("第二件")
+    assert any("听到了“第二件”" in x for _, x in talk.shown)
     talk.safety.takeover("physical mouse")
+    until(lambda: any("直接说新的指令" in x for _, x in talk.shown))
+    talk.gate.set()
+    talk.say("第三件")
+    until(lambda: talk.done == ["第一件", "第三件"])         # what had been waiting is dropped
+    assert waited == [1] and talk.safety.state is SafetyState.RUNNING
+
+
+def test_after_a_stop_key_only_go_on_helps(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("第二件")
+    talk.safety.takeover("pause hotkey")
     until(lambda: talk.results())
     talk.gate.set()
     talk.say("第三件")
@@ -262,13 +280,18 @@ def test_understanding_starts_at_the_first_pause_and_only_once(talk):
     assert ahead == ["打开浏览器"]
 
 
-@pytest.mark.parametrize("status,log,goes_on", [("ignored", [], True), ("ask", [], True), ("refused", [], True), ("failed", [], True),
-                                                ("failed", [("x", "failed", "y")], False), ("stopped", [], False)])
-def test_using_the_mouse_while_nothing_was_begun_needs_no_go_on(talk, status, log, goes_on):
+MOUSE, KEY = "physical mouse move", "pause hotkey"
+
+
+@pytest.mark.parametrize("status,log,why,goes_on", [
+    ("ignored", [], KEY, True), ("ask", [], KEY, True), ("refused", [], KEY, True), ("failed", [], KEY, True),
+    ("failed", [("x", "failed", "y")], KEY, False), ("stopped", [], KEY, False),
+    ("failed", [("x", "failed", "y")], MOUSE, True), ("stopped", [], MOUSE, True), ("ignored", [], MOUSE, True)])
+def test_when_go_on_is_needed_after_a_takeover(talk, status, log, why, goes_on):
     def run(text):
         talk.done.append(text)
         if text == "你好":
-            talk.safety.takeover("physical mouse move")
+            talk.safety.takeover(why)
             return TaskResult(status, "", log)
         return TaskResult("done", "完成")
     talk.c.agent.run = run
@@ -277,6 +300,8 @@ def test_using_the_mouse_while_nothing_was_begun_needs_no_go_on(talk, status, lo
     until(lambda: len(talk.results()) == 1)
     talk.idle()
     time.sleep(0.02)
+    if why == KEY and goes_on:
+        talk.safety.resume()                         # nothing had been begun: the key ended nothing
     talk.say("帮我打开浏览器")
     time.sleep(0.1)
     assert (len(talk.done) == 2) is goes_on          # an answer to a question is joined to it
@@ -418,3 +443,53 @@ def test_the_answer_itself_is_reported(talk):
     talk.c.toggle()
     talk.say("几点开会")
     until(lambda: ("told", "三点") in talk.shown and talk.results())
+
+
+def test_the_ball_can_show_that_it_hears_something(talk):
+    assert talk.c.level == 0
+    talk.c.toggle()
+    talk.c.ears.script = [[], []]
+    talk.source.take(np.full((800, 1), 0.06, np.float32))
+    until(lambda: talk.c.level > 0.4)
+    talk.source.take(np.full((800, 1), 0.001, np.float32))
+    until(lambda: talk.c.level == 0)
+
+
+def test_an_agent_with_a_memory_gets_the_answer_as_it_is(talk):
+    talk.c.agent.past = []
+    talk.answers["帮我打开那个"] = TaskResult("ask", "打开哪个？")
+    talk.c.toggle()
+    talk.say("帮我打开那个")
+    until(lambda: talk.results())
+    talk.say("怎么没反应")
+    until(lambda: talk.done == ["帮我打开那个", "怎么没反应"])
+
+
+def test_the_sentence_after_a_stop_is_heard_even_if_the_stop_was_not_written_down(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("停止", kind="keyword")                                 # only the small model noticed it: no sentence follows
+    talk.idle()
+    talk.gate.set()
+    for _ in range(35):
+        talk.say()                                                  # 1.75 s of silence
+    talk.say("第二件")
+    until(lambda: talk.done == ["第一件", "第二件"])
+
+
+def test_what_is_said_while_it_looks_goes_to_the_running_task(talk):
+    told, late = [], []
+    talk.c.agent.interject = lambda t: told.append(t) or True
+    talk.c.agent.unread = lambda: [late.pop()] if late else []
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("在上面")
+    assert told == ["在上面"] and any("马上照你说的来" in x for _, x in talk.shown)
+    late.append("打开浏览器")                                        # said just as it ended
+    talk.gate.set()
+    until(lambda: talk.done == ["第一件", "打开浏览器"])
+    talk.agent = None

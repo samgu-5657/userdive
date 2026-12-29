@@ -27,6 +27,7 @@ from typing import Callable
 import guard
 
 from .actions import ACTIONS, Action
+from .applications import AppSpec
 from .config import ExecutorConfig
 from .controller import ExecutorController
 from .results import ActionResult, ErrorCode
@@ -144,6 +145,9 @@ def main() -> int:
     ctl = ExecutorController(ExecutorConfig.load(), dry_run=True)
     for app, args in told["app_args"].items():               # e.g. a throw-away browser profile for tests
         ctl._apps.specs[app] = dataclasses.replace(ctl._apps.specs[app], args=args)
+    for app, more in told.get("programs", {}).items():       # from the Start menu; opened by Windows itself, nothing else can be passed
+        if app not in ctl._apps.specs and more["args"][0].startswith("shell:AppsFolder\\") and len(more["args"]) == 1:
+            ctl._apps.specs[app] = AppSpec(app, more["name"], [r"%SystemRoot%\explorer.exe"], args=more["args"])
     with Listener(told["pipe"], "AF_PIPE" if os.name == "nt" else None, authkey=bytes.fromhex(told["key"])) as listener:
         print("ready", flush=True)
         Host(ctl, listener).run()
@@ -246,7 +250,9 @@ class SeparateExecutor:
         threading.Thread(target=self._answer, args=(questions,), daemon=True, name="executor-questions").start()
 
     @classmethod
-    def start(cls, *, confirm=None, app_args: dict[str, list[str]] | None = None) -> "SeparateExecutor":
+    def start(cls, *, confirm=None, app_args: dict[str, list[str]] | None = None,
+              programs: dict[str, dict] | None = None) -> "SeparateExecutor":
+        """programs: id -> {name, args}: what else may be opened, see app.programs."""
         import json
         pipe = (r"\\.\pipe\lca-executor-" if os.name == "nt" else "/tmp/lca-executor-") + secrets.token_hex(16)
         key = secrets.token_bytes(32)
@@ -254,7 +260,7 @@ class SeparateExecutor:
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (src, os.environ.get("PYTHONPATH"))))}
         p = subprocess.Popen([sys.executable, "-m", "executor.separate"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
-        p.stdin.write(json.dumps({"pipe": pipe, "key": key.hex(), "app_args": app_args or {}}) + "\n")
+        p.stdin.write(json.dumps({"pipe": pipe, "key": key.hex(), "app_args": app_args or {}, "programs": programs or {}}) + "\n")
         p.stdin.flush()
         if p.stdout.readline().strip() != "ready":
             p.kill()

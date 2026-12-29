@@ -331,8 +331,9 @@ class UIAClient:
         n = arr.Length if arr else 0
         return [UIAElement(arr.GetElement(i), self) for i in range(min(n, max_results))]
 
-    def snapshot(self, root: UIAElement, max_elements: int = 3000) -> list[dict]:
-        """Every on-screen element below root in one cross-process call (find_all + info() needs ~12 per element)."""
+    def snapshot(self, root: UIAElement, max_elements: int = 3000, *, everything: bool = False) -> list[dict]:
+        """Every on-screen element below root in one cross-process call (find_all + info() needs ~12 per element).
+        everything: also what is scrolled out of sight, each element marked with "visible"."""
         req = self.raw.CreateCacheRequest()
         for pid in (P_NAME, P_CONTROL_TYPE, P_AUTOMATION_ID, P_CLASS_NAME, P_RECT, P_ENABLED, P_OFFSCREEN):
             req.AddProperty(pid)
@@ -345,13 +346,14 @@ class UIAClient:
             try:
                 e = arr.GetElement(i)
                 r = e.CachedBoundingRectangle
-                if e.CachedIsOffscreen or r.right <= r.left or r.bottom <= r.top:
+                hidden = bool(e.CachedIsOffscreen)
+                if (hidden and not everything) or r.right <= r.left or r.bottom <= r.top:
                     continue
                 ct = int(e.CachedControlType)
                 out.append({"name": e.CachedName or "", "control_type": CONTROL_TYPES.get(ct, f"Unknown({ct})"),
                             "automation_id": e.CachedAutomationId or "", "class_name": e.CachedClassName or "",
                             "rect": [int(r.left), int(r.top), int(r.right), int(r.bottom)],
-                            "enabled": bool(e.CachedIsEnabled)})
+                            "enabled": bool(e.CachedIsEnabled), **({"visible": not hidden} if everything else {})})
             except (COMError, OSError, ValueError):
                 continue                                  # the element vanished meanwhile
         return out

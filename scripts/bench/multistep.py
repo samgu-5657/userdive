@@ -68,7 +68,7 @@ def main() -> int:
             elif kind in ("type_text", "save") and slots.get("app") == opened:
                 want[i] = kind, {k: v for k, v in slots.items() if k != "app"}
     todo += [(f"copy-{i}", text, [(x, {}) for x in kinds], has) for i, (text, kinds, has) in enumerate(COPY, 1)]
-    ask, rows = Interpreter(client, quick=a.quick), []
+    ask, rows = Interpreter(client, quick=a.quick, sees=a.quick), []
     for cid, text, want, has in todo[k - 1::n]:
         t0, steps = time.perf_counter(), ()
         try:

@@ -6,6 +6,8 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from agent.hands import ENGINES
+
 ROOT = Path(__file__).resolve().parents[2]
 FILE = ROOT / "config" / "local.json"
 DESKTOP = Path.home() / "Desktop"
@@ -27,6 +29,8 @@ class Settings:
     ball: str = "中"
     speak: bool = False                      # read results aloud
     speak_rate: str = "正常"
+    remember: bool = True                    # learn words, sites and ways from what worked
+    engine: str = "谷歌"                     # where "search" looks
     ball_at: list[int] = field(default_factory=list)
 
     @property
@@ -74,6 +78,8 @@ def load(path: Path = FILE) -> Settings:
     s = Settings(**out)
     if s.ball not in BALLS:
         s.ball = usual.ball
+    if s.engine not in ENGINES:
+        s.engine = usual.engine
     for name in s.problems():
         setattr(s, name, getattr(usual, name))
     s.ball_at = s.ball_at if len(s.ball_at) == 2 and all(isinstance(v, int) for v in s.ball_at) else []

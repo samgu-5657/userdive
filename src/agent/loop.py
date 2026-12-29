@@ -1,8 +1,10 @@
 """The loop: command -> plan -> one step -> check -> next step, with hard limits and honest results."""
 from __future__ import annotations
 
+import json
 import threading
 import time
+from collections import deque
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Callable
@@ -11,7 +13,9 @@ from executor.safety import SafetyState
 from model_client.exceptions import ModelClientError
 
 from .hands import Hands, Outcome
+from .mind import Context
 from .plan import MAX_STEPS, Plan, PlanError, Step
+from .sounds import digits
 from .stopping import quick_command
 
 
@@ -45,9 +49,44 @@ class Agent:
         """typed: the interpreter for typed commands, if the other one is for speech and may ignore what it hears."""
         self.ctl, self.interpreter, self.hands = ctl, interpreter, hands
         self.typed = typed or interpreter
+        self.memory = None                   # what was learned from this user (agent.memory.Memory)
+        self.past: deque[tuple[str, str]] = deque(maxlen=4)            # what was said and planned, for corrections; in memory only
+        self.story: deque[tuple[str, str]] = deque(maxlen=4)           # the same for the mind, with the results in words
+        self.context = Context()             # what the mind knows besides the screen
+        self._minding = False
+        if hands is not None:
+            hands.context = self.context
         self.rest: Rest | None = None        # set when a task was paused or taken over, for resume()
         self.limits, self.on_status = limits, on_status
         self._ahead: tuple[str, Future, Callable[[], None]] | None = None      # sentence, its plan, cancel
+
+    def _remember(self, text: str, plan: Plan, result: TaskResult) -> None:
+        """Twice: for the first glance only the plan and how it ended, never text from the screen; for the mind, which sees
+        the screen anyway, also the result in words."""
+        ended = {"done": "worked", "unsure": "seems done, the user has not confirmed it", "stopped": "not finished, stopped by the user",
+                 "ask": "not finished, waiting for the user's answer or for them to sign in"}.get(result.status, "not finished, did not work")
+        if plan.kind == "steps":
+            did = json.dumps([[s.intent, *s.slots.values()] for s in plan.steps], ensure_ascii=False) + " " + ended
+        elif plan.kind in ("ask", "say"):
+            did = f"{'asked' if plan.kind == 'ask' else 'said'} {json.dumps(plan.message, ensure_ascii=False)}"
+        else:
+            return
+        self.past.append((text, did if len(did) <= 600 else did[:600] + "…"))
+        self.story.append((text, f"{ended}: {result.message[:160]}" if plan.kind == "steps" else did[:200]))
+
+    # ------------------------------------------------------------ said while a task is running
+    def interject(self, text: str) -> bool:
+        """The mind hears it before its next move. False: nothing is running that could use it."""
+        if not self._minding:
+            return False
+        self.context.news.append(digits(text))
+        return True
+
+    def unread(self) -> list[str]:
+        """What was said too late for the task that has just ended: these are new commands."""
+        left = list(self.context.news)
+        self.context.news.clear()
+        return left
 
     def interrupt(self, text: str) -> TaskResult | None:
         """Stop and pause go straight to the executor. Safe to call from another thread while a task runs."""
@@ -66,7 +105,7 @@ class Agent:
         if self._ahead and self._ahead[0] == text:
             return
         self._drop_guess()
-        cancel, result = self.interpreter.guess(text)
+        cancel, result = self.interpreter.guess(text, tuple(self.past))
         plan: Future = Future()
         self._ahead = text, plan, cancel
         threading.Thread(target=lambda: plan.set_result(result()), daemon=True, name="think-ahead").start()
@@ -79,11 +118,13 @@ class Agent:
     def understand(self, text: str, typed: bool = False) -> Plan | TaskResult:
         plan = self._ahead[1].result() if self._ahead and self._ahead[0] == text else None
         self._drop_guess()
-        return plan or self._understand(text, self.typed if typed else self.interpreter)
+        if plan and plan.kind != "ask":
+            return plan
+        return self._understand(text, self.typed if typed else self.interpreter, plan)
 
-    def _understand(self, text: str, interpreter) -> Plan | TaskResult:
+    def _understand(self, text: str, interpreter, asked: Plan | None) -> Plan | TaskResult:
         try:
-            return interpreter.interpret(text)
+            return interpreter.interpret(text, tuple(self.past), asked)
         except ModelClientError as e:
             return TaskResult("failed", f"本地模型不可用，已停止，没有执行任何操作（{type(e).__name__}）")
         except PlanError:
@@ -97,14 +138,44 @@ class Agent:
 
     def run(self, text: str, typed: bool = False) -> TaskResult:
         t0 = time.monotonic()
+        text = text if typed else digits(text)
         self.rest = None                     # a new command replaces what was left of the old one
         said = self.interrupt(text)
         if said is not None:
             return said
-        self.on_status("理解指令", "running")
-        plan = self.understand(text, typed)
+        if self.memory:
+            self.memory.heard(text)
+        site = self.memory.site(text) if self.memory else None
+        if site:                             # been there before: no need to think or to search
+            self._drop_guess()
+            plan = Plan("steps", (Step("open_url", {"url": site[1]}),))
+        else:
+            self.on_status("理解指令", "running")
+            plan = self.understand(text, typed)
         if isinstance(plan, TaskResult):
             return plan
+        c = self.context
+        c.words, c.story, c.done = text, list(self.story), []
+        c.names = self.memory.vocabulary() if self.memory else []
+        result = self._act(plan, t0)
+        self._remember(text, plan, result)
+        if self.memory and plan.kind == "steps":
+            self._learn(text, plan, result, known=site is not None)
+        return result
+
+    def _learn(self, text: str, plan: Plan, result: TaskResult, known: bool) -> None:
+        """Only from what was reached by looking, and only what fits the name of the page it ended on. Kept if the user does
+        not object with their next sentence (Memory.heard)."""
+        moves, self.hands.moves = self.hands.moves, []
+        if known or not moves or result.status not in ("done", "unsure"):
+            return
+        self.memory.learn_word(text, self.hands.arrived)
+        self.memory.learn_way(text, moves)
+        self.memory.learn_site(text, self.hands.web_page(), self.hands.arrived)
+
+    def _act(self, plan: Plan, t0: float) -> TaskResult:
+        if plan.kind == "say":
+            return TaskResult("done", plan.message, told=plan.message)
         if plan.kind != "steps":
             return TaskResult({"ask": "ask", "ignore": "ignored"}.get(plan.kind, "refused"), plan.message)
         if len(plan.steps) > self.limits.steps:
@@ -112,6 +183,9 @@ class Agent:
         safety = self.ctl.safety
         if safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical"):
             safety.resume()                  # the mouse moved while we were only thinking: nothing was taken from us
+        self.hands.wrote_in = None if any(s.intent == "type_text" for s in plan.steps) else self.hands.wrote_in
+        self.hands.progress = lambda text: self.on_status(text, "running")
+        self.hands.moves = []
         self.hands.copied, self.hands.told = [], []      # what an earlier task copied is gone
         return self._carry_out(plan.steps, 0, [], t0)
 
@@ -143,10 +217,23 @@ class Agent:
                 if time.monotonic() - t0 > self.limits.seconds:
                     return end("failed", f"超过 {self.limits.seconds:.0f} 秒，停在{where}")
                 self.on_status(where, "running")
+                if step.intent == "see":
+                    self.context.done = [f"{what} -> {'worked' if status == 'done' else 'nothing changed' if status == 'unsure' else status}" for what, status, _ in log]
                 out = self._do(step, steps[i:])
                 if out.status != "failed" or not out.retry or attempt == self.limits.tries:
                     break
                 time.sleep(0.5)
+            if out.status == "failed" and self._may_rethink(step, out, steps[i:]):
+                self.on_status(f"{out.message[:40]}。换个办法，看着屏幕做", "running")
+                self.context.done = [f"{what} -> {status}" for what, status, _ in log] + [f"{step.describe()} -> did not work: {out.message[:80]}"]
+                out = self._think(log)
+                log.append(("看着屏幕接着做", out.status, out.message))
+                if out.status in ("done", "unsure"):
+                    break                    # it worked towards the whole goal: nothing is left of the old plan
+                why = self._halted()
+                return end("stopped", f"{why}，停在{where}") if why else end(out.status, out.message if out.status == "ask" else f"卡在{where}：{out.message}")
+            if out.status == "ask":
+                return end("ask", out.message)
             log.append((step.describe(), out.status, out.message))
             why = self._halted()
             if why and out.status != "done":
@@ -162,9 +249,26 @@ class Agent:
             return end("unsure", "都执行了，但有的没能确认：" + "；".join(doubts))
         return end("done", "完成：" + "；".join(m for _, _, m in log))
 
+    def _may_rethink(self, step: Step, out: Outcome, coming) -> bool:
+        """Something on the screen was not as planned. Not after a no of the user, a stop, or something that may have worked,
+        and not if a note is still to be written: looking step by step cannot do that."""
+        note = any(s.intent in ("open_app", "save") or (s.intent == "type_text" and "target" not in s.slots) for s in coming)
+        on_screen = step.intent in ("click", "copy_text", "press") or (step.intent == "type_text" and "target" in step.slots)
+        return self.hands.mind is not None and on_screen and not note and self._halted() is None and not out.message.startswith("已") \
+            and "没有同意" not in out.message and "模型不可用" not in out.message
+
+    def _think(self, log) -> Outcome:
+        try:
+            return self._do(Step("see"), ())
+        finally:
+            self._minding = False
+
     def _do(self, step: Step, coming) -> Outcome:
         self.hands.coming = tuple(coming)
+        self._minding = step.intent == "see"
         try:
             return self.hands.do(step)
         except ModelClientError as e:        # no second provider, no guessing: the task ends here
             return Outcome("failed", f"本地模型不可用（{type(e).__name__}）")
+        finally:
+            self._minding = False

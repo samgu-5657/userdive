@@ -70,8 +70,9 @@ LOOKS = {"off": (GREY, "mic-off"), "listening": (GREEN, "mic"), "thinking": (BLU
 
 
 @lru_cache(maxsize=128)
-def ball(size: int, state: str, mic: bool, extras: bool, go_on: bool, left: bool, hover: str = "") -> Image.Image:
-    """The ball with its two small buttons, on nothing (RGBA). Where they are is told by places()."""
+def ball(size: int, state: str, mic: bool, extras: bool, go_on: bool, left: bool, hover: str = "", ring: int = 0) -> Image.Image:
+    """The ball with its two small buttons, on nothing (RGBA). Where they are is told by places().
+    ring: 0 to 4, how loud it is at the microphone."""
     w, h = ball_window(size)
     img = Image.new("RGBA", (w * FINE, h * FINE), (0, 0, 0, 0))
     spots = places(size, left)
@@ -83,6 +84,12 @@ def ball(size: int, state: str, mic: bool, extras: bool, go_on: bool, left: bool
         x, y, r = (v * FINE for v in spots[what])
         ImageDraw.Draw(shade).ellipse((x - r, y - r + 2 * FINE, x + r, y + r + 2 * FINE), fill=(10, 18, 30, 105))
     img.alpha_composite(shade.filter(ImageFilter.GaussianBlur(3 * FINE)))
+    if ring and mic:
+        glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        x, y, r = (v * FINE for v in spots["mic"])
+        r += (1 + ring * 1.6) * FINE
+        ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill="#7be3b1")
+        img.alpha_composite(glow)
     d = ImageDraw.Draw(img)
     for what, fill in shown:
         x, y, r = (v * FINE for v in spots[what])

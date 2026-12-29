@@ -400,7 +400,7 @@ def test_thinking_ahead_does_nothing_until_the_same_sentence_is_run(rig):
     r.model.answers.append(steps(("click", {"target": "帮助"})))
     assert r.agent.run("点刷新旁边的帮助").status == "failed" and len(r.model.asked) == 3 and r.agent._ahead is None
     wait = threading.Event()
-    r.agent.interpreter.guess = lambda text: (lambda: cancelled.append(1) or wait.set(), lambda: wait.wait(5) and None)
+    r.agent.interpreter.guess = lambda text, past=(): (lambda: cancelled.append(1) or wait.set(), lambda: wait.wait(5) and None)
     r.agent.think_ahead("点")
     r.model.answers.append(click)
     r.agent.run("点刷新")
@@ -629,3 +629,60 @@ def test_typed_commands_use_their_own_reading_of_the_sentence(rig):
     r = rig(["刷新"])
     r.agent.typed = Interpreter(FakeModel({"ask": "点哪个？"}))
     assert r.agent.run("点一下那个", typed=True).message == "点哪个？" and not r.model.asked
+
+
+# ------------------------------------------------------------------ search, memory, answers
+def test_searching_opens_the_result_page_in_the_browser_that_was_named_or_is_in_use(rig, monkeypatch):
+    r, opened = rig(["刷新"]), []
+    monkeypatch.setattr(r.hands, "_open_url", lambda s: (opened.append(s), hands_module.Outcome("done", "已打开 " + s["url"]))[1])
+    out = r.hands.do(Step("search", {"text": "marlin campus & 课程", "app": "Chrome 浏览器"}))
+    assert out.status == "done" and out.message == "已搜索“marlin campus & 课程”"
+    assert opened == [{"url": "https://www.bing.com/search?q=marlin+campus+%26+%E8%AF%BE%E7%A8%8B", "app": "chrome"}]
+    r.hands.used, r.hands.window = {"edge": 5, "chrome": 7}, 7
+    assert r.hands._browser("") == "chrome" and r.hands._browser("edge") == "edge" and r.hands._browser("记事本") == "edge"
+    monkeypatch.setattr(r.hands, "_open_url", lambda s: hands_module.failed(f"没能打开网页 {s['url']}"))
+    assert "bing.com" not in r.hands.do(Step("search", {"text": "天气"})).message
+
+
+def test_what_was_said_before_is_known_but_no_text_from_the_screen(rig):
+    r = rig(["刷新"], steps(("copy_text", {"target": "时间"}), ("tell", {"text": "{copied}"})), {"ask": "搜索什么？"}, {"say": "你好！"}, {"ignore": True},
+            steps(("click", {"target": "没有的按钮"})), {"say": "好"})
+    r.hands._copy_text = lambda s: (r.hands.copied.append("屏幕上的秘密"), hands_module.Outcome("done", "已抄下"))[1]
+    r.agent.run("几点开会")
+    assert r.agent.run("帮我搜索").status == "ask"
+    out = r.agent.run("你好")
+    assert out.status == "done" and out.message == out.told == "你好！"
+    assert r.agent.run("今天吃什么").status == "ignored" and len(r.agent.past) == 3
+    asked = r.model.asked[-1]
+    assert "几点开会" in asked and '["copy_text", "时间"]' in asked and "worked" in asked and "搜索什么？" in asked and "秘密" not in asked
+    r.agent.run("点没有的按钮")
+    r.agent.run("不是")
+    assert "not finished, did not work" in r.model.asked[-1] and "Earlier" not in r.model.asked[0]
+
+
+def test_a_quick_question_is_thought_about_once_not_asked_twice():
+    class Model(FakeModel):
+        def stream_chat(self, messages, **kw):
+            self.asked.append(messages[-1]["content"])
+            return SimpleNamespace(cancelled=False, cancel=lambda: None, result=lambda: SimpleNamespace(content='"ask":"哪个？"}'))
+    model = Model(steps(("open_app", {"app": "chrome"})))
+    agent = Agent(SimpleNamespace(), Interpreter(model, quick=True), None)
+    agent.think_ahead("打开谷歌")
+    plan = agent.understand("打开谷歌")
+    assert plan.steps[0].intent == "open_app" and len(model.asked) == 2
+
+
+def test_with_a_memory_vague_words_need_no_long_thought():
+    i = Interpreter(FakeModel(), quick=True)
+    assert i._depth("把它关掉", ()) == "some" and i._depth("把它关掉", (("打开浏览器", "x"),)) == "none"
+    assert i._depth("帮我比较这几个价格", (("a", "b"),)) == "full"
+
+
+def test_a_search_site_can_be_named_and_repeating_the_words_is_no_answer(rig, monkeypatch):
+    r, opened = rig([]), []
+    monkeypatch.setattr(r.hands, "_open_url", lambda s: (opened.append(s), hands_module.Outcome("done", ""))[1])
+    r.hands.search_page = hands_module.ENGINES["谷歌"]
+    for app in ("必应", "百度搜索", "谷歌浏览器"):
+        r.hands.do(Step("search", {"text": "a", "app": app}))
+    assert [(o["url"].split("/")[2], o["app"]) for o in opened] == [("www.bing.com", "edge"), ("www.baidu.com", "edge"), ("www.google.com", "chrome")]
+    assert review("今天中午吃什么呢", parse_plan('{"say":"今天中午吃什么呢？"}')).kind == "ignore"

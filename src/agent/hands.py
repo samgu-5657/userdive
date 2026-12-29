@@ -229,7 +229,10 @@ class Hands:
     def _launch(self, app: str, title: str, wait_s: float = 15.0, named: str = "") -> Outcome:
         """named: title of a window that may already be there and is only taken to another page."""
         windows = lambda: (self._read("list_windows") or {}).get("windows", [])  # noqa: E731
-        before, front = {w["hwnd"] for w in windows()}, self._front().get("hwnd")
+        top = self._front()
+        before, front = {w["hwnd"] for w in windows()}, top.get("hwnd")
+        turning = bool(named) and named.lower() in (top.get("title") or "").lower()   # already in front: only its page will change
+        was = self._state(front) if turning else None
         r = self.ctl.launch_application(app, wait=False)
         if not r.success:
             return failed(f"没能打开{title}：{r.error}")
@@ -241,7 +244,7 @@ class Hands:
                 return now["hwnd"] if now.get("hwnd") in new else new[0]
             other = now.get("hwnd")
             return other if other and other != front and now.get("class_name") not in DESKTOP and now.get("pid") not in OWN_PROCESSES else None
-        hwnd = self._wait(came, wait_s)
+        hwnd = self._wait(lambda: came() or (front if turning and self._state(front) != was else None), 1.5 if turning else wait_s)
         if not hwnd:
             already = [w["hwnd"] for w in windows() if (named or title).lower() in w["title"].lower()]
             if not already:

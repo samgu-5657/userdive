@@ -33,7 +33,7 @@ class Model(FakeModel):
 
     def chat(self, messages, **kw):
         r = super().chat(messages, **kw)
-        self.asked[-1] = messages[0]["content"]
+        self.asked[-1] = "\n".join(m["content"] for m in messages if m["role"] == "user")
         return r
 
 
@@ -590,3 +590,32 @@ def test_reminders_and_screenshots(rig, tmp_path):  # noqa: F811
     assert r.hands.do(Step("remind", {"when": "改天"})).status == "failed" and r.hands.do(Step("remind", {"when": "99999"})).status == "failed"
     out = r.hands.do(Step("screenshot"))
     assert out.status == "done" and list(r.hands.folder.glob("截图_*.png"))
+
+
+def test_the_rules_are_a_message_of_their_own_and_never_change():
+    """The server keeps what it read up to the last message: with the rules in it every move would take twice as long."""
+    from agent.mind import ASK
+    sent = []
+
+    class Once:
+        def chat(self, messages, **kw):
+            sent.append(messages)
+            return type("R", (), {"content": '{"see":"x","do":["done","好了"]}'})()
+    m = Mind(Once())
+    m._next("one"), m._next("two"), m.warm_up()
+    assert [s[0]["content"] for s in sent] == [ASK] * 3 and [s[1]["content"] for s in sent[:2]] == ["one", "two"]
+
+
+def test_a_settings_window_in_front_is_not_waited_for_as_if_it_were_new(rig, monkeypatch):  # noqa: F811
+    r = rig(["x"])
+    seen = {"hwnd": 9, "title": "设置", "class_name": "ApplicationFrameWindow", "pid": 5}
+    page = ["蓝牙"]
+    monkeypatch.setattr(r.hands, "_read", lambda a, **p: {"windows": [seen]} if a == "list_windows" else {"window": seen} if a == "get_active_window"
+                        else {"elements": [el(page[0])]} if a == "uia_snapshot" else None)
+    waited = []
+    monkeypatch.setattr(r.hands, "_wait", lambda check, timeout_s=None, poll_s=0.2: waited.append(timeout_s) or check())
+    monkeypatch.setattr(r.ctl, "launch_application", lambda app, wait: page.__setitem__(0, app) or SimpleNamespace(success=True, error=None), raising=False)
+    assert r.hands._launch("颜色", "颜色", 4.0, "设置").status == "done" and r.hands.window == 9 and waited == [1.5]      # it turned to another page
+    assert r.hands._launch("颜色", "颜色", 4.0, "设置").status == "done" and waited == [1.5, 1.5]                         # it was that page already
+    seen["title"] = "记事本"
+    assert r.hands._launch("颜色", "颜色", 4.0, "设置").status == "unsure" and waited[-1] == 4.0

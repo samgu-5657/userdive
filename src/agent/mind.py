@@ -217,11 +217,16 @@ class Mind:
         self.client, self.max_tokens = client, max_tokens
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
 
+    def warm_up(self) -> None:
+        """Let the server read the rules before the first move needs them."""
+        self.client.chat([user_message(ASK), user_message("Ready?")], max_tokens=1, extra=self.extra)
+
     def _next(self, prompt: str) -> tuple[str, list] | None:
-        """Started for the model, so it answers at once; if that is unusable, once more with time to think."""
+        """Started for the model, so it answers at once; if that is unusable, once more with time to think.
+        The rules are a message of their own: the server keeps what it has read up to the last message, which halves the time."""
         for quick in (True, False):
             start = [{"role": "assistant", "content": '{"see":"'}] if quick else []
-            r = self.client.chat([user_message(prompt), *start], max_tokens=self.max_tokens if quick else self.max_tokens * 4, extra=self.extra)
+            r = self.client.chat([user_message(ASK), user_message(prompt), *start], max_tokens=self.max_tokens if quick else self.max_tokens * 4, extra=self.extra)
             text = r.content if not quick or r.content.lstrip().startswith("{") else '{"see":"' + r.content
             move = parse_move(text)
             if move:
@@ -236,7 +241,7 @@ class Mind:
                  "ignore it only if it was clearly said to somebody else)" for t in said_meanwhile]
         done = "Done so far for this:\n" + "\n".join(f"{n}. {t}" for n, t in enumerate(did[-8:], 1)) + \
                "\nFirst ask yourself: has the last step already reached what the user wants? Then answer done.\n" if did else ""
-        return ASK + STATE % ("\n".join(talk) + "\n", done, hints, title[:80], screen)
+        return STATE % ("\n".join(talk) + "\n", done, hints, title[:80], screen)
 
     def work(self, hands, ctx: Context):
         """Returns an Outcome: done (an answer), unsure (reached, as far as the model can tell), ask or failed."""

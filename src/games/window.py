@@ -36,7 +36,7 @@ class WindowGame:
         if self.ctl.safety.state is not SafetyState.RUNNING:
             raise Interrupted("已被你中断")
         front = self.ctl.query({"action": "get_active_window", "parameters": {}})
-        if not front.success or front.data.get("hwnd") != self.hwnd:
+        if not front.success or (front.data.get("window") or {}).get("hwnd") != self.hwnd:
             raise Interrupted("游戏窗口不在最前面了")
 
     def look(self):

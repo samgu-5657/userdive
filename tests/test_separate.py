@@ -155,3 +155,23 @@ def test_the_real_process_in_dry_run():
     finally:
         far.close()
     assert far.process.poll() == 0
+
+
+def test_the_game_window_understands_what_the_real_executor_answers(pair, env):  # noqa: F811
+    """Made-up executors once agreed with a mistake in games.window: here the real one answers, over the pipe."""
+    from PIL import Image
+
+    from games.window import Interrupted, WindowGame
+    from screen.capture import Capture
+    far = pair()
+    far.ctl._capture = lambda region: Capture(Image.new("RGB", (region.width, region.height)), region, 0.0)
+    with WindowGame(far, 1) as game:
+        assert game.look().size == (800, 600) and far.ctl.safety.allowed_windows == {1}
+        for move in (["click", 500, 500], ["right_click", 100, 100], ["key", "up"], ["drag", 100, 100, 200, 200], ["wait", 0.01]):
+            before = len(env.backend.events)
+            game.do(move)
+            assert move[0] == "wait" or len(env.backend.events) > before, move
+        assert ("move", 400, 300) in env.backend.events or any(300 in e and 400 in e for e in env.backend.events)
+    assert far.ctl.safety.allowed_windows is None
+    with pytest.raises(Interrupted, match="最前面"):
+        WindowGame(far, 2).look()

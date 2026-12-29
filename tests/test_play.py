@@ -24,7 +24,7 @@ class Ctl:
 
     def query(self, a):
         if a["action"] == "get_active_window":
-            return SimpleNamespace(success=True, data={"hwnd": self.front})
+            return SimpleNamespace(success=True, data={"window": {"hwnd": self.front}})
         return SimpleNamespace(success=True, data={"capture": SimpleNamespace(image=Image.new("RGB", (400, 300)), region=SimpleNamespace(left=100, top=50))})
 
     def _done(self, *a):

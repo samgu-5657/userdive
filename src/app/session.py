@@ -152,6 +152,8 @@ class Session:
         def read():
             try:
                 agent.interpreter.interpret("你好")
+                if agent.hands.mind:
+                    agent.hands.mind.warm_up()
             except Exception:  # noqa: BLE001 - the first real sentence will tell what is wrong
                 pass
         threading.Thread(target=read, daemon=True, name="warm-up").start()

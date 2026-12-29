@@ -109,3 +109,12 @@ def test_dotnet_is_always_called_where_the_sdk_is_pinned():
         steps = re.split(r"\n      - ", (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
         ours = [s for s in steps if re.search(r"dotnet (run|publish|workload)", s)]
         assert ours and all("working-directory: frontend" in s for s in ours), name
+
+
+def test_a_step_that_fails_now_and_then_is_tried_again(tmp_path, capfd):
+    # fails until it has run twice
+    fake = "import pathlib,sys; p=pathlib.Path(sys.argv[1]); n=len(p.read_text()) if p.exists() else 0; p.write_text('x'*(n+1)); sys.exit('Resource busy' if n<int(sys.argv[2]) else 0)"
+    pack.patiently(sys.executable, "-c", fake, tmp_path / "a", 2, pause=0)
+    assert (tmp_path / "a").read_text() == "xxx" and "Resource busy" in capfd.readouterr().out
+    with pytest.raises(SystemExit, match="4 times: Resource busy"):
+        pack.patiently(sys.executable, "-c", fake, tmp_path / "b", 99, pause=0)

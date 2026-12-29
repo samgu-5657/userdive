@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -32,6 +33,20 @@ NOT_NEEDED = ("ensurepip", "idlelib", "turtledemo", "lib2to3", "test")          
 def run(*command: object, **more) -> None:
     print("+", *command, flush=True)
     subprocess.run([str(c) for c in command], check=True, **more)
+
+
+def patiently(*command: object, times: int = 4, pause: float = 6) -> None:
+    """For a program that now and then fails for no fault of ours: hdiutil, while macOS still looks through the new files."""
+    for left in reversed(range(times)):
+        print("+", *command, flush=True)
+        done = subprocess.run([str(c) for c in command], capture_output=True, text=True)
+        if done.returncode == 0:
+            return
+        said = (done.stderr or done.stdout).strip()
+        if not left:
+            raise SystemExit(f"{command[0]} failed {times} times: {said}")
+        print(f"{command[0]}: {said}; once more in {pause:g} s", flush=True)
+        time.sleep(pause)
 
 
 def python_of(target: str, cache: Path) -> Path:
@@ -149,7 +164,7 @@ def dmg(folder: Path, file: Path, version: str) -> None:
     run("codesign", "--force", "--sign", "-", app.parent)
     run("codesign", "--verify", "--strict", app.parent)
     (image / "Applications").symlink_to("/Applications")
-    run("hdiutil", "create", "-volname", "澪汐", "-srcfolder", image, "-ov", "-format", "UDZO", file)
+    patiently("hdiutil", "create", "-volname", "澪汐", "-srcfolder", image, "-ov", "-format", "UDZO", file)
 
 
 def main() -> int:

@@ -32,7 +32,7 @@ public sealed partial class LandingModel : ObservableObject
         [
             Make("windows", "Windows", "MSI", "全部功能：听、看、动手操作", "没有签名。出现“Windows 已保护你的电脑”时，点“更多信息”，再点“仍要运行”。"),
             Make("macos", "macOS", "DMG", "聊天和看计划，不动手操作", "没有签名。第一次打开被拦下时，到“系统设置 → 隐私与安全性”点“仍要打开”。"),
-            Make("linux", "Linux", "AppImage", "聊天和看计划，不动手操作", "先给它执行权限：chmod +x，再双击。提示缺 FUSE 时，装 libfuse2。"),
+            Make("linux", "Linux", "AppImage", "聊天和看计划，不动手操作", "先给它执行权限：chmod +x，再双击。提示缺 FUSE 时，在终端里加上 --appimage-extract-and-run 运行。"),
         ];
         var yours = Offers.FirstOrDefault(o => o.IsYours);
         DownloadWord = release is null ? "第一版正在打包" : yours is null ? "下载" : $"下载 {yours.Title} 版";

@@ -104,11 +104,25 @@ public partial class LandingView : UserControl
 
     private void Turn(object? sender, RoutedEventArgs e)
     {
-        if (Application.Current is not { } app) return;
-        var night = app.ActualThemeVariant != ThemeVariant.Dark;
-        app.RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light;
-        if (sender is Button { Content: Icon icon }) icon.Kind = night ? "sun" : "moon";
-        if (Model is { } model) model.Demo.Settings.IsNight = night;
+        if (Model is { } model) model.Demo.Settings.IsNight = !model.Demo.Settings.IsNight;
+    }
+
+    /// <summary>One night for the page and the window in it, whichever button is pressed. At first it is the visitor's own.</summary>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (Model is not { } model || Application.Current is not { } app) return;
+        var settings = model.Demo.Settings;
+        settings.IsNight = ActualThemeVariant == ThemeVariant.Dark;
+        Show(settings.IsNight);
+        settings.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(settings.IsNight)) return;
+            app.RequestedThemeVariant = settings.IsNight ? ThemeVariant.Dark : ThemeVariant.Light;
+            Show(settings.IsNight);
+        };
+
+        void Show(bool night) => this.FindControl<Icon>("NightIcon")!.Kind = night ? "sun" : "moon";
     }
 
     private void Scroll(string name)

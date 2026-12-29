@@ -233,7 +233,7 @@
           <Button Classes="b small ghost" Content="下载" Click="Go" Tag="Files" />
           <Button Classes="b small ghost" Content="GitHub" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive" />
         </StackPanel>
-        <Button x:Name="Night" Classes="b small ghost" Click="Turn" AutomationProperties.Name="白天 / 夜晚"><c:Icon Kind="moon" Size="18" /></Button>
+        <Button Classes="b small ghost" Click="Turn" AutomationProperties.Name="白天 / 夜晚"><c:Icon x:Name="NightIcon" Kind="moon" Size="18" /></Button>
       </StackPanel>
     </c:Glass>
   </Panel>

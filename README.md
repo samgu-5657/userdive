@@ -2,7 +2,9 @@
 
 用说话或打字指挥你的 Windows 电脑。模型、看图、听写和朗读**全部在你自己的电脑上运行**，不连任何云端服务。
 
-![主页](docs/images/home.png)
+![主页](docs/images/new-home.png)
+
+![小潜的表情](docs/images/new-moods.png)
 
 你可以这样说：
 

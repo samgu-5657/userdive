@@ -39,9 +39,9 @@ public sealed class DemoBackend : IBackend
     {
         Say("""
             {"event":"hello","protocol":1,"platform":"win32","can_act":true,"data":"",
-             "settings":{"start_model":true,"strip":true,"ball":"中","speak":false,"speak_rate":"正常","remember":true,"engine":"必应",
+             "settings":{"start_model":true,"strip":true,"ball":"中","speak":false,"speak_rate":"正常","voice":"澪汐","remember":true,"engine":"必应",
                          "talk_key":"ctrl+alt+shift+v","notes_folder":"文档\\LCA","server_folder":"桌面\\rocm"},
-             "choices":{"engine":["谷歌","必应","百度"],"ball":["小","中","大"],"speak_rate":["慢","正常","快"]}}
+             "choices":{"engine":["谷歌","必应","百度"],"ball":["小","中","大"],"speak_rate":["慢","正常","快"],"voice":["澪汐","慧慧"]}}
             """);
         Say(_full
             ? """{"event":"model","state":"ready","name":"Muse-Glimmer-1.5-30B","message":""}"""

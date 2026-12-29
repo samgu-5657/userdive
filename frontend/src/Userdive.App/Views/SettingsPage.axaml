@@ -62,9 +62,16 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
           <StackPanel Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="读出结果" />
-            <TextBlock Classes="soft" FontSize="12" Text="用 Windows 自带的中文语音，全在这台电脑上" />
+            <TextBlock Classes="soft" FontSize="12" Text="做完了把结果念给你听，声音不会离开这台电脑" />
           </StackPanel>
           <Panel Grid.Column="1" VerticalAlignment="Center"><ToggleSwitch IsChecked="{Binding Settings.Speak}" AutomationProperties.Name="读出结果" /></Panel>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="朗读的声音" />
+            <TextBlock Classes="soft" FontSize="12" Text="澪汐的声音要先下载，“指南”里有；没有就用慧慧，她是 Windows 自带的" />
+          </StackPanel>
+          <Panel Grid.Column="1" VerticalAlignment="Center"><ListBox Classes="segments" ItemsSource="{Binding Settings.Voices}" SelectedItem="{Binding Settings.Voice}" AutomationProperties.Name="朗读的声音" /></Panel>
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding Settings.CanAct}">
           <StackPanel Spacing="2" VerticalAlignment="Center">

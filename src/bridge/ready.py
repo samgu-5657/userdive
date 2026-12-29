@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.models import ModelFile, vision_for
+from app.own_voice import FOLDER, model_files
 from app.settings import Settings
 from speech.models import find, in_use
 
@@ -13,6 +14,8 @@ MODEL = "https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF"
 EYES = "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF"
 SPEECH = "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models"
 STOP_WORDS = "https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models"
+
+VOICE = "https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/tree/main"
 
 
 def server_file(folder: str, windows: bool) -> Path:
@@ -37,6 +40,8 @@ def steps(settings: Settings, files: list[ModelFile], using: ModelFile | None, *
            ("eyes", "视觉文件", "同一个模型的 mmproj 文件。没有它也能聊天，但看不了图", EYES, models, eyes is not None, False)]
     if windows:
         out += [("speech", "听写模型", "想用说的才需要。解压后把整个文件夹放进去", SPEECH, speech, in_use(find(speech)) is not None, False),
-                ("stop", "停止词模型", "听见“停止”就停下。也要解压整个文件夹", STOP_WORDS, speech, _folder_with(speech, "kws"), False)]
+                ("stop", "停止词模型", "听见“停止”就停下。也要解压整个文件夹", STOP_WORDS, speech, _folder_with(speech, "kws"), False),
+                ("voice", "澪汐的声音", "下载 qwen-talker-0.6b-base-Q8_0.gguf 和 qwen-tokenizer-12hz-Q8_0.gguf，共 1.3 GB。没有它就用 Windows 自带的声音", VOICE,
+                 speech / FOLDER, model_files(speech) is not None, False)]
     names = ("id", "title", "words", "link", "where", "done", "needed")
     return [{**dict(zip(names, row)), "where": str(row[4])} for row in out]

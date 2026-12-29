@@ -245,7 +245,7 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
     for f in ALL:
         (tmp_path / "speech" / "sherpa-x-asr" / f).write_bytes(b"")
     done = {x["id"]: x["done"] for x in bridge.ready.steps(s, [], None, windows=True)}
-    assert done == {"server": True, "model": False, "eyes": False, "speech": True, "stop": False}
+    assert done == {"server": True, "model": False, "eyes": False, "speech": True, "stop": False, "voice": False}
     assert [x["id"] for x in bridge.ready.steps(s, [], None, windows=False)] == ["server", "model", "eyes"]
 
 
@@ -330,3 +330,17 @@ def test_reading_aloud_stops_at_once_when_it_is_switched_off(desk):
     assert desk.order({"do": "change", "args": ["speak", False]})
     desk.until(lambda: not desk.settings.speak)
     assert hushed
+
+
+def test_her_own_voice_is_in_memory_only_while_it_is_wanted(desk):
+    wishes = []
+    desk.voice.want = lambda on: wishes.append(on)
+    for name, value, wanted in (("speak", True, True), ("voice", "慧慧", False), ("voice", "澪汐", True), ("speak", False, False)):
+        assert desk.order({"do": "change", "args": [name, value]})
+        desk.until(lambda: getattr(desk.settings, name) == value)
+        assert wishes[-1] is wanted
+    desk.order({"do": "change", "args": ["voice", "somebody"]})
+    assert desk.settings.voice == "澪汐"
+    desk.speaker.close = lambda: None
+    desk.close()
+    assert wishes[-1] is False

@@ -14,12 +14,15 @@ internal sealed class Rig
     public required (string Name, SKRectI Box)[] Layers { get; init; }
     public required SKPoint Hips, Neck, HeadMiddle, HeadSize, LeftShoulder, Elbow, Wrist, RightShoulder, RightWrist, Bow;
 
+    /// <summary>How much deeper than in the picture the head sits, hair and all: drawn as it is the neck looks long.</summary>
+    public float Sits { get; init; }
+
     public static readonly Dictionary<string, Rig> All = new()
     {
         ["tide"] = new Rig
         {
-            Layers = [("hair", new(8, 68, 822, 958)), ("sleeve_r", new(444, 261, 716, 650)), ("sleeve_l", new(137, 277, 398, 625)), ("body", new(41, 194, 820, 1202)), ("face", new(340, 123, 486, 248)), ("front", new(291, 22, 515, 257)), ("arm", new(198, 192, 355, 429))],
-            Hips = new(400, 600), Neck = new(418, 256), HeadMiddle = new(408, 168), HeadSize = new(104, 104),
+            Layers = [("hair", new(8, 68, 822, 958)), ("sleeve_r", new(444, 261, 716, 650)), ("sleeve_l", new(137, 258, 398, 625)), ("body", new(41, 194, 820, 1202)), ("face", new(340, 123, 486, 248)), ("front", new(291, 22, 515, 255)), ("arm", new(198, 192, 349, 429))],
+            Hips = new(400, 600), Neck = new(418, 256), Sits = 11, HeadMiddle = new(408, 168), HeadSize = new(104, 104),
             LeftShoulder = new(318, 300), Elbow = new(230, 396), Wrist = new(292, 284), RightShoulder = new(494, 288), RightWrist = new(646, 528), Bow = new(389, 326),
         },
     };
@@ -49,15 +52,18 @@ internal sealed class Rig
         var up = Ease(p.Y, 760, 330);
         // weight goes from one leg to the other: the hips a little to one side, the shoulders back over them
         var sway = MathF.Sin(t * 0.8f) * life;
-        var q = Turn(p, Hips, (o.Body.X * 0.020f + sway * 0.007f) * up);
+        var q = Turn(p, Hips, (o.Body.X * 0.030f + sway * 0.007f) * up);
         q.X += sway * 2.2f * Ease(p.Y, 1120, 640);
         // breath: the chest rises and widens
         var breath = MathF.Sin(t * 1.7f) * life;
         float cx = p.X - 398, chest = Ease(MathF.Sqrt(cx * cx * 0.5f + (p.Y - 340) * (p.Y - 340)), 210, 30);
         q.Y -= breath * 2.4f * chest;
         q.X += cx * breath * 0.010f * chest;
-        // the front of the body turns a little with the look
-        q.X += o.Body.X * 7 * Ease(MathF.Abs(cx), 170, 20) * Ease(p.Y, 900, 420);
+        // chest and shoulders turn with the look, or the neck would twist alone: what is in front goes far, the outline little,
+        // the shoulder she turns to sinks back and the other one comes forward
+        var turned = o.Body.X * Ease(p.Y, 860, 400);
+        q.X += turned * (5 + 12 * Ease(MathF.Abs(cx), 190, 10));
+        q.Y -= turned * 4 * Math.Clamp(cx / 110, -1, 1) * Ease(p.Y, 640, 330);
         // the ends of the bow hang loose
         var ends = Ease(p.Y, Bow.Y + 8, 400) * Ease(MathF.Abs(p.X - Bow.X), 84, 34) * Ease(p.Y, 476, 408);
         q.X += (MathF.Sin(t * 1.9f - p.Y * 0.03f) * 2.2f * life + o.Lag.X * 6) * ends;
@@ -74,11 +80,14 @@ internal sealed class Rig
     private SKPoint Skull(SKPoint p, Pose o)
     {
         var q = Turn(p, Neck, o.Tilt + o.Look.X * 0.042f + MathF.Sin(o.Time * 0.9f + 0.7f) * 0.014f * o.Life);
-        return q + On(Neck, o) + new SKPoint(o.Look.X * 3, o.Look.Y * 2.5f);
+        return q + On(Neck, o) + new SKPoint(o.Look.X * 1.5f, Sits + Rises(o) * 2.5f);
     }
 
     /// <summary>How far the head as a whole goes aside when she turns; whatever grows on it goes along.</summary>
-    private static SKPoint Aside(Pose o) => new(o.Look.X * 5, o.Look.Y * 3);
+    private static SKPoint Aside(Pose o) => new(o.Look.X * 4, Rises(o) * 3);
+
+    /// <summary>Looking up is done with the face; the head itself hardly leaves the shoulders, or the neck would grow.</summary>
+    private static float Rises(Pose o) => o.Look.Y < 0 ? o.Look.Y * 0.3f : o.Look.Y;
 
     // The head is a ball: its outline hardly moves, and what is on its front slides over it, so that the far side grows narrow.
     private float Front(SKPoint p, float from, float to)

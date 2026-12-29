@@ -36,6 +36,7 @@ src/bridge/                 Python 这一侧的桥
 | `Desk` 的按钮方法和构造参数 | `src/bridge/desk.py` 里的 `_orders` |
 | `Settings` 里能在设置页改的项 | `CHANGEABLE` 和 `SettingsModel.cs` |
 | `Agent`、`Interpreter`、`Conversation`、`PlanOnly` 的构造 | `src/bridge/elsewhere.py` 的 `PlanSession`（macOS、Linux） |
+| `Speaker` 的声音 | `src/app/own_voice.py`：澪汐的声音由 `backend/voice/tts-server.exe` 生成，只听 `127.0.0.1`；没有引擎或模型时用 Windows 的语音 |
 | `hands.OWN_PROCESSES` | 前端的进程号会加进去，免得助手操作自己的窗口 |
 
 `tests/test_bridge.py` 会在三个系统上检查这些。

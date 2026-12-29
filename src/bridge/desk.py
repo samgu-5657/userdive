@@ -9,14 +9,16 @@ from typing import Any, Callable
 
 import app.main as main
 from app import settings as store
+from app.own_voice import Engine, Voices, model_files
 from app.server import ModelServer
+from app.speaker import Speaker
 from speech import models as ears
 
 from . import PROTOCOL, ready, views
 from .wire import Wire
 
 LONGEST_COMMAND = 2000
-CHANGEABLE = ("start_model", "strip", "ball", "speak", "speak_rate", "remember", "engine", "talk_key", "notes_folder", "server_folder")
+CHANGEABLE = ("start_model", "strip", "ball", "speak", "speak_rate", "voice", "remember", "engine", "talk_key", "notes_folder", "server_folder")
 
 
 class Server(ModelServer):
@@ -38,7 +40,7 @@ class NoServer(ModelServer):
 
 
 class RemoteDesk(main.Desk):
-    def __init__(self, wire: Wire, *, can_act: bool, data: Path, **more: Any):
+    def __init__(self, wire: Wire, *, can_act: bool, data: Path, voice: Engine | None = None, **more: Any):
         self.wire, self.can_act, self._held, self._guide = wire, can_act, "", False
         self._ears: list[ears.EarModel] = []
         self._new_ears = False               # chosen, but the running session still listens with the old one
@@ -50,9 +52,12 @@ class RemoteDesk(main.Desk):
         settings = store.load(file)
         wire.send("hello", protocol=PROTOCOL, platform=sys.platform, can_act=can_act, data=str(data),
                   settings={n: getattr(settings, n) for n in CHANGEABLE if hasattr(settings, n)},
-                  choices={"engine": list(main.store.ENGINES), "ball": list(store.BALLS), "speak_rate": ["慢", "正常", "快"]})
+                  choices={"engine": list(main.store.ENGINES), "ball": list(store.BALLS), "speak_rate": ["慢", "正常", "快"], "voice": list(store.VOICES)})
+        self.voice = voice or Engine(lambda: model_files(self.settings.speech_folder), data / "logs" / "voice_engine.log")
+        speaker = Speaker(lambda: Voices(self.voice, lambda: self.settings.voice))
         super().__init__(root, file=file, diary=data / "logs" / "voice_diary.jsonl", memory_file=data / "config" / "memory.json",
-                         **{"server": Server(data / "logs" / "model_server.log"), **more})
+                         **{"server": Server(data / "logs" / "model_server.log"), "speaker": speaker, **more})
+        self._ready_voice()
         self._orders: dict[str, tuple[Callable[..., Any], tuple[type, ...]]] = {
             "choose": (self.choose, (str,)), "typed": (self.typed, (str,)), "mic": (self.mic, ()), "pause": (self.pause_or_go_on, ()),
             "stop": (self.stop, ()), "read_again": (self.read_again, ()), "ball": (self.ball_on_off, ()),
@@ -127,12 +132,23 @@ class RemoteDesk(main.Desk):
 
     def _change(self, name: str, value: Any) -> None:
         if name in CHANGEABLE and type(value) is type(getattr(self.settings, name, None)):
-            choices = {"ball": store.BALLS, "engine": main.store.ENGINES, "speak_rate": ("慢", "正常", "快")}.get(name)
+            choices = {"ball": store.BALLS, "engine": main.store.ENGINES, "speak_rate": ("慢", "正常", "快"), "voice": store.VOICES}.get(name)
             if choices is None or value in choices:
                 self.change(name, value)
                 if name == "speak" and not value:
                     self.speaker.hush()          # switched off in the middle of a sentence
+                if name in ("speak", "voice"):
+                    self._ready_voice()
                 self.show_guide()
+
+    def _ready_voice(self) -> None:
+        """Her own voice is kept in memory only while reading aloud is on."""
+        if self.can_act:
+            self.voice.want(self.settings.speak and self.settings.voice == store.VOICES[0])
+
+    def close(self) -> None:
+        self.voice.want(False)
+        super().close()
 
     def _press_ball(self, what: str) -> None:
         if self.ball:
@@ -151,6 +167,8 @@ class RemoteDesk(main.Desk):
     def _found(self, files: list) -> None:
         super()._found(files)
         self._ears = ears.find(Path(self.settings.speech_folder)) if self.can_act else []
+        if self.voice.state == "off":
+            self._ready_voice()                  # its model may have come just now
         self.show_speech()
         self.show_guide()
 

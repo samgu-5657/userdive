@@ -13,7 +13,10 @@ try {
     'install'
     $p = Start-Process msiexec -ArgumentList '/i', "`"$Msi`"", '/qn', '/l*v', "`"$log`"" -Wait -PassThru
     if ($p.ExitCode) { throw "msiexec /i: $($p.ExitCode)`n" + ((Select-String -Path $log -Pattern 'error|return value 3' | Select-Object -Last 6 | ForEach-Object Line) -join "`n") }
-    foreach ($f in $exe, $link) { if (-not (Test-Path $f)) { throw "not installed: $f" } }
+    $voice = "$env:LOCALAPPDATA\Programs\Userdive\backend\voice\tts-server.exe"
+    foreach ($f in $exe, $link, $voice) { if (-not (Test-Path $f)) { throw "not installed: $f" } }
+    $said = (& cmd /c "`"$voice`" --help 2>&1") -join ' '
+    if ($said -notmatch '--codec') { throw "the engine of the voice does not start: $said" }
     Copy-Item $link "$temp\link.lnk"            # the reader knows only file names in the code page of this Windows, here an English one
     $target = [Environment]::ExpandEnvironmentVariables((New-Object -ComObject WScript.Shell).CreateShortcut("$temp\link.lnk").TargetPath)
     if ($target -ne $exe) { throw "the link leads to $target" }

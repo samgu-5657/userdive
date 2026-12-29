@@ -18,12 +18,14 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     [ObservableProperty] public partial bool Remember { get; set; }
     [ObservableProperty] public partial string? Ball { get; set; }
     [ObservableProperty] public partial string? SpeakRate { get; set; }
+    [ObservableProperty] public partial string? Voice { get; set; }
     [ObservableProperty] public partial string? Engine { get; set; }
     [ObservableProperty] public partial string TalkKey { get; set; } = "";
     [ObservableProperty] public partial string NotesFolder { get; set; } = "";
     [ObservableProperty] public partial string ServerFolder { get; set; } = "";
     [ObservableProperty] public partial string[] Balls { get; set; } = [];
     [ObservableProperty] public partial string[] Rates { get; set; } = [];
+    [ObservableProperty] public partial string[] Voices { get; set; } = [];
     [ObservableProperty] public partial string[] Engines { get; set; } = [];
     [ObservableProperty] public partial string Line { get; set; } = "";
     [ObservableProperty] public partial bool IsLineGood { get; set; } = true;
@@ -70,6 +72,7 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
             case nameof(Remember): backend.Order("change", "remember", Remember); break;
             case nameof(Ball) when Ball is { } v: backend.Order("change", "ball", v); break;
             case nameof(SpeakRate) when SpeakRate is { } v: backend.Order("change", "speak_rate", v); break;
+            case nameof(Voice) when Voice is { } v: backend.Order("change", "voice", v); break;
             case nameof(Engine) when Engine is { } v: backend.Order("change", "engine", v); break;
         }
     }
@@ -80,7 +83,7 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     });
 
     public void TakeChoices(JsonElement e) => Quietly(() =>
-        (Engines, Balls, Rates) = ([.. e.Texts("engine")], [.. e.Texts("ball")], [.. e.Texts("speak_rate")]));
+        (Engines, Balls, Rates, Voices) = ([.. e.Texts("engine")], [.. e.Texts("ball")], [.. e.Texts("speak_rate")], [.. e.Texts("voice")]));
 
     public void Take(JsonElement values)
     {
@@ -99,6 +102,7 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
             case "remember": Remember = yes; break;
             case "ball": Ball = text; break;
             case "speak_rate": SpeakRate = text; break;
+            case "voice": Voice = text; break;
             case "engine": Engine = text; break;
             case "talk_key": TalkKey = text; break;
             case "notes_folder": NotesFolder = text; break;

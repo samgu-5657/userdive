@@ -11,6 +11,11 @@ RATES = {"慢": -2, "正常": 1, "快": 4}
 AFTER_S = 0.4                                # the room and the microphone still ring for a moment
 LONGEST = 300
 _ASYNC, _PURGE, _PLAIN = 1, 2, 16
+NO_VOICE = "这台电脑没有可用的中文朗读语音，可以在 Windows 设置的“时间和语言 → 语音”里添加"
+
+
+class NoVoice(RuntimeError):
+    """There is nothing on this computer that could read Chinese."""
 
 
 def for_the_ear(text: str) -> str:
@@ -91,7 +96,7 @@ class Speaker:
         try:
             voice = self._make()
         except Exception:  # noqa: BLE001 - no voice, no sound device
-            self.problem = "这台电脑没有可用的中文朗读语音，可以在 Windows 设置的“时间和语言 → 语音”里添加"
+            self.problem = NO_VOICE
             self._quiet()
             return
         while True:
@@ -107,6 +112,8 @@ class Speaker:
                         if self._hush.wait(0.05):
                             voice.hush()
                             break
+            except NoVoice:
+                self.problem = NO_VOICE
             except Exception:  # noqa: BLE001
                 self.problem = "朗读出错了，已经关掉"
             if self._orders.empty():

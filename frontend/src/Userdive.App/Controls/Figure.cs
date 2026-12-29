@@ -169,7 +169,7 @@ public sealed class Figure : Control
             _look += _speed * d;
             _hairSpeed += (-_speed * 9 - _hair * 60 - _hairSpeed * 4.6) * d;
             _hair += _hairSpeed * d;
-            _bodySpeed += ((_look - _body) * 30 - _bodySpeed * 8) * d;                    // the body comes after the head
+            _bodySpeed += ((_look - _body) * 60 - _bodySpeed * 11.5) * d;                    // the body comes after the head
             _body += _bodySpeed * d;
         }
         if (now > _waveAt + Wave_) _waveAt = now + 8 + _chance.NextDouble() * 12;
@@ -178,8 +178,9 @@ public sealed class Figure : Control
     }
 
     /// <summary>A lid falls quickly, stays shut for a moment and rises more slowly. t: seconds since it began to fall.</summary>
-    private static double Lid(double t)
+    internal static double Lid(double t)
     {
+        if (t is < 0 or > 0.24) return 0;
         var part = t < 0.07 ? t / 0.07 : t < 0.11 ? 1 : 1 - (t - 0.11) / 0.13;
         part = Math.Clamp(part, 0, 1);
         return part * part * (3 - 2 * part);

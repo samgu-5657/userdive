@@ -401,3 +401,45 @@ def test_the_same_move_again_and_again_is_only_allowed_while_it_helps():
     assert [p.move() for _ in range(6)] == ["moved"] * 5 + ["nothing"] and w.n == 5
     p, w, _ = player(*[turn(["key", "up"], last="better")] * 6)
     assert [p.move() for _ in range(6)] == ["moved"] * 6
+
+
+def test_it_is_told_where_it_has_put_things_down_before():
+    w, m = Case(), Model(turn(["click", 500, 500]), turn(["click", 150, 400]), turn(["click", 500, 500]), turn(["click", 850, 400]))
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    for _ in range(4):
+        p.move()
+    assert "If you hold a thing now" not in m.asked[1] and "one of them that is still empty will do: 150,400" in m.asked[3]
+
+
+def test_questions_never_get_longer_than_the_server_can_hold():
+    from agent.persona import CONTEXT, size
+    cost = lambda t: 1.2 * size(t)  # noqa: E731
+    long = "a long sentence about dealers and shells with 12 numbers, " * 5
+    p, _, m = player(turn(["key", "up"]), {"rules": ["x"], "wrong": [], "plan": "y"})
+    for i in range(12):
+        p.book.rules.append(f"{i} {long}"[:200]), p.book.turn.append(f"{i} {long}"[:200])
+        p.past.append((long[:140], '["click", "x"]', long[:200]))
+        p.messages[f"{i} {long}"[:80]] = 0
+    p.record.extend([f"- move{i} {long}{long}" for i in range(30)])
+    p.eyes.moments = [Image.new("RGB", (64, 36), "red")] * 2
+    p.move()
+    assert cost(m.asked[0]) + 850 + 330 < CONTEXT
+    p.study()
+    assert cost(m.asked[1]) + 850 + 350 + 300 < CONTEXT and "- move29 " in m.asked[1] and "- move0 " not in m.asked[1]
+
+
+def test_one_failed_answer_does_not_end_the_game_but_a_dead_server_does():
+    from model_client import ModelClientError
+
+    class Shaky(Model):
+        def chat(self, messages, **kw):
+            if self.answers[0] == "FAIL":
+                self.answers.pop(0)
+                raise ModelClientError("no")
+            return super().chat(messages, **kw)
+    p = AnyGame(Shaky("FAIL", turn(["key", "up"])), Counter(), Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    assert p.move() == "moved" and p.failed == 0
+    p = AnyGame(Shaky(*["FAIL"] * 5), Counter(), Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    with pytest.raises(ModelClientError):
+        for _ in range(3):
+            p.move()

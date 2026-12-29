@@ -15,11 +15,13 @@ import time
 from collections import deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable, Protocol
 
 from PIL import Image
 
-from model_client import encode_image, user_message
+from agent.persona import CONTEXT, size
+from model_client import ModelClientError, encode_image, user_message
 from screen.text import Text, alike, news
 
 from . import solvers
@@ -29,7 +31,13 @@ KEYS = {"up", "down", "left", "right", "space", "enter", "escape", "tab", "backs
 MOVES = ("click", "right_click", "drag", "key", "wait", "hover")
 PROBES = [(x, y) for y in (500, 300, 700, 130, 870) for x in (500, 380, 620, 260, 740, 140, 860)]
 HANDS_OFF = re.compile(r"退出|离开|删除|重置|商店|购买|充值|联机|多人|quit|exit|delete|reset|shop|store|buy|purchase|online|multiplayer", re.I)
+PICTURE, SMALL = 850, 320                    # what a FINE and a COARSE picture cost at the server, measured
 COARSE, FINE = 256, 700                      # picture tokens. Measured 2026-12-29: a 2048 board is read without a mistake at 256 (3.6 s; 13.5 s at 2116)
+
+
+def cost(text: str) -> int:
+    """size() on the safe side: these texts are full of brackets and numbers, there it was up to a fifth too low."""
+    return round(1.2 * size(text))
 
 
 class World(Protocol):
@@ -241,6 +249,7 @@ class AnyGame:
         self.memo, self.past = "", deque(maxlen=7)          # past: (what it saw, its move, what the move did)
         self.extra = {"chat_template_kwargs": {"reasoning_effort": effort}} if effort else None
         self.record: deque[str] = deque(maxlen=30)               # every move of this game, for studying
+        self.failed = 0                      # answers in a row that did not come
         self.closer = False                  # the last move did nothing: take a sharper picture
         self.poor = 0                        # moves in a row that made nothing better
         self.dead: set[str] = set()          # moves that changed nothing in the present picture
@@ -259,6 +268,17 @@ class AnyGame:
             raise RuntimeError(r.error)
         return r
 
+    def _chat_or_nothing(self, *args):
+        """One answer that failed does not end a game of an hour. If the server is gone, the next one fails as well."""
+        try:
+            r, self.failed = self._chat(*args), 0
+            return r
+        except ModelClientError:
+            self.failed += 1
+            if self.failed > 2 and not self.stop():
+                raise
+            return SimpleNamespace(content="")
+
     def _ask(self, prompt: str, picture: Image.Image, start: str, most: int, rules: str = "", earlier: list[Image.Image] = ()) -> dict | None:
         """rules: what never changes. As a message of its own the server keeps it, so it is read only once."""
         tokens = max(self.tokens, FINE) if self.closer or self.book.family not in LEGENDS else self.tokens    # a scene has small things, a board has not
@@ -266,7 +286,7 @@ class AnyGame:
         images = [*(encode_image(p, max_tokens=COARSE, min_tokens=200) for p in earlier), image]
         t0 = time.monotonic()
         for again in (False, True):
-            r = self._chat([*([user_message(rules)] if rules else []), user_message(prompt, images), {"role": "assistant", "content": start}], most * (2 if again else 1), self.extra)
+            r = self._chat_or_nothing([*([user_message(rules)] if rules else []), user_message(prompt, images), {"role": "assistant", "content": start}], most * (2 if again else 1), self.extra)
             if self.stop():
                 return None
             data = parse(r.content if r.content.lstrip().startswith("{") else start + r.content)
@@ -281,12 +301,12 @@ class AnyGame:
     def _thought_through(self, ask: dict, start: str, most: int, effort: str, answer: int) -> dict | None:
         """An answer after as much thinking as it takes, up to a limit; then it has to say what it has got."""
         extra, key = {"chat_template_kwargs": {"reasoning_effort": effort}}, start.split(":")[0]
-        said = self._chat([ask], most, extra).content
+        said = self._chat_or_nothing([ask], most, extra).content
         if self.stop():
             return None
         data = parse(said[said.rfind(key):]) if key in said else parse(said)
         if data is None:
-            more = self._chat([ask, {"role": "assistant", "content": f"{said}\n\nConclusion:\n{start}"}], answer, extra).content
+            more = self._chat_or_nothing([ask, {"role": "assistant", "content": f"{said}\n\nConclusion:\n{start}"}], answer, extra).content
             data = parse(more[more.index(key):] if key in more else start + more)
         return data
 
@@ -369,9 +389,15 @@ class AnyGame:
         picture = self.settled()
         quick = self.eyes.restless or bool(self.book.turn)       # with known rules there is less to find out
         image = encode_image(picture, max_tokens=max(self.tokens, FINE), min_tokens=min(200, self.tokens))
-        ask = user_message(STUDY % (self._known(), "\n".join(self.record), self._listed(self.eyes.texts(picture))), [image])
+        most, lines = 350 if quick else 700, list(self.record)
+        while True:                          # what does not fit goes from the oldest line on
+            text = STUDY % (self._known(), "\n".join(lines), self._listed(self.eyes.texts(picture)))
+            if cost(text) + PICTURE + most + 300 <= CONTEXT or len(lines) < 3:
+                break
+            lines = lines[2:]
+        ask = user_message(text, [image])
         self.eyes.begin(picture)
-        data = self._thought_through(ask, '{"rules":["', 350 if quick else 700, "low" if quick else "medium", 300)
+        data = self._thought_through(ask, '{"rules":["', most, "low" if quick else "medium", 300)
         if self.stop():
             return
         self.studied_s.append(time.monotonic() - t0)
@@ -529,6 +555,9 @@ class AnyGame:
         near = lambda a, b, far: abs(a[0] - b[0]) < far and abs(a[1] - b[1]) < far  # noqa: E731
         places = new_things(before, after)
         here = [p for p in places if near(p, move[1:3], 150)]
+        if held and self.closer:
+            self.held = held                 # it did not go there, so it is still in the hand
+            return ""
         if held and here and not near(held, move[1:3], 150) and any(near(p, held, 120) for p in places):
             return f"; what stood large at {held[0]},{held[1]} is now at {here[0][0]},{here[0][1]}, where you clicked: YOU HELD IT AND PUT IT DOWN THERE"
         if len(places) == 1 or not here:
@@ -536,6 +565,15 @@ class AnyGame:
         elif here:
             self.held = here[0]
         return ""
+
+    def _put_places(self, picture: Image.Image) -> list[tuple[int, int]]:
+        now, places = view(picture), []
+        for w in reversed(self.book.ways):
+            if "PUT IT DOWN" in w["then"] and unlike(w["view"], now) < 0.2:
+                _, x, y = json.loads(w["did"]) if w["did"].count(",") == 2 else (0, None, None)
+                if isinstance(x, int) and not any(abs(x - a) < 60 and abs(y - b) < 60 for a, b in places):
+                    places.append((x, y))
+        return places[:10]
 
     def _worked(self, scene: str, seen: str, did: str, then: str) -> None:
         """A fact, not a guess, so it is kept also when no round is ever finished."""
@@ -576,11 +614,23 @@ class AnyGame:
         if self.touchy:
             shown += "\nThe picture reacts when the mouse rests at: " + "; ".join(f"{x},{y}" for x, y in self.touchy) + ". Something there can be used now."
             self.touchy = []
+        put = self._put_places(picture) if self.held else []
+        if put:
+            shown += "\nIf you hold a thing now: here you have put things down before, one of them that is still empty will do: " + "; ".join(f"{x},{y}" for x, y in put)
         close = self.eyes.close_up(self.scene_before, picture) if self.scene_before is not None and self.fresh else None
         if close is not None:                # what it is, is not to be guessed from a few points
             earlier = [*earlier, close]
             shown += f"\nPicture {len(earlier)} is not the game but an enlarged part of it: what your last click brought up."
-        return self._ask(NOW % (self._known(), self.memo or "none", lines, self._been_here(picture) + shown, self._listed(self.eyes.texts(picture))), picture, '{"see":"', 330, TURN, earlier)
+        been, known, listed = self._been_here(picture), self._known(), self._listed(self.eyes.texts(picture))
+        text = lambda: NOW % (known, self.memo or "none", lines, been + shown, listed)  # noqa: E731
+        room = lambda: CONTEXT - 660 - cost(TURN + text()) - PICTURE - SMALL * len(earlier)  # noqa: E731
+        if room() < 0:                       # what can be spared goes first
+            earlier = []
+        if room() < 0:
+            been = ""
+        if room() < 0:
+            lines, known, listed = lines[-1200:], known[:2500], listed[:1200]
+        return self._ask(text(), picture, '{"see":"', 330, TURN, earlier)
 
     def _do(self, move: list, why: str = "") -> None:
         self.count += 1

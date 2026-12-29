@@ -13,7 +13,8 @@ from .exceptions import ConfigError
 DEFAULT_BASE_URL = "http://127.0.0.1:8080/v1"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]   # src/model_client/config.py -> project root
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "model_client.toml"
-ENV_OVERRIDES = {"LCA_MODEL_BASE_URL": "base_url", "LCA_MODEL_API_KEY": "api_key", "LCA_MODEL_ID": "model"}
+ENV_OVERRIDES = {"LCA_MODEL_BASE_URL": "base_url", "LCA_MODEL_API_KEY": "api_key", "LCA_MODEL_ID": "model",
+                 "LCA_MODEL_LOG_DIR": "raw_log_dir"}
 
 
 def is_local_host(host: str, allow_lan: bool = False) -> bool:

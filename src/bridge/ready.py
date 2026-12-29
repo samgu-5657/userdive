@@ -1,0 +1,41 @@
+"""What is still missing before the assistant can be used, for the guide of the front end. Looks at files only."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from app.models import ModelFile, vision_for
+from app.settings import Settings
+
+LLAMA = "https://github.com/ggml-org/llama.cpp/releases"
+MODEL = "https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF"
+EYES = "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF"
+SPEECH = "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models"
+STOP_WORDS = "https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models"
+
+
+def server_file(folder: str, windows: bool) -> Path:
+    return Path(folder) / ("llama-server.exe" if windows else "llama-server")
+
+
+def _folder_with(folder: Path, part: str) -> bool:
+    try:
+        return any(p.is_dir() and part in p.name for p in folder.iterdir())
+    except OSError:
+        return False
+
+
+def steps(settings: Settings, files: list[ModelFile], using: ModelFile | None, *, windows: bool, answering: bool = False,
+          exists: Callable[[Path], bool] = Path.is_file) -> list[dict]:
+    """id, title, words, link, where, done, needed. answering: a model somebody else started is there already."""
+    exe, models, speech = server_file(settings.server_folder, windows), settings.models_folder, Path(settings.speech_folder)
+    eyes = vision_for(using, files, settings.vision.get(using.path.name, "")) if using else None
+    out = [("server", "模型程序", f"下载 llama.cpp，解压后让 {exe.name} 在这个文件夹里", LLAMA, exe.parent, answering or exists(exe), True),
+           ("model", "大模型", "下载一个 .gguf 模型文件。推荐 Muse-Glimmer-1.5-30B，约 15 GB，需要约 20 GB 显存", MODEL, models,
+            answering or using is not None, True),
+           ("eyes", "视觉文件", "同一个模型的 mmproj 文件。没有它也能聊天，但看不了图", EYES, models, eyes is not None, False)]
+    if windows:
+        out += [("speech", "听写模型", "想用说的才需要。解压后把整个文件夹放进去", SPEECH, speech, _folder_with(speech, "x-asr"), False),
+                ("stop", "停止词模型", "听见“停止”就停下。也要解压整个文件夹", STOP_WORDS, speech, _folder_with(speech, "kws"), False)]
+    names = ("id", "title", "words", "link", "where", "done", "needed")
+    return [{**dict(zip(names, row)), "where": str(row[4])} for row in out]

@@ -104,9 +104,13 @@ jobs:
         env:
           USERDIVE_CHECK_PAUSE: "4"
         run: |
-          (sleep 20; DISPLAY=:77 import -window root screen-linux-x64.png || true) &
-          bash packaging/say.sh timeout 120 xvfb-run -n 77 -s "-screen 0 1440x900x24" ./frontend/artifacts/*.AppImage --check
-          wait
+          cat > look.sh <<'E'
+          "$1" --check & check=$!
+          sleep 18
+          import -window root screen-linux-x64.png || echo "no picture"
+          wait $check
+          E
+          bash packaging/say.sh timeout 120 xvfb-run -a -s "-screen 0 1440x900x24" bash look.sh ./frontend/artifacts/*.AppImage
 
       - name: Mount, start, look (macOS)
         if: runner.os == 'macOS'

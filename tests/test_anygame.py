@@ -176,8 +176,8 @@ def test_a_board_is_copied_by_the_model_and_calculated_by_the_program():
     class Copyist(Model):
         def chat(self, messages, **kw):
             self.asked.append(messages[0]["content"][-1]["text"])
-            b = [["@" if (x, y) == g.me else "." if (x, y) == (g.door if g.has else g.item) else "#" if (x, y) in g.lava else " " for x in range(7)] for y in range(6)]
-            return SimpleNamespace(content=json.dumps({"cols": 7, "rows": 6, "first": [0, 0], "last": [1, 1], "over": False, "board": b})[8:])
+            b = [["@" if (x, y) == g.me else "door" if (x, y) == g.door else "key" if (x, y) == g.item and not g.has else "#" if (x, y) in g.lava else " " for x in range(7)] for y in range(6)]
+            return SimpleNamespace(content=json.dumps({"cols": 7, "rows": 6, "first": [0, 0], "last": [1, 1], "over": False, "board": b, "next": "door" if g.has else "key"})[8:])
     m = Copyist()
     p = AnyGame(m, g, Notebook("Key", "key, then door", family="walk"), sleep=lambda s: None)
     while not g.over:
@@ -207,3 +207,13 @@ def test_a_conclusion_is_demanded_when_studying_takes_too_long():
     p.record.extend(["a", "b"])
     p.study()
     assert p.book.rules == ["smallest wins"] and p.memo == "take the smallest"
+
+
+def test_what_the_figure_or_a_box_stands_on_is_remembered():
+    p, _, _ = player()
+    assert p._where_to([["@", "", "key"], ["", "door", "#"]], "Key") == [["@", " ", "."], [" ", " ", "#"]]
+    assert p._where_to([["", "", "key"], ["", "@", "#"]], "door") == [[" ", " ", " "], [" ", "+", "#"]]          # it stands in the door
+    assert p._where_to([["", "", "@"], ["", "door", "#"]], "door")[1] == [" ", ".", "#"]
+    assert p._where_to([["", "@", ""], ["", "door", "#"]], "key") == [[" ", "@", " "], [" ", " ", "#"]]          # taken: nowhere to go
+    assert p._where_to([["mark", "", ""], ["$", "@", ""]], "mark") == [[".", " ", " "], ["$", "@", " "]]
+    assert p._where_to([["$", "", ""], ["@", "", ""]], "mark")[0][0] == "*"

@@ -101,8 +101,10 @@ putting marks on a board, so many of their own in a line win: tic-tac-toe, conne
 
 LEGENDS = {"merge": "the number, 0 for an empty place", "line": '"X" for the player\'s own marks (%s), "O" for the other side\'s, "." for an empty place',
            "lamps": '"1" for a lamp that is on (bright), "0" for one that is off',
-           "walk": '"#" what must not be entered (walls, water, lava, enemies), "@" the player\'s figure, "$" a box to be pushed, "." where the figure has to go next '
-                   '(or where a box belongs), "+" the figure on such a place, "*" a box on such a place, " " everything else'}
+           "walk": '"#" what must not be entered (walls, water, lava, enemies), "@" the player\'s figure, "$" a box to be pushed, " " free floor, '
+                   'and for every other thing its name in one short word ("key", "door", "exit", "mark" for the place where a box belongs)'}
+NEXT = """ %s
+After the board add "next":"<the word from the board where the figure has to go now, by what the picture says is already done; with boxes: the word for the place where they belong>"."""
 COPY = """Copy the board in this picture of a game exactly, cell by cell, every row from left to right, from the top row to the bottom row. One text per cell: %s.%s
 Answer with one JSON object without spaces only: {"cols":<columns>,"rows":<rows>,"first":[x,y],"last":[x,y],"over":<true only if the picture says the round is won or lost>,"board":[["","",...],...]}
 "first" and "last": the middle of the first (top left) and of the last (bottom right) cell, x and y from 0 to 1000 across and down the picture."""
@@ -216,7 +218,7 @@ class AnyGame:
         self.thinking_s: list[float] = []
         self.studied_s: list[float] = []
         self.doubts = 0                      # times the calculated way did not do what it should
-        self.marks: set[tuple[int, int]] = set()                 # walk: where to go, also while something stands on it
+        self.things: dict[tuple[int, int], str] = {}             # walk: what lies where, also while something stands on it
 
     def _ask(self, prompt: str, picture: Image.Image, start: str, most: int) -> dict | None:
         image = encode_image(picture, max_tokens=self.tokens, min_tokens=min(200, self.tokens))
@@ -351,14 +353,15 @@ class AnyGame:
         """None: no way found or the round is over; then the model has to think for itself."""
         kind = self.book.family
         mine = f"{self.book.mine or 'X'}" if kind == "line" else ""
-        data = self._ask(COPY % (LEGENDS[kind] % mine if mine else LEGENDS[kind], " The goal: " + self.book.goal if kind == "walk" else ""), before, '{"cols":', 700) or {}
+        data = self._ask(COPY % (LEGENDS[kind] % mine if mine else LEGENDS[kind], NEXT % f"The goal: {self.book.goal}" if kind == "walk" else ""), before, '{"cols":', 700) or {}
         board = solvers.even(data.get("board"))
         if board is None or data.get("over") is True:
             return None
         if kind == "walk":
-            board = self._marked(board)
+            board = self._where_to(board, str(data.get("next", "")))
         moves = self._worked_out(kind, board, data)
         if not moves:
+            self.doubts += 1                 # after three of them it is left to the model, which does not need the board
             return None
         done = 0
         for move in moves[:6]:               # as far as nothing unexpected can happen, without looking closely every time
@@ -372,6 +375,9 @@ class AnyGame:
                 self.doubts += 1
                 break
             before, done = after, done + 1
+        if done:
+            self.dead.clear()
+            self.doubts = 0
         return "moved" if done else "nothing"
 
     def _worked_out(self, kind: str, board: list[list[str]], data: dict) -> list[list]:
@@ -387,17 +393,21 @@ class AnyGame:
         (x1, y1), (x2, y2), h, w = *ends, len(board), len(board[0])
         return [["click", round(x1 + (x2 - x1) * x / max(1, w - 1)), round(y1 + (y2 - y1) * y / max(1, h - 1))] for x, y in places]
 
-    def _marked(self, board: list[list[str]]) -> list[list[str]]:
-        """What stands on a mark hides it: marks seen before are remembered."""
-        at = lambda *cs: {(x, y) for y, r in enumerate(board) for x, c in enumerate(r) if c in cs}  # noqa: E731
-        seen, boxes = at(".", "+", "*"), at("$", "*")
-        if boxes:
-            hidden = {p for p in self.marks - seen if p in at("@", "$")}
-            for x, y in hidden:
-                board[y][x] = {"@": "+", "$": "*"}[board[y][x]]
-            seen |= hidden
-        self.marks = seen
-        return board
+    def _where_to(self, board: list[list[str]], target: str) -> list[list[str]]:
+        """Names become the signs of solvers.walk. The figure or a box hides what it stands on: its place is remembered."""
+        target = target.strip().lower()
+        for y, row in enumerate(board):
+            for x, c in enumerate(row):
+                c = c.strip().lower()
+                if c and c not in "#@$":
+                    self.things[(x, y)] = c
+                elif not c or c == "#":
+                    self.things.pop((x, y), None)                # it has been taken away
+        signs = [[c.strip() if c.strip() in ("#", "@", "$") else " " for c in row] for row in board]
+        for (x, y), name in self.things.items():
+            if target and name == target and y < len(signs) and x < len(signs[0]):
+                signs[y][x] = {" ": ".", "$": "*", "@": "+"}.get(signs[y][x], signs[y][x])
+        return signs
 
     def _round_ended(self, picture: Image.Image) -> None:
         lines = "\n".join(f"- saw: {s} | did {m} | {r}" for s, m, r in self.past) or "- none"
@@ -409,7 +419,8 @@ class AnyGame:
         self.say(f"这一局结束：{ {'won': '赢了', 'lost': '输了'}.get(data.get('result'), '结果不清楚') }。记下：{data.get('lesson', '')}")
         self.past.clear()
         self.dead.clear()
-        self.memo, self.poor, self.doubts, self.marks = "", 0, 0, set()
+        self.memo, self.poor, self.doubts = "", 0, 0
+        self.things = {}
 
     def play(self, moves: int = 200, rounds: int = 1, seconds: float = 1800) -> str:
         """Why it ended: over | stopped | stuck | nowhere (nothing it does changes anything) | long (moves or time used up)."""

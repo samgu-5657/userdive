@@ -32,7 +32,8 @@ public sealed class Figure : Control
     private double _changedAt = -10, _last, _blinkAt = 2, _movedAt, _glanceUntil, _hoppedAt = -10, _playUntil;
     private string _play = "";
     private bool _inView = true;
-    private Vector _wanted, _look, _speed, _hair, _hairSpeed;
+    private Vector _wanted, _look, _speed, _hair, _hairSpeed, _body, _bodySpeed;
+    private double _waveAt = 1.2;                    // when she waves next, or began to
     private Point? _pointer;
     private TopLevel? _top;
 
@@ -72,6 +73,7 @@ public sealed class Figure : Control
     {
         if (IsCalm) return;
         (_play, _playUntil, _hoppedAt) = (face, Now + 1.3, Now);
+        if (Now > _waveAt + Wave_ || Now < _waveAt) _waveAt = Now + 0.15;
         _hairSpeed += new Vector(_chance.NextDouble() * 6 - 3, 9);
     }
 
@@ -167,7 +169,10 @@ public sealed class Figure : Control
             _look += _speed * d;
             _hairSpeed += (-_speed * 9 - _hair * 60 - _hairSpeed * 4.6) * d;
             _hair += _hairSpeed * d;
+            _bodySpeed += ((_look - _body) * 30 - _bodySpeed * 8) * d;                    // the body comes after the head
+            _body += _bodySpeed * d;
         }
+        if (now > _waveAt + Wave_) _waveAt = now + 8 + _chance.NextDouble() * 12;
         if (now > _blinkAt + 0.26) _blinkAt = now + (_chance.NextDouble() < 0.1 ? 0.1 : 2.6 + _chance.NextDouble() * 3.8);
         InvalidateVisual();
     }
@@ -178,6 +183,16 @@ public sealed class Figure : Control
         var part = t < 0.07 ? t / 0.07 : t < 0.11 ? 1 : 1 - (t - 0.11) / 0.13;
         part = Math.Clamp(part, 0, 1);
         return part * part * (3 - 2 * part);
+    }
+
+    private const double Wave_ = 2.3;
+
+    /// <summary>A few waves of the raised hand: the forearm swings, and the hand is a moment behind it. t: seconds since it began.</summary>
+    internal static (double Arm, double Hand) Waving(double t)
+    {
+        if (t is < 0 or > Wave_) return (0, 0);
+        var much = Math.Pow(Math.Sin(t / Wave_ * Math.PI), 0.7);
+        return (much * 0.15 * Math.Sin(t * 9.2), much * 0.24 * Math.Sin(t * 9.2 - 0.9));
     }
 
     private Pose Now_()
@@ -192,7 +207,10 @@ public sealed class Figure : Control
         var talk = _shown == "speaking" ? Math.Max(0, Math.Sin(now * 11) * 0.6 + Math.Sin(now * 7.3) * 0.5) : 0;
         var tilt = _shown switch { "ask" => 0.075, "thinking" => -0.04, "speaking" => Math.Sin(now * 3.4) * 0.028, "gone" => 0.06, _ => 0 };
         return new Pose((float)now, life, new((float)_look.X, (float)_look.Y), new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.4, 1.4)),
-                        (float)tilt, (float)hop, (float)blink, (float)Math.Min(1, talk));
+                        (float)tilt, (float)hop, (float)blink, (float)Math.Min(1, talk))
+        {
+            Body = new((float)_body.X, (float)_body.Y), Arm = (float)Waving(now - _waveAt).Arm, Hand = (float)Waving(now - _waveAt).Hand,
+        };
     }
 
     // ---------------------------------------------------------------- drawing

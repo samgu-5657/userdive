@@ -16,7 +16,14 @@ namespace Userdive.App.Controls;
 /// <param name="Hop">Height above the ground, as a part of her size; below 0 she bends her knees.</param>
 /// <param name="Blink">0 open, 1 closed.</param>
 /// <param name="Talk">How far the mouth is stretched, 0 to 1.</param>
-public readonly record struct Pose(float Time, float Life, SKPoint Look, SKPoint Lag, float Tilt, float Hop, float Blink, float Talk);
+public readonly record struct Pose(float Time, float Life, SKPoint Look, SKPoint Lag, float Tilt, float Hop, float Blink, float Talk)
+{
+    /// <summary>Where the body has turned to; it comes after the head.</summary>
+    public SKPoint Body { get; init; }
+    /// <summary>The raised forearm at the elbow, and the hand at the wrist, in radians.</summary>
+    public float Arm { get; init; }
+    public float Hand { get; init; }
+}
 
 /// <summary>
 /// Moves a flat picture the way a puppet moves: the picture lies on a net of points, and the points are pushed about, the
@@ -25,6 +32,7 @@ public readonly record struct Pose(float Time, float Life, SKPoint Look, SKPoint
 internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, string look, float part, Pose pose, bool fades) : ICustomDrawOperation
 {
     private readonly Relief _relief = Wardrobe.Depth(worn);
+    private readonly Rig? _rig = Rig.All.GetValueOrDefault(worn.Id);      // null: a picture in one piece
     private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
     public Rect Bounds => place.Inflate(new Thickness(place.Width * 0.12, place.Height * 0.12));
@@ -38,7 +46,30 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         using var lease = feature.Lease();
         var canvas = lease.SkCanvas;
         var seen = cut.Intersect(new Rect(Outfit.Whole));
+        if (_rig is not null)
+        {
+            // Layers that lie over each other fade together, or the one behind would shine through.
+            if (fades) canvas.SaveLayer();
+            foreach (var (layer, box) in _rig.Layers)
+            {
+                Draw(canvas, "parts/" + layer, new Rect(box.Left, box.Top, box.Width, box.Height), 1, layer);
+                if (layer == "head") Faces(canvas);
+            }
+            if (fades)
+            {
+                using var mist = SKShader.CreateLinearGradient(new(0, (float)(place.Bottom - place.Height * 0.26)), new(0, (float)place.Bottom), [SKColors.Black, SKColors.Transparent], SKShaderTileMode.Clamp);
+                using var paint = new SKPaint { Shader = mist, BlendMode = SKBlendMode.DstIn };
+                canvas.DrawPaint(paint);
+                canvas.Restore();
+            }
+            return;
+        }
         Draw(canvas, "figure", seen, 1);
+        Faces(canvas);
+    }
+
+    private void Faces(SKCanvas canvas)
+    {
         // The faces lie on the same net. To go back to "off", which is the picture itself, the old face fades instead.
         bool had = Has(before), has = Has(look);
         if (part < 1 && had) Draw(canvas, before, worn.FaceRect, has ? 1 : 1 - part);
@@ -47,19 +78,20 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
 
     private static bool Has(string mood) => Array.IndexOf(Wardrobe.Moods, mood) >= 0;
 
-    private void Draw(SKCanvas canvas, string name, Rect area, float opacity)
+    private void Draw(SKCanvas canvas, string name, Rect area, float opacity, string layer = "head")
     {
         var picture = Wardrobe.Picture(worn, name);
         var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X, pose.Blink > 0), Lines(area.Y, area.Bottom, worn.FaceAt.Y, pose.Blink > 0));
         int w = xs.Count, h = ys.Count;
         var (points, texture, colors) = (new SKPoint[w * h], new SKPoint[w * h], new SKColor[w * h]);
-        var (dx, dy) = name == "figure" ? (0f, 0f) : ((float)area.X, (float)area.Y);
+        var whole = name == "figure";
+        var (dx, dy) = whole ? (0f, 0f) : ((float)area.X, (float)area.Y);
         double scale = place.Width / cut.Width, foot = place.Bottom;
         for (var j = 0; j < h; j++)
         for (var i = 0; i < w; i++)
         {
             var at = new SKPoint(xs[i], ys[j]);
-            var to = Bend(at, name == "figure" ? "off" : name);
+            var to = Bend(at, whole || layer != "head" || name == "parts/head" ? "off" : name, layer);
             double x = place.X + (to.X - cut.X) * scale, y = place.Y + (to.Y - cut.Y) * scale;
             // a hop: up in the air, and wider while she lands
             if (pose.Hop > 0) y -= pose.Hop * place.Height;
@@ -68,7 +100,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             points[n] = new SKPoint((float)x, (float)y);
             texture[n] = new SKPoint(at.X - dx, at.Y - dy);
             var down = (at.Y - cut.Y) / cut.Height;
-            var strength = opacity * (fades ? Math.Clamp((1 - down) / 0.26, 0, 1) : 1);
+            var strength = opacity * (fades && _rig is null ? Math.Clamp((1 - down) / 0.26, 0, 1) : 1);
             colors[n] = SKColors.White.WithAlpha((byte)Math.Round(255 * strength));
         }
         var corners = new ushort[(w - 1) * (h - 1) * 6];
@@ -106,8 +138,9 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
     }
 
     /// <summary>Where a point of the picture goes. face: whose eyes lie there. All numbers are pixels of the picture.</summary>
-    internal SKPoint Bend(SKPoint p, string face = "off")
+    internal SKPoint Bend(SKPoint p, string face = "off", string layer = "head")
     {
+        if (_rig is not null && layer != "head") return _rig.Move(layer, p, pose);
         var (f, t, life) = (worn.FaceAt, pose.Time, pose.Life);
         float fx = (float)f.X, fy = (float)f.Y, x = p.X, y = p.Y;
         float ox = p.X - fx, oy = p.Y - fy;
@@ -136,6 +169,8 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             float mx = p.X - (float)worn.Mouth.X, my = p.Y - (float)worn.Mouth.Y;
             y += (my + 5) * pose.Talk * 0.4f * Soft(MathF.Sqrt(mx * mx * 0.6f + my * my), 5, 22);
         }
+
+        if (_rig is not null) return _rig.Move("head", new SKPoint(x, y), pose);
 
         // She turns: what is near goes with the look, what is far behind goes the other way, and the feet stay where they are.
         // The head as a whole hardly leaves its place, so it is not pulled off the body.

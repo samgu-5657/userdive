@@ -1,0 +1,140 @@
+using Avalonia;
+using SkiaSharp;
+
+namespace Userdive.App.Controls;
+
+/// <summary>
+/// The joints of an outfit that was taken apart into layers (Assets/Portrait/…/parts), and how each layer moves. Everything is in pixels of
+/// the whole picture. A layer hangs on the one that carries it, as an arm on a shoulder: the body leans, the head turns on the neck, the
+/// forearm waves at the elbow, the hand a little later at the wrist, and hair and cloth follow last.
+/// </summary>
+internal sealed class Rig
+{
+    /// <summary>From the back to the front, with the place of each cut-out in the whole picture.</summary>
+    public required (string Name, SKRectI Box)[] Layers { get; init; }
+    public required SKPoint Hips, Neck, HeadMiddle, HeadSize, LeftShoulder, Elbow, Wrist, RightShoulder, RightWrist, Bow;
+
+    public static readonly Dictionary<string, Rig> All = new()
+    {
+        ["tide"] = new Rig
+        {
+            Layers = [("hair", new(8, 68, 822, 958)), ("sleeve_r", new(444, 261, 716, 650)), ("sleeve_l", new(137, 277, 398, 625)), ("body", new(41, 194, 820, 1202)), ("head", new(283, 22, 515, 265)), ("arm", new(198, 192, 355, 429))],
+            Hips = new(400, 600), Neck = new(418, 256), HeadMiddle = new(408, 168), HeadSize = new(104, 104),
+            LeftShoulder = new(318, 300), Elbow = new(230, 396), Wrist = new(292, 284), RightShoulder = new(494, 288), RightWrist = new(646, 528), Bow = new(389, 326),
+        },
+    };
+
+    private static SKPoint Turn(SKPoint p, SKPoint about, float angle)
+    {
+        var (sin, cos) = MathF.SinCos(angle);
+        float x = p.X - about.X, y = p.Y - about.Y;
+        return new(about.X + x * cos - y * sin, about.Y + x * sin + y * cos);
+    }
+
+    /// <summary>0 before a, 1 after b, and soft in between; a may be larger than b.</summary>
+    private static float Ease(float v, float a, float b)
+    {
+        var t = Math.Clamp((v - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    public SKPoint Move(string layer, SKPoint p, Pose o) => layer switch
+    {
+        "body" => Body(p, o), "arm" => Arm(p, o), "sleeve_l" => LeftSleeve(p, o), "sleeve_r" => RightSleeve(p, o), "hair" => Hair(p, o), _ => Head(p, o),
+    };
+
+    private SKPoint Body(SKPoint p, Pose o)
+    {
+        var (t, life) = (o.Time, o.Life);
+        var up = Ease(p.Y, 760, 330);
+        // weight goes from one leg to the other: the hips a little to one side, the shoulders back over them
+        var sway = MathF.Sin(t * 0.8f) * life;
+        var q = Turn(p, Hips, (o.Body.X * 0.020f + sway * 0.007f) * up);
+        q.X += sway * 2.2f * Ease(p.Y, 1120, 640);
+        // breath: the chest rises and widens
+        var breath = MathF.Sin(t * 1.7f) * life;
+        float cx = p.X - 398, chest = Ease(MathF.Sqrt(cx * cx * 0.5f + (p.Y - 340) * (p.Y - 340)), 210, 30);
+        q.Y -= breath * 2.4f * chest;
+        q.X += cx * breath * 0.010f * chest;
+        // the front of the body turns a little with the look
+        q.X += o.Body.X * 7 * Ease(MathF.Abs(cx), 170, 20) * Ease(p.Y, 900, 420);
+        // the ends of the bow hang loose
+        var ends = Ease(p.Y, Bow.Y + 8, 400) * Ease(MathF.Abs(p.X - Bow.X), 84, 34) * Ease(p.Y, 476, 408);
+        q.X += (MathF.Sin(t * 1.9f - p.Y * 0.03f) * 2.2f * life + o.Lag.X * 6) * ends;
+        // the skirt: folds run down it, wide at the hem, and it swings on when she stops
+        var hem = Ease(p.Y, 520, 1100) * (1 - 0.92f * Ease(MathF.Abs(p.X - 420), 170, 40) * Ease(p.Y, 980, 1090));
+        q.X += ((MathF.Sin(t * 1.25f + p.X * 0.011f - p.Y * 0.007f) * 6 + MathF.Sin(t * 2.0f + p.X * 0.027f - p.Y * 0.012f) * 2.6f) * life - o.Body.X * 5 + o.Lag.X * 22) * hem;
+        q.Y += (MathF.Sin(t * 1.5f + p.X * 0.022f) * 4.4f * life + MathF.Abs(o.Lag.X) * -4) * hem;
+        return q;
+    }
+
+    private SKPoint On(SKPoint joint, Pose o) => Body(joint, o) - joint;
+
+    /// <summary>The head as a stiff thing: it nods and tilts on the neck, and the neck is carried by the body.</summary>
+    private SKPoint Skull(SKPoint p, Pose o)
+    {
+        var q = Turn(p, Neck, o.Tilt + o.Look.X * 0.042f + MathF.Sin(o.Time * 0.9f + 0.7f) * 0.014f * o.Life);
+        return q + On(Neck, o) + new SKPoint(o.Look.X * 3, o.Look.Y * 2.5f);
+    }
+
+    private SKPoint Head(SKPoint p, Pose o)
+    {
+        // It is a ball: the outline stays, and what is on its front slides over it, the side she turns away from grows narrow.
+        float u = (p.X - HeadMiddle.X) / HeadSize.X, v = (p.Y - HeadMiddle.Y) / HeadSize.Y, r = u * u + v * v;
+        var front = Ease(r, 1.06f, 0.27f);                                                  // flat as far as the eyes and the mouth reach: both eyes stay alike
+        var q = new SKPoint(p.X + o.Look.X * 17 * front, p.Y + o.Look.Y * 11 * front);
+        // the lock on her crown springs
+        var lock_ = Ease(p.Y, 72, 30);
+        q.X += (MathF.Sin(o.Time * 2.3f) * 3 * o.Life + o.Lag.X * 20) * lock_;
+        q.Y += o.Lag.Y * 7 * lock_;
+        return Skull(q, o);
+    }
+
+    private SKPoint Hair(SKPoint p, Pose o)
+    {
+        var (t, life) = (o.Time, o.Life);
+        // at the root it is carried by the head, further down it is only pulled along
+        var free = Ease(p.Y, 150, 700);
+        var root = Skull(p, o) - p;
+        var body = On(new SKPoint(400, Math.Clamp(p.Y, 300, 800)), o);
+        var side = 2.1f * Ease(p.X, 300, 520);                                             // left and right do not swing in step
+        var q = p + new SKPoint(root.X * (1 - free) + body.X * free, root.Y * (1 - free) + body.Y * free);
+        q.X -= o.Look.X * 4 * Ease(p.Y, 420, 170);                                         // behind the head: the other way
+        var far = 0.25f + 0.75f * free;
+        q.X += ((MathF.Sin(t * 1.3f - p.Y * 0.012f + side) * 8 + MathF.Sin(t * 2.2f - p.Y * 0.029f + p.X * 0.011f + side) * 3.4f) * life + o.Lag.X * 34) * far;
+        q.Y += (MathF.Cos(t * 1.15f + p.X * 0.012f + side) * 5 * life + o.Lag.Y * 14) * far;
+        return q;
+    }
+
+    private SKPoint LeftSleeve(SKPoint p, Pose o)
+    {
+        var q = Turn(p, LeftShoulder, o.Arm * 0.30f + MathF.Sin(o.Time * 1.05f) * 0.014f * o.Life + o.Lag.X * 0.03f);
+        // the wide end hangs from the elbow and swings after it
+        var end = Ease(p.Y, 380, 540);
+        q.X += (MathF.Sin(o.Time * 1.8f + p.Y * 0.025f) * 4 * o.Life + o.Lag.X * 13 - o.Hand * 26) * end;
+        q.Y += MathF.Sin(o.Time * 1.5f + p.X * 0.04f) * 2.4f * o.Life * end;
+        return q + On(LeftShoulder, o);
+    }
+
+    private SKPoint Arm(SKPoint p, Pose o)
+    {
+        // forearm at the elbow, then the hand at the wrist
+        float ax = Wrist.X - Elbow.X, ay = Wrist.Y - Elbow.Y, along = ((p.X - Elbow.X) * ax + (p.Y - Elbow.Y) * ay) / (ax * ax + ay * ay);
+        var q = Turn(p, Wrist, o.Hand * Ease(along, 0.86f, 1.12f));
+        var idle = MathF.Sin(o.Time * 1.05f + 0.5f) * 0.020f * o.Life;
+        q = Turn(q, Elbow, o.Arm + idle);
+        return q + LeftSleeve(Elbow, o) - Elbow;
+    }
+
+    private SKPoint RightSleeve(SKPoint p, Pose o)
+    {
+        var (t, life) = (o.Time, o.Life);
+        var hand = Ease(MathF.Sqrt((p.X - RightWrist.X - 30) * (p.X - RightWrist.X - 30) + (p.Y - RightWrist.Y - 14) * (p.Y - RightWrist.Y - 14)), 96, 36);
+        var q = Turn(p, RightWrist, (MathF.Sin(t * 1.4f + 1) * 0.05f * life + o.Lag.X * 0.05f) * hand);
+        q = Turn(q, RightShoulder, MathF.Sin(t * 0.95f + 1.3f) * 0.020f * life + o.Lag.X * 0.045f - o.Body.X * 0.012f);
+        var end = Ease(p.Y, 430, 600) * (1 - hand);
+        q.X += (MathF.Sin(t * 1.7f + p.Y * 0.025f + 2) * 3.4f * life + o.Lag.X * 11) * end;
+        q.Y += MathF.Sin(t * 1.4f + p.X * 0.035f) * 2.4f * life * end;
+        return q + On(RightShoulder, o);
+    }
+}

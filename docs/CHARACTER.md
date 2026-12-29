@@ -55,4 +55,4 @@
 
 ## 来源
 
-2026-12-29 在本机用 ComfyUI 和 [Animagine XL 4.0 Opt](https://huggingface.co/cagliostrolab/animagine-xl-4.0)（CreativeML Open RAIL++-M）按上面的文字设定生成，没有使用任何参考图或别人的作品作为输入。表情是在同一张立绘上只重画脸部得到的；待命的脸用“在听”的眼睛配原来的微笑，因为原图两眼不一样大。图片是 AI 生成的，对外介绍时应当如实说明。
+2026-12-29 在本机用 ComfyUI 和 [Animagine XL 4.0 Opt](https://huggingface.co/cagliostrolab/animagine-xl-4.0)（CreativeML Open RAIL++-M）按上面的文字设定生成，没有使用任何参考图或别人的作品作为输入。表情是在同一张立绘上只重画脸部得到的；待命的脸用“在听”的眼睛配原来的微笑，因为原图两眼不一样大。“在做”和一部分“在想”是在待命的脸上改的，刘海和眉毛保持不动；整张脸重画容易变成另一个人，眉毛也会画到头发上面。图片是 AI 生成的，对外介绍时应当如实说明。

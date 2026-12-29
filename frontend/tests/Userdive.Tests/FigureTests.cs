@@ -90,7 +90,7 @@ public class FigureTests
         window.Close();
     }
 
-    [Theory, MemberData(nameof(Outfits))]
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void The_net_never_folds_over(string id)
     {
         // Where neighbours change places, the picture would be drawn inside out.
@@ -110,7 +110,7 @@ public class FigureTests
         }
     }
 
-    [Theory, MemberData(nameof(Outfits))]
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void Both_eyes_stay_equally_big_wherever_she_looks(string id)
     {
         var worn = Wardrobe.Find(id);
@@ -131,7 +131,7 @@ public class FigureTests
         }
     }
 
-    [Theory, MemberData(nameof(Outfits))]
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void Her_head_stays_on_her_shoulders(string id)
     {
         // From the brow over chin and neck to the collar neighbouring points move nearly alike, so the neck is neither pulled nor pushed
@@ -152,7 +152,7 @@ public class FigureTests
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Standing_still_nothing_is_bent()
     {
         var puppet = new Puppet(default, default, Wardrobe.All[0], "off", "off", 1, default, false);

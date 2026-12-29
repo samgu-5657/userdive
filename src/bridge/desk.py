@@ -130,6 +130,8 @@ class RemoteDesk(main.Desk):
             choices = {"ball": store.BALLS, "engine": main.store.ENGINES, "speak_rate": ("慢", "正常", "快")}.get(name)
             if choices is None or value in choices:
                 self.change(name, value)
+                if name == "speak" and not value:
+                    self.speaker.hush()          # switched off in the middle of a sentence
                 self.show_guide()
 
     def _press_ball(self, what: str) -> None:

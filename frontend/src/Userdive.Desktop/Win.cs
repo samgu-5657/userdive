@@ -24,6 +24,8 @@ internal static partial class Win
         if (on) SetLayeredWindowAttributes(window, 0, 255, 2);
     }
 
+    public static bool IsOnTop(nint window) => (Get(window) & 0x8) != 0;
+
     /// <summary>The assistant looks at pictures of the screen: it must not see itself in them.</summary>
     public static bool HideFromPictures(nint window) => SetWindowDisplayAffinity(window, 0x11);
 

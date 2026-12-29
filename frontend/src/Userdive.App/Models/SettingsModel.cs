@@ -13,8 +13,8 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     private bool _taking;
 
     [ObservableProperty] public partial bool StartModel { get; set; }
-    [ObservableProperty] public partial bool Strip { get; set; }
-    [ObservableProperty] public partial bool Speak { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StripTip))] public partial bool Strip { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SpeakTip))] public partial bool Speak { get; set; }
     [ObservableProperty] public partial bool Remember { get; set; }
     [ObservableProperty] public partial string? Ball { get; set; }
     [ObservableProperty] public partial string? SpeakRate { get; set; }
@@ -33,7 +33,25 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     [ObservableProperty] public partial bool IsNight { get; set; }
     [ObservableProperty] public partial bool IsCalm { get; set; }
     [ObservableProperty] public partial Outfit Outfit { get; set; } = Wardrobe.Worn;
+    /// <summary>She and her bubble stay above all other windows. If not, a window that is opened may cover them.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnTopTip))] public partial bool IsOnTop { get; set; } = true;
     public Outfit[] Outfits => Wardrobe.All;
+
+    // What the switches on the home page say when the mouse rests on them.
+    public string SpeakTip => Speak ? "语音播报：开着，点一下关掉" : "语音播报：关着，点一下打开";
+    public string StripTip => Strip ? "悬浮气泡的文字：开着，点一下关掉" : "悬浮气泡的文字：关着，点一下打开";
+    public string OnTopTip => IsOnTop ? "头像和气泡：总在最前面，点一下取消" : "头像和气泡：会被别的窗口盖住，点一下置顶";
+
+    [RelayCommand]
+    private void Flip(string name)
+    {
+        switch (name)
+        {
+            case "speak": Speak = !Speak; break;
+            case "strip": Strip = !Strip; break;
+            case "on_top": IsOnTop = !IsOnTop; break;
+        }
+    }
 
     partial void OnOutfitChanged(Outfit value)
     {

@@ -319,3 +319,14 @@ def test_another_speech_model_is_tried_first_and_used_at_once(desk, monkeypatch,
     d.order({"do": "use_speech", "args": [old.name]})
     d.until(lambda: "载入失败" in sink.of("speech")[-1]["line"])
     assert d.settings.speech_model == new.name and len(Talk.made) == 2                   # it stays as it was
+
+
+def test_reading_aloud_stops_at_once_when_it_is_switched_off(desk):
+    hushed = []
+    desk.speaker.hush = lambda: hushed.append(1)
+    assert desk.order({"do": "change", "args": ["speak", True]})
+    desk.until(lambda: desk.settings.speak)
+    assert not hushed
+    assert desk.order({"do": "change", "args": ["speak", False]})
+    desk.until(lambda: not desk.settings.speak)
+    assert hushed

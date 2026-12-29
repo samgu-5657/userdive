@@ -57,6 +57,14 @@ internal sealed class SelfCheck(DeskModel desk, PythonBackend backend, MainWindo
             window.Position += new PixelVector(-40, -30);
             await Task.Delay(300);
             Is("it goes where she goes", bubble.Position - window.Position == apart);
+            bool Both(bool top) => Win.IsOnTop(Win.Handle(window)) == top && Win.IsOnTop(Win.Handle(bubble)) == top;
+            Is("she and her words are on top", Both(true));
+            desk.Settings.IsOnTop = false;
+            await Task.Delay(200);
+            Is("other windows may cover them when they are not pinned", Both(false));
+            desk.Settings.IsOnTop = true;
+            await Task.Delay(200);
+            Is("pinned again they are on top", Both(true));
         }
         if (OperatingSystem.IsWindows() && window is not null)
         {

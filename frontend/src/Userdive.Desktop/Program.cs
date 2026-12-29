@@ -65,13 +65,13 @@ internal sealed class DesktopApp(bool checking) : Application
 
         _backend = new PythonBackend(places, checking);
         var desk = _desk = new DeskModel(_backend, a => Dispatcher.UIThread.Post(a), taste.GuideSeen);
-        (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit) = (taste.Night, taste.Calm, Wardrobe.Find(taste.Outfit));
+        (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.IsOnTop, desk.Settings.Outfit) = (taste.Night, taste.Calm, taste.OnTop, Wardrobe.Find(taste.Outfit));
         RequestedThemeVariant = taste.Night ? ThemeVariant.Dark : ThemeVariant.Light;
         desk.Settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is not (nameof(SettingsModel.IsNight) or nameof(SettingsModel.IsCalm) or nameof(SettingsModel.Outfit))) return;
+            if (e.PropertyName is not (nameof(SettingsModel.IsNight) or nameof(SettingsModel.IsCalm) or nameof(SettingsModel.IsOnTop) or nameof(SettingsModel.Outfit))) return;
             RequestedThemeVariant = desk.Settings.IsNight ? ThemeVariant.Dark : ThemeVariant.Light;
-            (taste.Night, taste.Calm, taste.Outfit) = (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.Outfit?.Id ?? taste.Outfit);
+            (taste.Night, taste.Calm, taste.OnTop, taste.Outfit) = (desk.Settings.IsNight, desk.Settings.IsCalm, desk.Settings.IsOnTop, desk.Settings.Outfit?.Id ?? taste.Outfit);
             taste.Save();
         };
         desk.GuideWasSeen += () => { taste.GuideSeen = true; taste.Save(); };

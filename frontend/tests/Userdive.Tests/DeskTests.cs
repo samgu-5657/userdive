@@ -175,6 +175,39 @@ public class DeskTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_switches_on_the_home_page_turn_on_and_off()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        void Press(string name)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.Classes.Contains("bead"));
+            button.Command!.Execute(button.CommandParameter);
+        }
+        back.Orders.Clear();
+        var (speak, strip) = (desk.Settings.Speak, desk.Settings.Strip);
+        Press("语音播报");
+        Press("悬浮气泡的文字");
+        Assert.Equal((!speak, !strip), (desk.Settings.Speak, desk.Settings.Strip));
+        Press("语音播报");
+        Press("悬浮气泡的文字");
+        Assert.Equal((speak, strip), (desk.Settings.Speak, desk.Settings.Strip));
+        Assert.Equal(4, back.Orders.Count);
+        Assert.All(back.Orders, o => Assert.Contains("\"do\":\"change\"", o));
+
+        Assert.True(desk.Settings.IsOnTop);                                                  // as it always was
+        Press("头像和气泡置顶");
+        Assert.False(desk.Settings.IsOnTop);
+        Assert.Contains("会被别的窗口盖住", desk.Settings.OnTopTip);
+        Press("头像和气泡置顶");
+        Assert.True(desk.Settings.IsOnTop);
+        Assert.Equal(4, back.Orders.Count);                                                  // the back end has nothing to do with it
+        window.Close();
+    }
+
     [Fact]
     public void What_was_said_stays_until_the_answer_was_read()
     {

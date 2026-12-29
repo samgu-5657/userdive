@@ -48,15 +48,21 @@ public sealed class MainWindow : Window
     }
 }
 
-/// <summary>A window without a frame that is always on top and never takes the keyboard.</summary>
+/// <summary>A window without a frame that never takes the keyboard. It is above all others as long as the user wants it to be.</summary>
 public abstract class AsideWindow : Window
 {
-    protected AsideWindow()
+    protected AsideWindow(DeskModel desk)
     {
         WindowDecorations = WindowDecorations.None;
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-        (Topmost, ShowInTaskbar, ShowActivated, CanResize, Focusable) = (true, false, false, false, false);
+        (Topmost, ShowInTaskbar, ShowActivated, CanResize, Focusable) = (desk.Settings.IsOnTop, false, false, false, false);
+        void Pin(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SettingsModel.IsOnTop)) Topmost = desk.Settings.IsOnTop;
+        }
+        desk.Settings.PropertyChanged += Pin;
+        Closed += (_, _) => desk.Settings.PropertyChanged -= Pin;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Opened += (_, _) =>
         {
@@ -81,7 +87,7 @@ public sealed class BallWindow : AsideWindow
     private (PixelPoint Pointer, PixelPoint Window)? _press;
     private bool _dragged;
 
-    public BallWindow(DeskModel desk)
+    public BallWindow(DeskModel desk) : base(desk)
     {
         _desk = desk;
         Title = "悬浮的澪汐";
@@ -200,7 +206,7 @@ public sealed class BubbleWindow : AsideWindow
     private readonly DispatcherTimer _hush = new();
     private bool _quiet;
 
-    public BubbleWindow(DeskModel desk, BallWindow ball)
+    public BubbleWindow(DeskModel desk, BallWindow ball) : base(desk)
     {
         (_desk, _ball) = (desk, ball);
         Title = "澪汐在说什么";
@@ -273,7 +279,7 @@ public sealed class BubbleWindow : AsideWindow
 /// <summary>At the bottom of the screen, while she herself is not on the desktop.</summary>
 public sealed class StripWindow : AsideWindow
 {
-    public StripWindow(DeskModel desk)
+    public StripWindow(DeskModel desk) : base(desk)
     {
         Title = "澪汐在做什么";
         DataContext = desk;

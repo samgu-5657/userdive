@@ -151,12 +151,28 @@
           <TextBox x:Name="Entry" Classes="bare" Text="{Binding Draft}" PlaceholderText="说一句，或写一句…" MaxLength="2000" MinHeight="44" Padding="14,0">
             <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendCommand}" /></TextBox.KeyBindings>
           </TextBox>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
             <TextBlock Classes="soft" Text="动手操作只支持 Windows" IsVisible="{Binding !CanAct}" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <Button Classes="b small ghost" IsVisible="{Binding CanAct}" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
-                    ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Icon Kind="ghost" Size="17" /></Button>
-            <Button Classes="b small ghost" IsVisible="{Binding CanAct}" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
-                    AutomationProperties.Name="再读一遍"><c:Icon Kind="sound" Size="17" /></Button>
+            <!-- switches: filled is on, a line through the icon is off -->
+            <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding CanAct}">
+              <Button Classes="b bead" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
+                      ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Icon Kind="ghost" Size="17" /></Button>
+              <Button Classes="b bead" Classes.on="{Binding Settings.Strip}" Command="{Binding Settings.FlipCommand}" CommandParameter="strip" ToolTip.Tip="{Binding Settings.StripTip}"
+                      AutomationProperties.Name="悬浮气泡的文字">
+                <Panel><c:Icon Kind="chat" Size="17" IsVisible="{Binding Settings.Strip}" /><c:Icon Kind="chat-off" Size="17" IsVisible="{Binding !Settings.Strip}" /></Panel>
+              </Button>
+              <Button Classes="b bead" Classes.on="{Binding Settings.IsOnTop}" Command="{Binding Settings.FlipCommand}" CommandParameter="on_top" ToolTip.Tip="{Binding Settings.OnTopTip}"
+                      AutomationProperties.Name="头像和气泡置顶">
+                <Panel><c:Icon Kind="pin" Size="17" IsVisible="{Binding Settings.IsOnTop}" /><c:Icon Kind="pin-off" Size="17" IsVisible="{Binding !Settings.IsOnTop}" /></Panel>
+              </Button>
+              <Border Width="1" Height="20" Background="{DynamicResource InkLine}" Margin="4,0" VerticalAlignment="Center" />
+              <Button Classes="b bead" Classes.on="{Binding Settings.Speak}" Command="{Binding Settings.FlipCommand}" CommandParameter="speak" ToolTip.Tip="{Binding Settings.SpeakTip}"
+                      AutomationProperties.Name="语音播报">
+                <Panel><c:Icon Kind="sound" Size="17" IsVisible="{Binding Settings.Speak}" /><c:Icon Kind="sound-off" Size="17" IsVisible="{Binding !Settings.Speak}" /></Panel>
+              </Button>
+              <Button Classes="b small ghost" Padding="8,0" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
+                      AutomationProperties.Name="再读一遍"><c:Icon Kind="again" Size="17" /></Button>
+            </StackPanel>
           </StackPanel>
           <Button Grid.Column="2" Classes="b round" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding DoCommand}"
                   CommandParameter="mic" ToolTip.Tip="开关麦克风" AutomationProperties.Name="开关麦克风">

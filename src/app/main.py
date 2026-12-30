@@ -312,7 +312,7 @@ class Desk:
 
         def work():
             return self._make_session(settings, live=mode != "plan", looking=look, show=lambda k, t: self._later(lambda: self._heard(k, t)),
-                                      confirm=self._confirm, memory=self.memory, remind=self.remind, heard_itself=self.speaker.heard_itself)
+                                      confirm=self._confirm, memory=self.memory, remind=self.remind, saying=self.speaker.saying, hush=self.speaker.hush)
 
         def after(result) -> None:
             if isinstance(result, CannotStart):
@@ -364,6 +364,8 @@ class Desk:
                 self.errors.write(f"没做成“{self._command}”", text[:300])
             self._command = self._step = ""
         self._note(kind, text)
+        if kind == "passed":
+            return
         if self.strip and kind not in ("told", "again"):
             self.strip.show(kind, text)
         if kind in ("doing", "mic"):

@@ -301,10 +301,15 @@ def test_command_scoring():
 
 
 def test_speech_that_was_no_command_gets_an_answer_and_nothing_is_done(rig):
-    """The user's wish: a reply from the model every time, never only that it was not meant for it."""
+    """The user's wish: a reply from the model to what is said to her, never only that it was no command; and since 0.4.2 silence
+    if it was clearly said to somebody else, because she had begun to answer everybody in the room."""
     r = rig(["刷新"], {"ignore": True}, {"say": "听起来是个好项目呀"})
     r.agent.interpreter = Interpreter(r.model, spoken=True)
-    out = r.agent.run("他昨天说这个项目挺好的")
+    out = r.agent.run("小王，你昨天说的项目怎么样了")
+    assert (out.status, out.message, out.told) == ("ignored", "", "") and clicks(r.env) == 0
+    r = rig(["刷新"], {"say": "听起来是个好项目呀"})
+    r.agent.interpreter = Interpreter(r.model, spoken=True)
+    out = r.agent.run("我觉得这个项目挺好的")
     assert out.status == "done" and out.message == out.told == "听起来是个好项目呀" and clicks(r.env) == 0
     assert "microphone" in r.model.asked[0] and r.model.asked[0].count("Command: ") == 1
     model = FakeModel(steps(("save", {})))
@@ -699,10 +704,10 @@ def test_talk_never_promises_what_will_not_be_done(message, promise):
     assert (said.kind, said.message) == ("say", "门我够不着呀" if promise else message)
 
 
-@pytest.mark.parametrize("answer", [{"say": "我操， 可以"}, "", {"ignore": True}, {"say": "好的，我这就去"}, {"steps": [["open_app", "x"]]}])
+@pytest.mark.parametrize("answer", [{"say": "我操， 真的可以呀"}, "", {"ignore": True}, {"say": "好的，我这就去"}, {"steps": [["open_app", "x"]]}])
 def test_an_unusable_reply_is_replaced_by_a_plain_one(answer):
     from agent.plan import SMALL_TALK
-    plan = Interpreter(FakeModel({"ignore": True}, answer), spoken=True).interpret("我操，可以")
+    plan = Interpreter(FakeModel({"say": "我操，真的可以呀！"}, answer), spoken=True).interpret("我操，真的可以呀")
     assert (plan.kind, plan.message) == ("say", SMALL_TALK)
 
 

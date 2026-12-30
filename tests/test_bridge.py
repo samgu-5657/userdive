@@ -136,7 +136,7 @@ def desk(bridge, tmp_path):
     sink = Sink()
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "local.json").write_text(json.dumps({"server_folder": str(tmp_path), "start_model": False}), encoding="utf-8")
-    voice = SimpleNamespace(speaking=False, problem="", say=lambda *a: None, hush=lambda: None, heard_itself=lambda at: False, close=lambda: None)
+    voice = SimpleNamespace(speaking=False, problem="", say=lambda *a: None, hush=lambda: None, saying=lambda at: "", close=lambda: None)
     d = bridge.desk.RemoteDesk(bridge.wire.Wire(io.StringIO(), sink), can_act=True, data=tmp_path, server=Server(), make_session=Talk,
                                speaker=voice, card=0)
     d.sink = sink

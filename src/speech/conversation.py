@@ -5,6 +5,11 @@ next press.
 - One task at a time. A command said meanwhile waits its turn, but never for a task that is stuck: the agent asks
   waits_for_its_turn() and gives up a step that gets nowhere. A stop also drops everything that waits.
 - What is only talk is not kept while a task runs: it would take the place of a command and be answered much too late.
+- A new command is weighed against the running one: the agent leaves what it is doing (Agent.something_else) and is told
+  what was still open, so "不对，点右边那个" changes the task. Only "然后…" waits for its end, and "算了" simply ends it.
+- The microphone also counts while she reads aloud: her own words are taken out of what was heard (echo.py), and whoever
+  speaks in between silences her.
+- Fillers, and faint voices far from the usual loudness that ask for nothing, are passed over in silence.
 - Using the mouse or the keyboard ends the running task. A new sentence is a new command then, begun once the hands are
   off again; "继续" goes on with the old task. After a stop or pause hotkey nothing is carried out until "继续".
 """
@@ -15,6 +20,7 @@ import re
 import threading
 import time
 import traceback
+from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
@@ -23,7 +29,8 @@ import numpy as np
 from agent import quick_command
 from executor.safety import SafetyState
 
-from .chatter import only_talk
+from .chatter import asks_for_something, comes_after, filler, only_talk, takes_back, unfinished
+from .echo import without_echo
 from .normalize import normalize
 from .recorder import DEFAULT_SAMPLE_RATE_OUT, StreamingResampler
 
@@ -32,7 +39,15 @@ AGAIN = re.compile(r"^(?:请|把|你|那|好|再|把?(?:刚才的)?结果|\s|[�
 MAX_WAITING = 3
 AHEAD_S = 0.6                            # so long a silence: start understanding, before the sentence has surely ended.
                                          # Sooner, the last word is often still missing and the early start was in vain
+LATE_S = 1.5                             # so long after a word it may still be written down
+CLOSE_S = 1.0                            # so long a silence ends the sentence; the recogniser alone takes 1.7 s (measured)
+HOLD_S = 2.5                             # so long a sentence that breaks off ("帮我把…") waits for its other half
+FAINT = 0.2                              # of the usual loudness of commands: less is somebody else, a video, the next room
+ANSWER_S = 20.0                          # so long "好" may be the answer to something she said
+ENOUGH = re.compile(r"停|别[说念讲读吵]了?|不用[说念讲读]|闭嘴|安静|住口|\b(?:stop|quiet|shut up)\b", re.I)     # said while she reads aloud
 SKIP_ENDS_S = 1.5                        # longer than the pause that ends a sentence
+LAST = "last"                            # instead of typed: said just before the key was pressed, so it still counts
+FINISH = "finish"                        # in the place of sound: the key was pressed, the sentence is over
 RESUME = "\0resume"                     # stands for "the rest of the paused task" among the sentences
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
 
@@ -52,11 +67,12 @@ def clean(raw: str) -> str:
 class Conversation:
     def __init__(self, agent, ctl, ears, source, sample_rate: int, *, show: Callable[[str, str], None] = lambda kind, text: None,
                  hands_off: Callable[[], None] = lambda: None,
-                 heard_itself: Callable[[float], bool] = lambda at: False):
-        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted | crash (for the log, not for the user)
+                 saying: Callable[[float], str] = lambda at: "", hush: Callable[[], None] = lambda: None):
+        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted | crash, passed (for the log, not for the user)
         hands_off: waits until the user has let go of mouse and keyboard, after a button or a typed command.
-        heard_itself(time): the computer was reading something aloud then; that sound is thrown away."""
-        self._heard_itself, self._deaf = heard_itself, False
+        saying(time): what the computer was reading aloud then, or "". hush: makes it fall silent."""
+        self._saying, self._hush, self._over = saying, hush, ""            # over: her words that may be in this sentence
+        self._over_until = 0.0
         self._hands_off = hands_off
         self.agent, self.ctl, self.ears, self.source, self.show = agent, ctl, ears, source, show
         self._rate = sample_rate
@@ -72,6 +88,14 @@ class Conversation:
         self._skip = False               # the rest of a sentence that already stopped the task
         self._level = 0.0
         self._partial, self._loud, self._quiet_s = "", 0.0, 0.0            # words so far; recent loudness; silence since
+        self._raw = ""                                     # the same words as the recogniser has them, her own included
+        self._floor = 1.0                                  # how loud the room is when nobody speaks
+        self._peak = 0.0                                   # the loudest of this sentence
+        self._usual: deque[float] = deque(maxlen=8)        # the same of the last commands that were carried out
+        self._loudness: deque[tuple[str, float]] = deque(maxlen=8)
+        self._held, self._held_at = "", 0.0                # the first half of a sentence
+        self._ending = -1                                  # the round whose last sound is still to be heard
+        self._asked_at = -ANSWER_S                         # when she last said something that ended with a question mark
         self.halts: list[Halt] = []
         self._halted_at = self._came_at = 0.0
         self._question: str | None = None                  # the command the agent asked back about
@@ -79,6 +103,8 @@ class Conversation:
         self._now = ""                                     # the command that is being carried out
         if hasattr(agent, "next_waits"):
             agent.next_waits = self.waits_for_its_turn
+        if hasattr(agent, "something_else"):
+            agent.something_else = self.something_else
         self._threads = [threading.Thread(target=t, daemon=True, name=n)
                          for t, n in ((self._hear, "voice-hear"), (self._work, "voice-work"))]
         for t in self._threads:
@@ -113,6 +139,11 @@ class Conversation:
     def waits_for_its_turn(self) -> bool:
         """Another command has been given while this one is still being carried out."""
         return not self._todo.empty()
+
+    def something_else(self) -> bool:
+        """The same, but it does not say that it can wait: it may change, replace or take back what is being done."""
+        with self._todo.mutex:
+            return any(item and item[0] != RESUME and not comes_after(item[0]) for item in self._todo.queue)
 
     @property
     def stopped(self) -> bool:
@@ -168,7 +199,17 @@ class Conversation:
         self.show("waiting", "好，剩下的不做了")
         return True
 
-    def _put(self, text: str, typed: bool) -> None:
+    def _pass(self, why: str, text: str) -> None:
+        self.show("passed", f"{why}：{text}")
+
+    def _put(self, text: str, typed) -> None:
+        if self.busy and text != RESUME and not self._stopped:
+            if takes_back(text):
+                self._halt("stop", text, spoken=False)
+                return
+            if text == self._now:
+                self.show("waiting", f"正在做“{text[:20]}”呢")
+                return
         if self.busy and not typed and only_talk(text):
             self.show("waiting", f"我还在做“{self._now[:20]}”，做完再聊")
             return
@@ -184,7 +225,8 @@ class Conversation:
         try:
             self._todo.put_nowait((text, typed))
             if self.busy and text != RESUME:
-                self.show("waiting", f"听到了“{text}”，等手上这件做完就做")
+                later = self._stopped or comes_after(text) or not hasattr(self.agent, "something_else")
+                self.show("waiting", f"听到了“{text}”，等手上这件做完就做" if later else f"听到了“{text}”，马上照新的来")
         except queue.Full:
             self.show("waiting", f"等着做的已经有 {MAX_WAITING} 件，没有记下“{text}”")
 
@@ -204,15 +246,16 @@ class Conversation:
                 self._sound.put((n, resampler.process(mono), time.monotonic()))
             self.source.start(take)
             self._listening = True
+            self._held = ""
         self.show("mic", "on")
         return True
 
     def _close_mic(self) -> None:
         self._listening = False
-        self._round += 1
         self.source.stop()
+        self._ending, self._round = self._round, self._round + 1
         self._drop_waiting()
-        self._question = None
+        self._sound.put((self._ending, FINISH, time.monotonic()))          # what was said just before still counts
         self.show("mic", "off")
 
     def close(self) -> None:
@@ -241,29 +284,54 @@ class Conversation:
                 return
             if samples is None:
                 self.ears.reset()
+                self._partial = self._raw = self._over = ""
+                self._peak = self._quiet_s = 0.0
                 continue
-            if n != self._round or not len(samples):
+            if samples is FINISH:
+                self._finish()
+                self._let_go(LAST)
+                self._ending = -1
+                if not self._listening and self._todo.empty():
+                    self._question = None
                 continue
-            if self._heard_itself(self._came_at):
-                if not self._deaf:
-                    self.ears.reset()
-                    self._partial, self._quiet_s = "", 0.0
-                self._deaf = True
+            if n not in (self._round, self._ending) or not len(samples):
                 continue
-            self._deaf = False
-            self._measure(samples)
+            now = self._saying(self._came_at)
+            if now:
+                self._over, self._over_until = now, self._came_at + LATE_S
+            self._measure(samples, hers=bool(now))
             for heard in self.ears.feed(samples):
-                if n != self._round:                       # the key was pressed meanwhile
-                    break
                 self._on(heard)
-                self._partial = heard.text if heard.kind == "partial" else ""
+            if self._raw and self._quiet_s >= CLOSE_S:
+                self._finish()
+            elif self._over and not self._raw and self._came_at > self._over_until:
+                self._over = ""                            # her last words would have been written down by now
+            if self._held and not self._raw and time.monotonic() - self._held_at > HOLD_S:
+                self._let_go()
             self._think_ahead()
 
-    def _measure(self, samples: np.ndarray) -> None:
+    def _finish(self) -> None:
+        """The sentence is over, before the recogniser notices."""
+        finish = getattr(self.ears, "finish", None)
+        for heard in finish() if finish and self._raw else ():
+            self._on(heard)
+        self._raw = ""
+
+    def _let_go(self, typed=False) -> None:
+        """No other half came for the sentence that broke off."""
+        text, self._held = self._held, ""
+        if text:
+            self._take(text, typed)
+
+    def _measure(self, samples: np.ndarray, hers: bool = False) -> None:
         """Judged by loudness: the recogniser writes new words only every half second, also in the middle of a sentence."""
         level = self._level = float(np.sqrt(np.mean(samples ** 2)))
         self._loud = max(level, self._loud * 0.98)
-        self._quiet_s = self._quiet_s + len(samples) / DEFAULT_SAMPLE_RATE_OUT if level <= 0.12 * self._loud else 0.0
+        self._floor = min(max(level, 1e-5), self._floor * 1.005)
+        if not hers:
+            self._peak = max(self._peak, level)
+        room = 1.6 * self._floor if 1.6 * self._floor < 0.5 * self._loud else 0.0          # a quiet voice in a room that hums
+        self._quiet_s = self._quiet_s + len(samples) / DEFAULT_SAMPLE_RATE_OUT if level <= max(0.12 * self._loud, room) else 0.0
         if self._quiet_s > SKIP_ENDS_S:
             self._skip = False               # the sentence with the stop word is over, even if nothing of it was written down
 
@@ -272,11 +340,30 @@ class Conversation:
             return
         text, self._partial = clean(self._partial), ""         # once for these words
         ahead = getattr(self.agent, "think_ahead", None)
-        if ahead and text and not (self.busy or self._need_go_on or self._question or self._skip) and self._todo.empty() \
+        text = f"{self._held} {text}" if self._held else text
+        if ahead and text and not (self.busy or self._need_go_on or self._question or self._skip) and self._todo.empty() and not filler(text) \
                 and not quick_command(text) and not GO_ON.match(text) and not AGAIN.match(text):
             ahead(text)
 
     def _on(self, heard) -> None:
+        self._partial = ""
+        if heard.kind != "keyword":
+            self._raw = heard.text if heard.kind == "partial" else ""
+        over = self._over
+        if over and (heard.kind != "keyword" or not self.busy):               # she is, or was just, reading something aloud
+            speaking, enough = bool(self._saying(time.monotonic())), ENOUGH.search(heard.text) and not ENOUGH.search(over)
+            if speaking and enough:
+                self._hush()
+                self._skip = heard.kind != "sentence"
+                return
+            if heard.kind == "keyword":
+                return
+            words = heard.text if enough else without_echo(heard.text, over)
+            if not words:
+                return
+            if speaking:
+                self._hush()                               # somebody talks to her: she listens
+            heard = type(heard)(heard.kind, words)
         if self._skip and heard.kind != "keyword":
             self._skip = heard.kind != "sentence"
             return
@@ -287,7 +374,8 @@ class Conversation:
                 self._skip = heard.kind != "sentence"
                 return self._halt(kind, heard.text)
         if heard.kind == "partial":
-            self.show("hearing", heard.text)
+            self._partial = heard.text
+            self.show("hearing", f"{self._held} {heard.text}" if self._held else heard.text)
         elif heard.kind == "sentence":
             self._sentence(heard.text)
 
@@ -306,9 +394,25 @@ class Conversation:
         self.show("halted", words)
 
     def _sentence(self, raw: str) -> None:
-        text = clean(raw)
+        text, loud, self._peak = clean(raw), self._peak, 0.0
+        typed = LAST if not self._listening else False
         if not text:
             return
+        if self._held:
+            text, self._held = f"{self._held} {text}", ""
+        elif unfinished(text) and typed is False:
+            self._held, self._held_at = text, time.monotonic()
+            return
+        usual = sorted(self._usual)
+        if len(usual) >= 3 and loud < FAINT * usual[len(usual) // 2] and not asks_for_something(text):
+            return self._pass("声音很远", text)
+        self._loudness.append((text, loud))
+        self._take(text, typed)
+
+    def _take(self, text: str, typed=False) -> None:
+        """A whole sentence of the user."""
+        if filler(text) and self._question is None and (self.busy or time.monotonic() - self._asked_at > ANSWER_S):
+            return self._pass("没有内容", text)
         if quick_command(text):          # nothing is running: this ends an open question at most
             self._question = None
             if not self._forget_rest():
@@ -325,7 +429,7 @@ class Conversation:
             self.show("waiting", f"没有执行“{text}”。你接管过，说“继续”我再接着听指令")
             return
         self.show("said", text)
-        self._put(text, False)
+        self._put(text, typed)
 
     # ------------------------------------------------------------ doing
     def _by_hand(self) -> bool:
@@ -346,8 +450,10 @@ class Conversation:
         return True
 
     def _work(self) -> None:
+        go_on = False                                      # the words in between were no command: back to the task
         while True:
-            item = self._todo.get()
+            back, go_on = go_on and self._todo.empty(), False
+            item = (RESUME, True) if back else self._todo.get()
             if item is None or self._closing:
                 return
             text, typed = item
@@ -355,7 +461,7 @@ class Conversation:
                 continue
             again = text == RESUME
             if again:
-                text, self._question = "继续刚才的任务", None
+                text, self._question = self._now if back else "继续刚才的任务", None
             if self._question and getattr(self.agent, "past", None) is not None:
                 self._question = None                      # it knows what it asked, and whether this is an answer to it
             if self._question:
@@ -371,7 +477,7 @@ class Conversation:
             self._busy.set()
             self.show("doing", text)
             try:
-                r = self.agent.resume() if again else self.agent.run(text, typed=True) if typed else self.agent.run(text)
+                r = self.agent.resume() if again else self.agent.run(text, typed=True) if typed is True else self.agent.run(text)
             except Exception as e:  # noqa: BLE001 - one failed task must not end the conversation
                 self.show("crash", traceback.format_exc())
                 self.show("result", f"出错了，已停下：{type(e).__name__}")
@@ -386,6 +492,14 @@ class Conversation:
                         self._put(words, typed)
                 if self._stopped and self.halts and self.halts[-1].ended_s is None:
                     self.halts[-1].ended_s = time.monotonic() - self._halted_at
+            if r.status == "aside" and not self._stopped and not self._todo.empty():
+                continue                                   # the next words are weighed against what is left of it
+            go_on = getattr(r, "goes_on", False) and not self._stopped
+            if r.log and not self._stopped:
+                self._usual.extend(loud for said, loud in self._loudness if said == text and loud > 0)
+            self._asked_at = time.monotonic() if (r.told or r.message).rstrip().endswith(("？", "?")) else -ANSWER_S
+            if r.status == "ignored" and not r.message:
+                self._pass("不是对她说的", text)
             if r.status == "ask":
                 self._question = text
             # Done, e.g. the mouse still moved after a click on "执行"; or nothing was even begun.

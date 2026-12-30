@@ -78,13 +78,13 @@ def test_what_the_microphone_hears_while_reading_is_known():
     v = Voice()
     s = Speaker(lambda: v)
     before = time.monotonic()
-    assert not s.heard_itself(before)
+    assert not s.saying(before)
     s.say("你好", "快")
-    assert s.speaking and s.heard_itself(time.monotonic())
+    assert s.speaking and s.saying(time.monotonic())
     until(lambda: v.said == [("你好", 4)])
     v.ready = True
     until(lambda: not s.speaking)
-    assert s.heard_itself(time.monotonic()) and not s.heard_itself(time.monotonic() + 1)       # the last sound still rings
+    assert s.saying(time.monotonic()) and not s.saying(time.monotonic() + 1)       # the last sound still rings
     s.close()
 
 

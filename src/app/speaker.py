@@ -55,7 +55,7 @@ class Speaker:
     def __init__(self, make_voice: Callable = SapiVoice):
         self._make, self._orders = make_voice, queue.SimpleQueue()
         self._thread: threading.Thread | None = None
-        self._speaking = False
+        self._speaking, self._words = False, ""
         self._quiet_since = 0.0              # when the last sound ended
         self._hush = threading.Event()
         self.problem = ""
@@ -64,15 +64,15 @@ class Speaker:
     def speaking(self) -> bool:
         return self._speaking
 
-    def heard_itself(self, at: float) -> bool:
-        """Was the computer speaking when this sound arrived at the microphone (time.monotonic)?"""
-        return self._speaking or at < self._quiet_since + AFTER_S
+    def saying(self, at: float) -> str:
+        """What was being read aloud when this sound arrived at the microphone (time.monotonic); "" if nothing."""
+        return self._words if self._speaking or at < self._quiet_since + AFTER_S else ""
 
     def say(self, text: str, rate: str = "正常") -> None:
         text = for_the_ear(text)
         if not text or self.problem:
             return
-        self._speaking = True                # from now on, before the first sound
+        self._speaking, self._words = True, text                 # from now on, before the first sound
         self._hush.clear()
         self._orders.put((text, RATES.get(rate, 1)))
         if self._thread is None:

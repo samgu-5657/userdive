@@ -16,7 +16,8 @@ from urllib.parse import quote_plus, urlsplit
 from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
 
-from locator import Location, written
+from locator import Location, Locator, written
+from locator.core import PICTURE
 from locator.match import clean
 
 from .mind import MONEY
@@ -86,6 +87,7 @@ class Approver:
         self.needed = self._approved = None
 
 
+ASIDE = "你又说了别的"                       # why a step was left: the new words are looked at first
 TIMED = {"click", "type_text", "copy_text", "press", "see", "scroll", "switch_window", "close"}          # steps that search the screen
 
 
@@ -119,6 +121,7 @@ class Hands:
         self.used: dict[str, int] = {}       # the window last worked with, per application
         self.note: OwnTab | None = None
         self.next_waits: Callable[[], bool] = lambda: False           # the user has given another command meanwhile
+        self.something_else: Callable[[], bool] = lambda: False       # and it may change what is being done now
         self.step_s, self.patience_s = 25.0, 12.0                     # agent.loop.Limits
         self._since, self._timed = time.monotonic(), False
         self.gave_up = ""                    # why the step was given up, for the user
@@ -138,6 +141,8 @@ class Hands:
         spent = time.monotonic() - self._since
         if self._timed and spent > self.step_s:
             self.gave_up = f"找了 {self.step_s:.0f} 秒还没有结果，先不做这件了"
+        elif self._timed and not self.minding and self.something_else():
+            self.gave_up = ASIDE
         elif self._timed and spent > self.patience_s and self.next_waits():
             self.gave_up = "这件一时做不成，先做你后面说的"
         return bool(self.gave_up) or bool(self.context is not None and self.minding and self.context.news)
@@ -1027,6 +1032,37 @@ class Hands:
         return Outcome("done", "已滚动") if moved else Outcome("unsure", "已滚动，但画面没有变化，可能已经到头了")
 
     # ------------------------------------------------------------ finding and clicking, with other ways if it fails
+    def _choose(self, hwnd: int, target: str) -> Outcome | None:
+        """If no single control has just this name, the mind reads the page and says which one is meant. None: the name was enough, or
+        it could not tell; then the picture has to help."""
+        if self.mind is None or self.context is None or self.minding or PICTURE.search(target) or not self._focus(hwnd):
+            return None
+        els = (self._read("uia_snapshot", hwnd=hwnd) or {}).get("elements", [])
+        shot = self._read("screenshot")
+        plain = Locator(reader=getattr(self.locator, "reader", None))
+        if plain.locate(target, els, shot["capture"] if shot else None, area=self._bounds(hwnd)).found:
+            return None
+        self.settled()                       # a page that is still loading has no complete list
+        c, question = self.mind.pick(self, self.context, target)
+        if question:
+            return Outcome("ask", question)
+        if question is None:
+            return failed(f"没有找到{quoted(target)}")
+        if c is None:
+            return None
+        from .mind import COMMITS, MONEY
+        if MONEY.search(c.name) and not MONEY.search(target):
+            return failed(f"最像的是{quoted(c.name[:40])}，付款、下单这类事请你自己来", retry=False)
+        if COMMITS.search(c.name) and not COMMITS.search(target):
+            if not self.approver.ask_user(f"点击{quoted(c.name[:40])}", self._title(hwnd), "这可能会替你答应或下载什么"):
+                return failed("你没有同意，所以没有点击", retry=False)
+            self._after_question()
+        element = c.element if c.visible else self.bring_into_view(c.element)
+        if element is None:
+            return failed(f"找到了{quoted(c.name[:40])}，但没能把它翻到眼前")
+        near = c.near.removeprefix("of: ") if c.near.startswith("of: ") else ""
+        return self._click({"target": target, "control": element, "near": f"是{quoted(near)}的那个" if near else ""})
+
     def _find(self, hwnd: int, target: str, only: set[str] | None = None):
         """(location, "") or (None, why). While the control is missing and the window keeps changing, look again."""
         end = time.monotonic() + self.wait_s
@@ -1209,7 +1245,11 @@ class Hands:
         hwnd = self.window
         if hwnd is None:
             return failed("不知道要在哪个窗口里点，请说出窗口的名字")
-        target, found, extra = s["target"], {}, []
+        target, found, extra = s["target"], {}, [s["near"]] if s.get("near") else []
+        if "control" not in s:
+            chosen = self._choose(hwnd, target)
+            if chosen is not None:
+                return chosen
 
         def build() -> dict | None:
             if "control" in s:               # exactly this one, picked from the window's own list

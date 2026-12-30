@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from executor.safety import SafetyState
@@ -33,6 +33,12 @@ KINDS = {"Button": "button", "Hyperlink": "link", "Edit": "field", "ComboBox": "
          "CheckBox": "checkbox", "RadioButton": "option", "TreeItem": "item", "DataItem": "item", "SplitButton": "button", "Slider": "slider", "Spinner": "number", "Text": "", "Image": ""}
 # Not covered by the executor's own list, but nothing to agree to on somebody's behalf either.
 MONEY = re.compile(r"付款|支付|付钱|转账|汇款|充值|结账|买单|下单|购买|打赏|\bpay\b|payment|purchase|check ?out|transfer money|place (the |an )?order|\bbuy\b", re.I)
+# Said about a page, never what somebody looks for on it. Left out of the list.
+NOISE = re.compile(r"关于这条结果的详细信息|为什么会显示该广告？?|翻译此页|跳到主要内容|无障碍功能(?:帮助|反馈)|about this result|why this ad\??|translate this page|skip to main content|accessibility (?:help|links|feedback)", re.I)
+AD_BEGINS = re.compile(r"(?:赞助商?|赞助内容|广告|推广|sponsored|ads?)(?:搜索)?(?:结果|内容|results?)?\W*", re.I)
+AD_ENDS = re.compile(r"隐藏赞助商.*|网页搜索结果|搜索结果|网络结果|找到约.*|约 ?[\d,]+ ?(?:条|个).*|web results|search results|about [\d,]+ results.*|hide sponsored.*", re.I)
+ADDRESS = re.compile(r"https?://| › ", re.I)               # a link that also shows where it leads: a search result
+SAME_AGAIN = re.compile(r"(?:进一步)?了解(?:更多|详情)?|查看(?:更多|详情|全部)?|更多|详情|购买|选购|立即购买|加入购物车|下载|打开|编辑|删除|播放|learn more|buy|shop(?: now)?|more|details|view|download|open|edit|play|add to (?:cart|bag)", re.I)
 COMMITS = re.compile(r"确认|注册|同意|接受|订阅|下载|报名|预订|预约|退课|选课|sign ?up|register|agree|accept|subscribe|download|enrol|book now|reserve|重置|注销|断开|移除|暂停更新|\breset\b|sign out|disconnect|unpair", re.I)
 SIGN_IN = "这里要先登录。请你自己在屏幕上输入账号和密码，登录好了告诉我，我接着做。不要把密码告诉我"
 
@@ -63,6 +69,9 @@ Do what the user's latest words ask, understood from the conversation, and nothi
 - a wrongly written name was reached if you chose what it sounds like: do not go on looking for the wrong spelling.
 The words were heard through a microphone: names are often written wrongly, but sound alike ("Felix" for "PHYSICS"), and a
 number in a name is a strong hint. Choose what is on the screen and fits, instead of looking for the wrong spelling.
+"(result 2)" is the second search result, "(ad)" an advertisement, "(of: …)" tells what a button like "Buy" belongs to.
+If several fit what the user said: the one of what was talked about, else one in sight before one out of sight, a result
+before an ad. Name in "see" what it belongs to. Ask only if two in sight fit equally and nothing speaks for either.
 The list below is the whole page, also the parts out of sight. If something is not in it, scrolling will not find it: think
 of another name for it, another page, or go back. If a move did not help, do something else, never the same again.
 If the user is unclear, take the most likely meaning from the conversation and the screen and do it, as long as it can be undone
@@ -73,6 +82,7 @@ Pages the user talks about may be in another browser tab: a search or an opened 
 is still open in its own. Press the tab to go there; "back" does not lead there.
 After typing into a search field press enter. Search results: prefer the official page, skip advertisements and pictures.
 """
+ONLY = 'This move only: press what the user calls "%s". Nothing else is wanted now, and nothing is done yet. Answer click, or look if it can only be found by its looks, or ask, or fail if nothing like it is there.\n'
 STATE = """
 Conversation, oldest first; the last line is what the user wants now:
 %s%s%sWindow: %s
@@ -103,6 +113,7 @@ class Control:
     kind: str
     name: str
     element: dict
+    near: str = ""                           # what a name alone does not tell: "result 2", "ad", "of: iPhone 18"
 
     @property
     def visible(self) -> bool:
@@ -111,7 +122,7 @@ class Control:
     def line(self) -> str:
         name = self.name if len(self.name) <= NAME else self.name[:NAME] + "…"
         state = f" [{self.element['state']}]" if self.element.get("state") and self.element["state"] != name else ""
-        return f"- {name}" if self.number is None else f"{self.number} {KINDS[self.kind]} {name or '(no name)'}{state}"
+        return f"- {name}" if self.number is None else f"{self.number} {KINDS[self.kind]} {name or '(no name)'}{state}{f' ({self.near})' if self.near else ''}"
 
 
 def controls(elements: list[dict], window: list[int] | None = None) -> list[Control]:
@@ -121,7 +132,9 @@ def controls(elements: list[dict], window: list[int] | None = None) -> list[Cont
     for e in elements:
         kind, name = e["control_type"], " ".join(e["name"].split())
         left, top, right, bottom = e["rect"]
-        usable = kind in KINDS and (kind not in ("Text", "Image") or e.get("seen", False)) and e.get("enabled", True)
+        if NOISE.fullmatch(name):
+            continue
+        usable = kind in KINDS and (kind not in ("Text", "Image") or e.get("seen", False) or e.get("press", False)) and e.get("enabled", True)
         if kind not in KINDS or not (name or (kind in FIELDS and e.get("automation_id"))) or right <= left or bottom <= top \
                 or (e.get("visible", True) and not inside(e["rect"], area)) or (not usable and not name):
             continue
@@ -130,14 +143,69 @@ def controls(elements: list[dict], window: list[int] | None = None) -> list[Cont
             seen.add(key)
             found.append((top // 8, left, usable, kind, name, e))
     found.sort(key=lambda f: f[:2])
-    spoken = {f[4] for f in found if f[2]}   # the text inside a link is the link
+    spoken = {f[4] for f in found if f[2] and not f[5].get("press")}         # the text inside a link is the link
+    links = [(f[4], f[5]["rect"]) for f in found if f[2] and f[3] in ("Hyperlink", "Button")]
     out, n = [], 0
     for _, _, usable, kind, name, e in found:
-        if not usable and (name in spoken or kind == "Image"):
+        if (not usable or e.get("press")) and (name in spoken or kind == "Image"):
+            continue
+        if kind == "ListItem" and any(name == other and inside(r, e["rect"]) for other, r in links):       # only the frame of that link
             continue
         n += usable
         out.append(Control(n if usable else None, kind, name, e))
-    return out
+    return _placed(out)
+
+
+def _placed(items: list[Control]) -> list[Control]:
+    """Says what the names alone do not: which search result it is, what is an advertisement, and what the third "Buy" on the page
+    belongs to. Without it the model can only guess."""
+    notes, results, ad = {}, [], False
+    for i, c in enumerate(items):
+        if AD_BEGINS.fullmatch(c.name):
+            ad = True
+        elif AD_ENDS.fullmatch(c.name):
+            ad = False
+        elif c.kind == "Hyperlink" and (ad or re.search(r"赞助内容|\bsponsored\b", c.name, re.I)):
+            notes[i] = "ad"
+            ad = ad and not ADDRESS.search(c.name)          # an ad without an end: the links after the next address count again
+        elif c.kind == "Hyperlink" and ADDRESS.search(c.name):
+            results.append(i)
+    if len(results) > 1:
+        notes.update({i: f"result {n}" for n, i in enumerate(results, 1)})
+    names = Counter(c.name for c in items if c.number is not None)
+    vague = lambda c: names[c.name] > 1 or bool(SAME_AGAIN.fullmatch(c.name.strip(" >›→")))  # noqa: E731
+    for i, c in enumerate(items):
+        if c.number is not None and i not in notes and c.name and vague(c) and c.kind not in FIELDS:
+            whose = _belongs(items, i, vague)
+            if whose:
+                notes[i] = f"of: {whose}"
+    return [replace(c, near=notes[i]) if i in notes else c for i, c in enumerate(items)]
+
+
+def _belongs(items: list[Control], at: int, vague) -> str:
+    """The words beside it in the same row, else the ones above it in the same column, up to the next button of this name."""
+    left, top, right, bottom = items[at].element["rect"]
+    row, above, near = [], [], []                          # near: a little above, but not in line with it
+    for c in reversed(items[:at]):
+        if not c.name:
+            continue
+        l, t, r, b = c.element["rect"]
+        level = min(b, bottom) - max(t, top) > 0.5 * min(b - t, bottom - top)
+        column = min(r, right) - max(l, left) > 0 and b <= top + 4 and top - b < 600
+        if vague(c) and c.name == items[at].name and (column or not level):
+            break
+        if vague(c) or len(c.name) < 2:
+            continue
+        if level and r <= left + 4:
+            row.append(c.name)
+        elif column:
+            above.append(c.name)
+            if len(above) == 2:
+                break
+        elif b <= top + 4 and top - b < 200 and len(near) < 2:
+            near.append(c.name)
+    words = row[::-1][:2] or above[::-1] or near[::-1]
+    return " · ".join(w[:28] for w in words)
 
 
 def _keys(text: str) -> set[str]:
@@ -255,6 +323,46 @@ class Mind:
                "\nFirst ask yourself: has the last step already reached what the user wants? Then answer done.\n" if did else ""
         return STATE % ("\n".join(talk) + "\n", done, hints, title[:80], screen)
 
+    @staticmethod
+    def _look(hands) -> tuple[str, list[dict], list[Control], list[int] | None]:
+        """Title, elements, what can be used or read, and the page's area."""
+        title, els = hands._title(hands.window), hands.everything()
+        if not browser_tabs(els):                                # a program: much of it may be painted, with no control behind it
+            real = {" ".join(e["name"].split()).lower() for e in els if e["control_type"] in KINDS}
+            els = [{**e, "press": True} if e["control_type"] == "Text" and e.get("visible", True) and 0 < len(e["name"].strip()) <= 20 else e for e in els] \
+                + [e for e in hands.written(hands.window) if e["name"].lower() not in real]
+        return title, els, controls(els), page_area([e for e in els if e.get("visible", True)])
+
+    def _fitting(self, ctx, meanwhile, did, hints, title, items, tabs, area, wanted) -> tuple[list[Control], str]:
+        """The prompt, with less of the page if everything together would be too long."""
+        for longest in (LONGEST, 2200, 1500, 800):
+            fits = shortened(items, wanted, longest)
+            screen = shown(fits, area) or "(nothing readable; use look)"
+            if tabs:
+                screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
+            prompt = self.prompt(ctx, meanwhile, did, hints, title, screen)
+            if size(ASK + prompt) <= CONTEXT - 500:              # room for the answer
+                break
+        return fits, prompt
+
+    def pick(self, hands, ctx: Context, target: str) -> tuple[Control | None, str | None]:
+        """Which control the user means by these words, from the whole page and the conversation; or a question to the user. Reads the
+        list instead of looking at the picture: 2 s instead of up to 30, and it knows what belongs to what.
+        (None, ""): only the picture can tell. (None, None): there is nothing like it."""
+        title, els, items, area = self._look(hands)
+        wanted = f"{ctx.all_words()} {target}"
+        sounds = misheard(wanted, [c.name for c in items] + ctx.names)
+        hints = "".join(f'Probably misheard: "{h}" sounds like {" or ".join(quoted(w) for w in near)}.\n' for h, near in sounds.items())
+        tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
+        wanted += " " + " ".join(w for near in sounds.values() for w in near)
+        fits, prompt = self._fitting(ctx, [], ctx.done, hints + ONLY % target.replace('"', "'"), title, items, tabs, area, wanted)
+        name, args = self._next(prompt) or ("", [])
+        if name == "ask" and args and not SECRET.search(str(args[0])):
+            return None, str(args[0]).strip()[:200]
+        if name == "fail":
+            return None, None
+        return next((c for c in [*fits, *tabs] if name == "click" and args and c.number == args[0]), None), ""
+
     def work(self, hands, ctx: Context):
         """Returns an Outcome: done (an answer), unsure (reached, as far as the model can tell), ask or failed."""
         from .hands import Outcome, failed
@@ -272,11 +380,7 @@ class Mind:
                 return failed("没有看到可以操作的窗口，请先打开它")
             hands.begin("see")                                   # every move has its own time
             hands.settled()
-            title, els = hands._title(hands.window), hands.everything()
-            if not browser_tabs(els):                            # a program: much of it may be painted, with no control behind it
-                known_names = {" ".join(e["name"].split()).lower() for e in els if e["control_type"] in KINDS}
-                els = els + [e for e in hands.written(hands.window) if e["name"].lower() not in known_names]
-            items, area = controls(els), page_area([e for e in els if e.get("visible", True)])
+            title, els, items, area = self._look(hands)
             page = trail.page(title, items)
             if page != before:
                 trail.arrive(page)
@@ -294,15 +398,7 @@ class Mind:
             hints += trail.note(page)
             wanted += " " + " ".join(w for near in sounds.values() for w in near)
             tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
-            for longest in (LONGEST, 2200, 1500, 800):           # less of the page if everything together would be too long
-                fits = shortened(items, wanted, longest)
-                screen = shown(fits, area) or "(nothing readable; use look)"
-                if tabs:
-                    screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
-                prompt = self.prompt(ctx, meanwhile, did, hints, title, screen)
-                if size(ASK + prompt) <= CONTEXT - 500:          # room for the answer
-                    break
-            items = fits
+            items, prompt = self._fitting(ctx, meanwhile, did, hints, title, items, tabs, area, wanted)
             try:
                 move = self._next(prompt)
             except RequestCancelledError:

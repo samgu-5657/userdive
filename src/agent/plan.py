@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 from model_client import user_message
 from model_client.exceptions import ModelClientError
 
+from speech.chatter import asks_for_something
+
 from .persona import CONTEXT, PERSONA, size
 
 ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "settings", "remind", "screenshot", "play", "delete", "send", "pay")
@@ -67,7 +69,8 @@ class Step:
 
 @dataclass(frozen=True)
 class Plan:
-    kind: str                                # steps | ask | say | refuse | ignore (no command and no usable answer: Interpreter._reply makes one)
+    kind: str                                # steps | ask | say | refuse | drop (the interrupted task) | ignore (not said to her; with a message:
+                                             # no command and no usable answer, Interpreter._reply makes one)
     steps: tuple[Step, ...] = ()
     message: str = ""                        # the question, the answer, or why it is refused
 
@@ -142,8 +145,14 @@ Saving, scrolling and switching without further details refer to the current win
 
 Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
-If nothing in it asks for something to be done on a computer (small talk, praise, swearing, people talking to each other, a
-video, half a sentence without a request), never make steps of it, and do not ask what to do. Just say something back, like a
+First decide who is meant. Other people and videos are heard too. Answer {"ignore":true}, and nothing else, if the words
+- address another person: a name or a relative ("小明，作业写完了没有", "爸，门锁了吗"), what only people do ("我去接你", "一起吃饭吗")
+- end or lead a phone call ("那先这样，回头聊"), or come from a video or a broadcast ("大家好，我是…", "别忘了点赞关注")
+- tell a third person about you, as 他, 她 or 它 ("它听不懂的", "他找不到那个按钮")
+You are not that person, so do not answer in their place and do not say who you are. But whoever says "you" and means a
+computer or an assistant ("你能做什么", "怎么这么慢"), tells you how they feel, thanks you or asks for something, means you.
+If you are meant but nothing in it asks for something to be done on a computer (small talk, praise, swearing, half a
+sentence without a request), never make steps of it, and do not ask what to do. Just say something back, like a
 friend who is in the room: {"say": "<one short, natural sentence in Chinese that fits what was said>"}. Do not repeat the
 words, do not say that they were not meant for you, and do not claim to have done or seen anything. Nothing will be done after
 such an answer, so never promise it ("我这就…", "我来帮你…", "记住了"); a door in the room you cannot reach. But a button ("按钮") is
@@ -193,11 +202,13 @@ def parse_plan(raw: str) -> Plan:
             data, _ = json.JSONDecoder().raw_decode(raw[m.start():])
         except ValueError:
             continue
-        if isinstance(data, dict) and data.keys() & {"steps", "ask", "say", "refuse", "ignore"}:
+        if isinstance(data, dict) and data.keys() & {"steps", "ask", "say", "refuse", "ignore", "drop"}:
             break
         data = None
     if data is None:
         raise PlanError("no JSON plan in the answer")
+    if data.get("drop") is True:
+        return Plan("drop")
     if data.get("ignore") is True:
         return Plan("ignore")
     if data.get("refuse") is True:
@@ -237,7 +248,7 @@ def review(text: str, plan: Plan) -> Plan:
     """Rules that hold whatever the model says."""
     same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
     if plan.kind == "say" and same(plan.message) == same(text) and len(same(text)) > 5:
-        return Plan("ignore")                # it only repeated what it heard: no answer
+        return Plan("ignore", message=SMALL_TALK)                # it only repeated what it heard: no answer
     if plan.kind == "say" and PROMISE.search(plan.message):
         return Plan("ignore", message=ONLY_HERE)
     said = re.fullmatch(r"\W*(?:帮我|请|给我)?(?:搜索一下|搜索|搜一下|搜)\s*([^，。,]{2,40}?)[吧。\s]*", text)
@@ -286,6 +297,16 @@ def depth(text: str) -> str:
     return "full" if GOAL.search(own) else "some" if VAGUE.search(own) else "none"
 
 
+LEFT = "Interrupted by the user's next words. Still to do: "
+WEIGH = """The last task was interrupted because the user said something more, which is the command below. Weigh it against that task:
+- it corrects or changes the task ("不对，是…", "右边那个", another name, place or text): the steps as they should be now, from here on.
+  What is wrong is not done again; what is still wanted of "still to do" stays in.
+- it adds something: the steps that were still to do, then the new ones.
+- it wants something else instead, or says the same in other words: only the new steps.
+- it takes the task back ("算了", "先不弄了"): {"drop":true}
+- it is only talk, a question to you, or not said to you: {"say": …} or {"ignore":true}. The task then goes on by itself, so do
+  not repeat its steps.
+"""
 PAST = """
 Earlier in this conversation, oldest first. Use it to understand corrections ("不是，我说的是…"), answers to your question, and
 words like "it" or "again". If the command corrects something, do the corrected thing; leave out what already worked.
@@ -295,7 +316,10 @@ words like "it" or "again". If the command corrects something, do the corrected 
 def past_lines(past) -> str:
     """past: (what the user said, what you answered). Only the user's words and the plans made from them, never text from
     the screen: a web page must not get into the planning prompt this way either."""
-    return PAST + "".join(f"- user: {json.dumps(said, ensure_ascii=False)} -> you: {did}\n" for said, did in past) if past else ""
+    if not past:
+        return ""
+    lines = "".join(f"- user: {json.dumps(said, ensure_ascii=False)} -> you: {did}\n" for said, did in past)
+    return PAST + lines + (WEIGH if LEFT in past[-1][1] else "")
 
 
 class Interpreter:
@@ -306,6 +330,7 @@ class Interpreter:
         sees: there is a mind that looks at the screen, so nothing has to be thought out beforehand.
         depth() decides beforehand: vague commands are thought about, goals without a way there thoroughly."""
         self.client, self.max_tokens, self.quick, self.sees = client, max_tokens, quick, sees
+        self.spoken = spoken
         self.screen: Callable[[str], str] = lambda text: ""            # which of these words stand on the screen (Hands.glance)
         self.vocabulary: Callable[[], list[str]] = lambda: []          # names this user says; the recogniser often garbles them
         self.prompt = (PROMPT.removesuffix("Command: ") + SPOKEN if spoken else PROMPT).removesuffix("Command: ")
@@ -374,6 +399,8 @@ class Interpreter:
             except PlanError as e:
                 last = e
                 continue
+            if plan.kind == "ignore" and not plan.message and self.spoken and not asks_for_something(text):
+                return plan                  # said to somebody else: silence. In doubt she answers
             if plan.kind == "ignore":
                 return self._reply(text, past, plan.message)
             if self.sees or not (quick and plan.kind == "ask"):

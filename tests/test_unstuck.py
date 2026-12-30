@@ -266,3 +266,54 @@ def test_a_crash_says_in_the_log_where_it_happened(talk):  # noqa: F811
     until(lambda: any(k == "crash" for k, _ in talk.shown))
     assert "ValueError: broken" in next(x for k, x in talk.shown if k == "crash")
     until(lambda: any("出错了，已停下" in x for x in talk.results()))
+
+
+# ------------------------------------------------------------------ new words are weighed against the running task
+def leaves(r, answer_after=0.05):
+    """The user says something else while the model still looks for the button."""
+    said = []
+    t = time.monotonic()
+    r.agent.something_else = lambda: not said and time.monotonic() - t > answer_after
+    return said
+
+
+def test_new_words_interrupt_the_search_and_the_planner_learns_what_was_open(stuck):
+    r = stuck(Limits(), steps(("click", {"target": "刷新"})))
+    said, t = leaves(r), time.monotonic()
+    out = r.agent.run("点铃铛图标")
+    assert out.status == "aside" and time.monotonic() - t < 1 and not clicks(r.env)
+    said.append(1)
+    out = r.agent.run("不对，点刷新")
+    asked = r.model.asked[-1]
+    assert out.status in ("done", "unsure") and clicks(r.env) and "Still to do: [[\"click\", \"铃铛图标\"]]" in asked and "Weigh it against that task" in asked
+    r.agent.past.append(("x", "y"))
+    from agent.plan import past_lines
+    assert "Weigh it" not in past_lines(r.agent.past)                 # only for the words right after
+
+
+@pytest.mark.parametrize("answer,goes_on", [({"say": "马上就好"}, True), ({"ignore": True}, True), ({"drop": True}, False)])
+def test_talk_leaves_the_task_as_it_was_and_dropping_ends_it(stuck, answer, goes_on):
+    r = stuck(Limits(), answer, {"say": "马上就好"})
+    said = leaves(r)
+    assert r.agent.run("点铃铛图标").status == "aside"
+    said.append(1)
+    out = r.agent.run("还没好吗")
+    assert out.goes_on is goes_on and (r.agent.rest is not None) is goes_on and out.status == "done"
+    if goes_on:
+        r.hands.locator.grounder = None
+        r.agent.resume()
+        assert r.agent.past[-1][0] == "点铃铛图标" and "Still to do" not in r.agent.past[-1][1]
+
+
+def test_somebody_who_keeps_talking_cannot_keep_a_task_from_being_done(stuck):
+    r = stuck(Limits(step_seconds=0.3, patience=0.2, asides=2))
+    r.agent.something_else = lambda: True
+    assert [r.agent.run("点铃铛图标").status] + [r.agent.resume().status for _ in range(2)] == ["aside", "aside", "failed"]
+
+
+def test_what_is_said_to_somebody_else_is_not_answered(rig):  # noqa: F811
+    from agent import Interpreter
+    from test_agent import FakeModel
+    she = lambda *a: Interpreter(FakeModel(*a), spoken=True)  # noqa: E731
+    assert she({"ignore": True}).interpret("半夜谁吃饭呀").kind == "ignore"
+    assert she({"ignore": True}, {"say": "没找到呀"}).interpret("你点击一下选购呀").kind == "say"       # names an action: never passed over in silence

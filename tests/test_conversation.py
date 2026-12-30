@@ -413,20 +413,31 @@ def test_go_on_said_aloud_takes_up_the_paused_task(talk):
 
 
 def test_its_own_voice_is_not_taken_for_a_command(talk):
-    until_when = [time.monotonic() + 3600]
-    talk.c._heard_itself = lambda at: at < until_when[0]
+    reads, hushed = ["已经关闭浏览器啦，还要做什么吗？"], []
+    talk.c._saying, talk.c._hush = lambda at: reads[0], lambda: hushed.append(1)
     talk.c.toggle()
-    until(lambda: talk.c.ears.resets == 1)                           # opening the microphone starts afresh
-    before = 1
-    talk.c.ears.script = [[Heard("sentence", "关闭浏览器")]]
-    talk.source.take(np.zeros((800, 1), np.float32))
-    talk.source.take(np.zeros((800, 1), np.float32))
-    until(lambda: talk.c._sound.empty())
+    talk.say("已经关闭浏览器啦")
+    talk.say("还要做什么嘛", kind="partial")
+    reads[0] = ""
+    talk.say("还要做什么嘛")                                          # written down late, after she had ended
     time.sleep(0.03)
-    assert talk.done == [] and talk.c.ears.script and talk.c.ears.resets == before + 1
-    until_when[0] = 0
-    talk.source.take(np.zeros((800, 1), np.float32))
-    until(lambda: talk.done == ["关闭浏览器"])
+    assert talk.done == [] and not hushed and not [x for k, x in talk.shown if k in ("said", "hearing")]
+
+
+def test_whoever_speaks_while_she_reads_is_heard_and_silences_her(talk):
+    reads, hushed = ["哈哈，别急呀，我正在找呢。"], []
+    talk.c._saying, talk.c._hush = lambda at: reads[0], lambda: (hushed.append(1), reads.__setitem__(0, ""))
+    talk.c.toggle()
+    talk.say("哈哈别急呀打开记事本", kind="partial")
+    assert hushed == [1] and talk.shown[-1] == ("hearing", "打开记事本")
+    talk.say("哈哈别急呀打开记事本")
+    until(lambda: talk.done == ["打开记事本"])
+    reads[0] = "今天天气很好，适合出门。"
+    talk.say("别说了")
+    reads[0] = "今天天气很好，适合出门。"
+    talk.say("停止", kind="keyword")
+    time.sleep(0.03)
+    assert hushed == [1, 1, 1] and talk.done == ["打开记事本"]
 
 
 @pytest.mark.parametrize("text", ["再读一遍", "把结果读出来", "结果念给我听", "请再念一遍吧"])
@@ -493,3 +504,99 @@ def test_what_is_said_while_it_looks_goes_to_the_running_task(talk):
     talk.gate.set()
     until(lambda: talk.done == ["第一件", "打开浏览器"])
     talk.agent = None
+
+
+# ------------------------------------------------------------------ neither deaf nor too eager
+def test_what_was_said_just_before_the_key_still_counts(talk):
+    talk.c.ears.finish = lambda: [Heard("sentence", "打开记事本")]
+    talk.c.toggle()
+    talk.say("打开记事", kind="partial")
+    talk.c.toggle()
+    until(lambda: talk.done == ["打开记事本"])
+    talk.c.toggle()
+    talk.c.toggle()                                                  # nothing was being said this time
+    until(lambda: talk.c._sound.empty())
+    time.sleep(0.03)
+    assert talk.done == ["打开记事本"]
+
+
+def test_a_sentence_is_closed_soon_after_the_last_word(talk):
+    talk.c.ears.finish = lambda: [Heard("sentence", "打开记事本")]
+    talk.c.toggle()
+    talk.c.ears.script = [[Heard("partial", "打开记事")]] + [[]] * 30
+    for level in [0.05] + [0.0005] * 30:                             # 50 ms each
+        talk.source.take(np.full((800, 1), level, np.float32))
+    until(lambda: talk.done == ["打开记事本"] and not talk.c.ears.script)
+
+
+def test_the_two_halves_of_a_sentence_come_together(talk):
+    talk.c.toggle()
+    talk.say("帮我把")
+    talk.say("记事本打开")
+    until(lambda: talk.done == ["帮我把 记事本打开"])
+
+
+@pytest.mark.parametrize("text", ["我", "嗯嗯", "Okay", "对对"])
+def test_a_filler_is_passed_over_but_may_be_an_answer(talk, text):
+    talk.c.toggle()
+    talk.answers["放点音乐"] = TaskResult("done", "要不要我放点轻音乐？")
+    talk.say(text)
+    talk.say("放点音乐")
+    until(lambda: talk.done == ["放点音乐"] and not talk.c.busy)
+    talk.say("好的")
+    until(lambda: talk.done == ["放点音乐", "好的"])
+
+
+def test_a_faint_voice_is_somebody_else_unless_it_asks_for_something(talk):
+    talk.c.toggle()
+    talk.c._usual.extend([0.02, 0.03, 0.02])
+
+    def faint(text):
+        talk.c.ears.script.append([Heard("sentence", text)])
+        talk.source.take(np.full((800, 1), 0.002, np.float32))
+        until(lambda: not talk.c.ears.script)
+    faint("半夜谁敢吃这个")
+    faint("打开记事本")
+    until(lambda: talk.done == ["打开记事本"])
+    assert ("passed", "声音很远：半夜谁敢吃这个") in talk.shown
+
+
+def test_taking_it_back_ends_the_running_task(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("第一件")                                                # out of impatience: it is being done
+    talk.say("算了，不用了")
+    talk.idle()
+    time.sleep(0.03)
+    assert talk.safety.log[0] == SafetyState.STOPPED.value and talk.done == ["第一件"]
+
+
+def test_only_what_does_not_say_it_can_wait_may_change_the_running_task(talk):
+    talk.c.toggle()
+    talk.gate.clear()
+    talk.say("第一件")
+    until(lambda: talk.c.busy)
+    talk.say("然后保存")
+    assert not talk.c.something_else() and talk.c.waits_for_its_turn()
+    talk.say("不对，点右边那个")
+    assert talk.c.something_else()
+
+
+def test_after_words_that_changed_nothing_the_task_goes_on_by_itself(talk):
+    order = []
+
+    def run(text):
+        order.append(text)
+        if text == "点选购":
+            until(lambda: talk.c.something_else())
+            return TaskResult("aside", "你又说了别的")
+        return TaskResult("done", "快好了", goes_on=True)
+    talk.c.agent.run, talk.c.agent.resume = run, lambda: (order.append("resume"), TaskResult("done", "完成"))[1]
+    talk.c.toggle()
+    talk.say("点选购")
+    until(lambda: talk.c.busy)
+    talk.say("那个按钮在哪里")
+    until(lambda: order == ["点选购", "那个按钮在哪里", "resume"] and not talk.c.busy)
+    assert talk.results() == ["快好了", "完成"] and talk.shown.count(("doing", "点选购")) == 1

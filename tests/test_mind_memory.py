@@ -127,9 +127,9 @@ def test_a_stop_ends_it_and_a_question_is_passed_on(thinking):
 
 
 def test_a_failed_step_is_worked_out_by_looking(thinking):
-    r = thinking(["继续学习"], json.dumps(steps(("click", {"target": "开始按钮"})), ensure_ascii=False), *moves(["click", 1], ["done", "开始了"]))
+    r = thinking(["继续学习"], json.dumps(steps(("click", {"target": "开始按钮"})), ensure_ascii=False), *moves(["fail", "没有"], ["click", 1], ["done", "开始了"]))
     out = r.agent.run("点开始按钮")
-    assert out.status == "unsure" and clicks(r.env) and "点击“开始按钮” -> did not work" in r.model.asked[1] and "点开始按钮" in r.model.asked[1]
+    assert out.status == "unsure" and clicks(r.env) and "点击“开始按钮” -> did not work" in r.model.asked[-2] and "点开始按钮" in r.model.asked[-2]
     r = thinking(["继续学习"], json.dumps(steps(("copy_text", {"target": "时间"}), ("open_app", {"app": "记事本"}), ("type_text", {"text": "{copied}"}))))
     assert r.agent.run("抄时间到记事本").status == "failed" and len(r.model.asked) == 1        # it could not write the note
 

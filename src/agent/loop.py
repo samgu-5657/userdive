@@ -6,15 +6,15 @@ import threading
 import time
 from collections import deque
 from concurrent.futures import Future
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from executor.safety import SafetyState
 from model_client.exceptions import ModelClientError, RequestCancelledError
 
-from .hands import Hands, Outcome
+from .hands import ASIDE, Hands, Outcome
 from .mind import Context
-from .plan import MAX_STEPS, Plan, PlanError, Step
+from .plan import LEFT, MAX_STEPS, Plan, PlanError, Step
 from .sounds import digits
 from .stopping import quick_command
 
@@ -25,16 +25,18 @@ class Limits:
     seconds: float = 300.0
     tries: int = 2                           # per step, and only while nothing was changed
     step_seconds: float = 25.0               # so long one step, or one move of the mind, may search and think
+    asides: int = 3                          # so often new words may interrupt one task before it is finished first
     patience: float = 12.0                   # so long, if the user has already said what to do next
 
 
 @dataclass(frozen=True)
 class TaskResult:
-    status: str                              # done | unsure | failed | stopped | ask | refused | ignored
+    status: str                              # done | unsure | failed | stopped | ask | refused | ignored | aside (left for the user's next words)
     message: str
     log: list[tuple[str, str, str]] = field(default_factory=list)      # step, status, message
     seconds: float = 0.0
     told: str = ""                           # the answer itself, if the user asked for one
+    goes_on: bool = False                    # these words changed nothing: call resume() for the task they interrupted
 
 
 @dataclass(frozen=True)
@@ -59,7 +61,11 @@ class Agent:
         if hands is not None:
             hands.context = self.context
         self.next_waits: Callable[[], bool] = lambda: False            # another command has been given meanwhile
+        self.something_else: Callable[[], bool] = lambda: False        # and it may change the running one
+        self._asides = 0                     # how often the running task has been left for new words
+        self._words = ""                     # the command of the running task
         if hands is not None:
+            hands.something_else = self._leave_it
             hands.next_waits = lambda: self.next_waits()
             hands.step_s, hands.patience_s = limits.step_seconds, limits.patience
         self.rest: Rest | None = None        # set when a task was paused or taken over, for resume()
@@ -71,8 +77,12 @@ class Agent:
         the screen anyway, also the result in words."""
         ended = {"done": "worked", "unsure": "seems done, the user has not confirmed it", "stopped": "not finished, stopped by the user",
                  "ask": "not finished, waiting for the user's answer or for them to sign in"}.get(result.status, "not finished, did not work")
-        if plan.kind == "steps":
-            did = json.dumps([[s.intent, *s.slots.values()] for s in plan.steps], ensure_ascii=False) + " " + ended
+        said = lambda steps: json.dumps([[s.intent, *s.slots.values()] for s in steps], ensure_ascii=False)  # noqa: E731
+        if result.status == "aside" and self.rest:
+            ended = "not finished"
+            did = f"{said(self.rest.steps[:self.rest.at])} done. {LEFT}{said(self.rest.steps[self.rest.at:])}"
+        elif plan.kind == "steps":
+            did = said(plan.steps) + " " + ended
         elif plan.kind in ("ask", "say"):
             did = f"{'asked' if plan.kind == 'ask' else 'said'} {json.dumps(plan.message, ensure_ascii=False)}"
         else:
@@ -88,6 +98,11 @@ class Agent:
             return False
         self.context.news.append(digits(text))
         return True
+
+    def _leave_it(self) -> bool:
+        """New words have come that may change the running task: look at them before doing more of it. Not without end:
+        somebody who keeps talking must not keep it from ever being finished."""
+        return self._asides < self.limits.asides and self.something_else()
 
     def unread(self) -> list[str]:
         """What was said too late for the task that has just ended: these are new commands."""
@@ -146,6 +161,7 @@ class Agent:
     def run(self, text: str, typed: bool = False) -> TaskResult:
         t0 = time.monotonic()
         text = text if typed else digits(text)
+        left = self.rest if self.past and LEFT in self.past[-1][1] else None      # interrupted by these very words
         self.rest = None                     # a new command replaces what was left of the old one
         said = self.interrupt(text)
         if said is not None:
@@ -159,8 +175,14 @@ class Agent:
         else:
             self.on_status("理解指令", "running")
             plan = self.understand(text, typed)
+        if left and (isinstance(plan, TaskResult) or plan.kind in ("say", "ignore", "refuse")):      # no change of the task
+            self.rest = left
+            if isinstance(plan, TaskResult):
+                return replace(plan, goes_on=True)
+            return replace(self._act(plan, t0), goes_on=True)
         if isinstance(plan, TaskResult):
             return plan
+        self._asides, self._words = self._asides if left else 0, text
         c = self.context
         c.words, c.story, c.done = text, list(self.story), []
         c.names = self.memory.vocabulary() if self.memory else []
@@ -183,6 +205,8 @@ class Agent:
     def _act(self, plan: Plan, t0: float) -> TaskResult:
         if plan.kind == "say":
             return TaskResult("done", plan.message, told=plan.message)
+        if plan.kind == "drop":
+            return TaskResult("done", "好，不做了")
         if plan.kind != "steps":
             return TaskResult({"ask": "ask", "ignore": "ignored"}.get(plan.kind, "refused"), plan.message)
         if len(plan.steps) > self.limits.steps:
@@ -202,7 +226,12 @@ class Agent:
         rest, self.rest = self.rest, None
         if rest is None:
             return TaskResult("refused", "没有停在一半的任务")
-        return self._carry_out(rest.steps, rest.at, list(rest.log), time.monotonic())
+        result = self._carry_out(rest.steps, rest.at, list(rest.log), time.monotonic())
+        if self.past and LEFT in self.past[-1][1]:       # it had been interrupted: now it is known how it ended
+            self.past.pop()
+            self.story.pop()
+            self._remember(self._words, Plan("steps", rest.steps), result)
+        return result
 
     def _keep(self, steps, at: int, log) -> None:
         if self.ctl.safety.state is not SafetyState.STOPPED and at < len(steps):         # a stop is a stop
@@ -223,10 +252,18 @@ class Agent:
                     return end("stopped", f"{why}，停在{where}")
                 if time.monotonic() - t0 > self.limits.seconds:
                     return end("failed", f"超过 {self.limits.seconds:.0f} 秒，停在{where}")
+                if self._leave_it():
+                    self._keep(steps, i - 1, log)
+                    self._asides += 1
+                    return end("aside", ASIDE)
                 self.on_status(where, "running")
                 if step.intent == "see":
                     self.context.done = [f"{what} -> {'worked' if status == 'done' else 'nothing changed' if status == 'unsure' else status}" for what, status, _ in log]
                 out = self._do(step, steps[i:])
+                if out.status == "failed" and self.hands.gave_up == ASIDE and self._halted() is None:
+                    self._keep(steps, i - 1, log)
+                    self._asides += 1
+                    return end("aside", ASIDE)
                 if out.status != "failed" or not out.retry or attempt == self.limits.tries:
                     break
                 time.sleep(0.5)
@@ -262,7 +299,7 @@ class Agent:
         note = any(s.intent in ("open_app", "save") or (s.intent == "type_text" and "target" not in s.slots) for s in coming)
         on_screen = step.intent in ("click", "copy_text", "press") or (step.intent == "type_text" and "target" in step.slots)
         return self.hands.mind is not None and on_screen and not note and not self.hands.gave_up and self._halted() is None and not out.message.startswith("已") \
-            and "没有同意" not in out.message and "模型不可用" not in out.message
+            and "没有同意" not in out.message and "请你自己来" not in out.message and "模型不可用" not in out.message
 
     def _think(self, log) -> Outcome:
         try:

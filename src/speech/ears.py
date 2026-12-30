@@ -12,7 +12,9 @@ from pathlib import Path
 import numpy as np
 
 RATE = 16000
-PAUSE_S = 0.8                            # so long a silence ends a sentence
+PAUSE_S = 0.8                            # so long a silence ends a sentence for the recogniser. It counts late: 1.7 s after the last
+                                         # word (measured), so Conversation closes a sentence itself, with finish()
+TAIL_S = 0.7                             # silence the recogniser needs behind the last word before it writes it down
 # Units of the keyword model: initial, final with tone @ what is reported. "停" alone would also fire on "停车".
 STOP_WORDS = """t íng zh ǐ @停止
 t íng x ià @停下
@@ -54,6 +56,15 @@ class Ears:
     def reset(self) -> None:
         """Forget everything heard so far."""
         self._a, self._k, self._last = self._asr.create_stream(), self._kws.create_stream(), ""
+
+    def finish(self) -> list[Heard]:
+        """The sentence is over, whatever the recogniser thinks: write down the last word and begin a new one."""
+        self._a.accept_waveform(RATE, np.zeros(int(TAIL_S * RATE), np.float32))
+        while self._asr.is_ready(self._a):
+            self._asr.decode_stream(self._a)
+        text = self._asr.get_result(self._a).strip()
+        self._a, self._last = self._asr.create_stream(), ""
+        return [Heard("sentence", text)] if text else []
 
     def feed(self, samples: np.ndarray) -> list[Heard]:
         """16 kHz mono float32, any length."""

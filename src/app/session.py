@@ -99,7 +99,7 @@ def own_range(ctl):
 
 class Session:
     def __init__(self, settings: Settings, *, live: bool, looking: VisionOptions, show: Callable[[str, str], None],
-                 confirm: Callable[[str, str, str], bool], memory: Memory | None = None, remind: Callable | None = None, heard_itself: Callable[[float], bool] = lambda at: False):
+                 confirm: Callable[[str, str, str], bool], memory: Memory | None = None, remind: Callable | None = None, saying: Callable[[float], str] = lambda at: "", hush: Callable[[], None] = lambda: None):
         """Takes a second or two; raises CannotStart. live=False: only plans are shown, whatever is said or typed."""
         self.live, self.voice_problem, self.key_problem = live, "", ""
         self._show, self._acting = show, False
@@ -149,7 +149,7 @@ class Session:
             if live:
                 self.ctl.enable_live()
             self.talk = Conversation(agent if live else PlanOnly(agent), self.ctl, ears, source, source.sample_rate, show=show,
-                                     hands_off=hands_off if live else lambda: None, heard_itself=heard_itself)
+                                     hands_off=hands_off if live else lambda: None, saying=saying, hush=hush)
             if not self.voice_problem:
                 self._keys = HotkeyListener([(settings.talk_key, self.talk.toggle)])
                 self._keys.start()

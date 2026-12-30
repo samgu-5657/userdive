@@ -47,7 +47,7 @@ class Voice:
     def __init__(self): self.read, self.speaking, self.problem = [], False, ""
     def say(self, text, rate): self.read.append(text)
     def hush(self): self.speaking = False
-    def heard_itself(self, at): return False
+    def saying(self, at): return ""
     def close(self): pass
 
 

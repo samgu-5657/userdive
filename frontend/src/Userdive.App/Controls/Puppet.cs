@@ -78,7 +78,11 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
                     "ear_l" => 1 - Math.Clamp(-pose.Look.X * 2.2f - 0.15f, 0, 1),                    // the far ear goes behind her cheek
                     _ => 1,
                 };
-                if (seen_ > 0.01f) Draw(canvas, "parts/" + layer, area, seen_, layer);
+                if (seen_ <= 0.01f) continue;
+                Draw(canvas, "parts/" + layer, area, seen_, layer);
+                // the same layer as it was painted for her turned head: the further she turns, the more of it
+                var turned = Math.Clamp((MathF.Abs(pose.Look.X) - 0.15f) / 0.6f, 0, 1);
+                if (turned > 0.01f) Draw(canvas, "parts/" + layer, area, seen_ * turned * turned * (3 - 2 * turned), layer, SKBlendMode.SrcOver, pose.Look.X < 0 ? "turned_l" : "turned_r");
             }
             if (fades)
             {
@@ -256,9 +260,10 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
 
     private static bool Has(string mood) => Array.IndexOf(Wardrobe.Moods, mood) >= 0;
 
-    private void Draw(SKCanvas canvas, string name, Rect area, float opacity, string layer = "head", SKBlendMode blend = SKBlendMode.SrcOver)
+    private void Draw(SKCanvas canvas, string name, Rect area, float opacity, string layer = "head", SKBlendMode blend = SKBlendMode.SrcOver, string kind = "fine")
     {
-        var large = _rig is not null && name.StartsWith("parts/", StringComparison.Ordinal) ? Wardrobe.Fine(worn, name[6..]) : null;
+        var large = _rig is not null && name.StartsWith("parts/", StringComparison.Ordinal) ? Wardrobe.Fine(worn, name[6..], kind) : null;
+        if (large is null && kind != "fine") return;
         var picture = large ?? Wardrobe.Picture(worn, name);
         var finer = large is null ? 1f : large.Width / (float)area.Width;
         var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X), Lines(area.Y, area.Bottom, worn.FaceAt.Y));

@@ -417,6 +417,19 @@ public class FigureTests
                 Pictures.Shoot(window, $"turns/{name}");
                 var held = rig.Bones.Hold(pose);
                 string At(string layer, SKPoint p) { var q = rig.Move(layer, p, held); return FormattableString.Invariant($"{(q.X - 215) * 2.56:0.0} {(q.Y - 7) * 2.56:0.0}"); }
+                if (all && i is 1 or 60 && Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is { Length: > 0 } maps)
+                {
+                    // where every pixel of every layer has gone to, so that what was painted can be brought back to its layer
+                    using var file = new BinaryWriter(File.Create(Path.Combine(maps, "turns", $"map_{name}.bin")));
+                    foreach (var (layer, box) in rig.Layers)
+                        for (var y = box.Top; y < box.Bottom; y++)
+                            for (var x = box.Left; x < box.Right; x++)
+                            {
+                                var to = rig.Move(layer, new(x + 0.5f, y + 0.5f), held);
+                                file.Write((to.X - 215) * 2.56f);
+                                file.Write((to.Y - 7) * 2.56f);
+                            }
+                }
                 places.Add($"{name} {At("white_l", rig.LeftEye.At)} {At("white_r", rig.RightEye.At)} {At("shell", new(458, 144))} {At("flower", new(488, 150))} {held.Look.X:0.000}");
             }
         }
@@ -459,5 +472,21 @@ public class FigureTests
         window.Show();
         Pictures.Shoot(window, "Turning");
         window.Close();
+    }
+
+    /// <summary>What a scene asks for also happens: whoever writes a wink into a beat sees a wink.</summary>
+    [AvaloniaFact]
+    public void Every_wish_of_a_beat_reaches_her()
+    {
+        Pose After(Beat beat) { var motion = new Motion(); motion.Step(0.9, beat); return motion.Pose(0, 0, 0, 0, 0, 0, -1); }
+        Beat still = new(1, default, 0, 0, 0);
+        Assert.True(After(still with { Wink = 1 }).Wink > 0.9f && After(still with { Wink = -1 }).Wink < -0.9f);
+        Assert.True(After(still with { Laugh = true }).Laugh > 0.9f);
+        Assert.True(After(still with { Shut = 1 }).Blink > 0.9f);
+        Assert.True(After(still with { Body = 1 }).Body.X > 0.7f);
+        Assert.True(After(still with { Lean = 0.04 }).Lean > 0.02f);
+        Assert.True(After(still with { Tilt = 0.2 }).Tilt > 0.15f);
+        Assert.True(After(still with { Head = new(1, 0) }).Look.X > 0.7f);
+        Assert.True(After(still with { Wave = true }).Raise > 0.9f);
     }
 }

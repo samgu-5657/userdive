@@ -114,7 +114,8 @@ internal sealed class Motion
         return new Pose((float)now, life, new((float)look.X, (float)(look.Y + _dip * 0.16)),
             new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.2, 1.2)), (float)(_tilt + tilt * 0.6 + lean), (float)hop, (float)Math.Max(Math.Max(blink, _shut), Figure.Lid(_blinkFor)), (float)Math.Min(1, talk))
         {
-            Gaze = new((float)Math.Clamp(_eyes.X * 1.15 - _head.X * 0.8, -1, 1), (float)Math.Clamp(_eyes.Y - _head.Y * 0.6, -1, 1)),      // the eyes are there first; once the head has followed they stand nearly straight again Body = new((float)_body, 0), Lean = (float)_lean, Wink = (float)_wink, Laugh = (float)_laugh,
+            // the eyes are there first; once the head has followed they stand nearly straight again
+            Gaze = new((float)Math.Clamp(_eyes.X * 1.15 - _head.X * 0.8, -1, 1), (float)Math.Clamp(_eyes.Y - _head.Y * 0.6, -1, 1)), Body = new((float)_body, 0), Lean = (float)_lean, Wink = (float)_wink, Laugh = (float)_laugh,
             Arm = (float)wave.Arm, Hand = (float)wave.Hand, Raise = (float)wave.Raise,
         };
     }

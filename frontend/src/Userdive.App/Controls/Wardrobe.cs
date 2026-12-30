@@ -93,11 +93,11 @@ public static class Wardrobe
     }
 
     /// <summary>A layer that also exists six times as large, for what everybody looks at: her eyes. null: there is only the usual one.</summary>
-    internal static SKImage? Fine(Outfit outfit, string name)
+    internal static SKImage? Fine(Outfit outfit, string name, string kind = "fine")
     {
-        var path = $"{outfit.Id}/fine/{name}";
+        var path = $"{outfit.Id}/{kind}/{name}";
         lock (Reading) if (Coarse.Contains(path)) return null;
-        if (AssetLoader.Exists(new Uri($"avares://Userdive.App/Assets/Portrait/{path}.webp"))) return Picture(outfit, "fine/" + name);
+        if (AssetLoader.Exists(new Uri($"avares://Userdive.App/Assets/Portrait/{path}.webp"))) return Picture(outfit, kind + "/" + name);
         lock (Reading) Coarse.Add(path);
         return null;
     }

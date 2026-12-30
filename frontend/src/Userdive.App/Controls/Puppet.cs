@@ -61,28 +61,28 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         {
             // Layers that lie over each other fade together, or the one behind would shine through.
             if (fades) canvas.SaveLayer();
-            var faced = false;
+            bool eye = false, faced = false;
             foreach (var (layer, box) in _rig.Layers)
             {
                 var kind = _rig.KindOf(layer);
-                if (kind is "eye" or "iris") continue;                                                // they come last of all that is on the face
-                if (!faced && kind == "front")
-                {
-                    faced = true;
-                    MoodAndEyes(canvas, _rig);                                                        // the other moods lie on the face and under the fringe
-                }
+                if (eye && kind != "iris") { canvas.Restore(); eye = false; }
+                if (!faced && kind == "front") { Faces(canvas); faced = true; }                    // the other moods lie on the face and under the fringe
                 var area = new Rect(box.Left, box.Top, box.Width, box.Height);
+                if (layer.StartsWith("white_", StringComparison.Ordinal))
+                {
+                    // an iris is seen only where the white of its eye is
+                    var middle = OnScreen(_rig.Move(layer, new(box.MidX, box.MidY), pose));
+                    var reach = (float)(place.Width / cut.Width) * 40;
+                    canvas.SaveLayer(new SKRect(middle.X - reach, middle.Y - reach, middle.X + reach, middle.Y + reach), null);
+                    eye = true;
+                }
                 var seen_ = layer switch
                 {
                     "laugh" => pose.Laugh, "mouth" => 1 - pose.Laugh,
-                    "ear_l" => 1 - Math.Clamp(-pose.Look.X * 2.2f - 0.15f, 0, 1),                    // the far ear goes behind her cheek
+                    "ear_l" => 1 - Math.Clamp(-pose.Tilt * 14 - 0.3f, 0, 1),                         // only a strip of it is drawn: it must not show when the lock leaves her cheek
                     _ => 1,
                 };
-                if (seen_ <= 0.01f) continue;
-                Draw(canvas, "parts/" + layer, area, seen_, layer);
-                // the same layer as it was painted for her turned head: the further she turns, the more of it
-                var turned = Math.Clamp((MathF.Abs(pose.Look.X) - 0.15f) / 0.6f, 0, 1);
-                if (turned > 0.01f) Draw(canvas, "parts/" + layer, area, seen_ * turned * turned * (3 - 2 * turned), layer, SKBlendMode.SrcOver, pose.Look.X < 0 ? "turned_l" : "turned_r");
+                if (seen_ > 0.01f) Draw(canvas, "parts/" + layer, area, seen_, layer, kind == "iris" ? SKBlendMode.SrcATop : SKBlendMode.SrcOver);
             }
             if (fades)
             {
@@ -97,78 +97,12 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         Faces(canvas);
     }
 
-    private static bool IsOpen(string mood) => mood is "off" or "listening" or "thinking" or "acting" or "ask" or "halted";
-
-    /// <summary>
-    /// She has one pair of eyes for every mood in which they are open, so they never change their size or their colour with her mood. Where the picture of
-    /// a mood has eyes of its own, skin is laid over them first. A mood with shut eyes keeps what is drawn.
-    /// </summary>
-    private void MoodAndEyes(SKCanvas canvas, Rig rig)
-    {
-        if (!IsOpen(before) && part < 1 || !IsOpen(look)) Eyes(canvas, rig, 1);                   // they are under the face that comes or goes
-        Mood(canvas);
-        if (!IsOpen(look)) return;
-        var seen = IsOpen(before) ? 1 : part;
-        if (look != "off" || before != "off" && part < 1)
-        {
-            using var round = new SKPath();
-            foreach (var eye in (ReadOnlySpan<SKPoint>)[rig.LeftEye.At, rig.RightEye.At])
-                for (var k = 0; k <= 32; k++)
-                {
-                    var (sin, cos) = MathF.SinCos(k * MathF.Tau / 32);
-                    var at = OnScreen(rig.Move("lash_l", new(eye.X + 23 * cos, eye.Y - 1 + 20 * sin), pose));
-                    if (k == 0) round.MoveTo(at); else round.LineTo(at);
-                }
-            canvas.Save();
-            canvas.ClipPath(round, SKClipOperation.Intersect, true);
-            var box = rig.Layers.First(l => l.Name == "face").Box;
-            Draw(canvas, "parts/face", new Rect(box.Left, box.Top, box.Width, box.Height), seen, "face");
-            canvas.Restore();
-        }
-        Eyes(canvas, rig, seen);
-        Shut(canvas);
-    }
-
-    private void Eyes(SKCanvas canvas, Rig rig, float seen)
-    {
-        var open = false;
-        foreach (var (layer, box) in rig.Layers)
-        {
-            var kind = rig.KindOf(layer);
-            if (kind is not ("eye" or "iris")) continue;
-            if (open && kind != "iris") { canvas.Restore(); open = false; }
-            if (layer.StartsWith("white_", StringComparison.Ordinal))
-            {
-                // an iris is seen only where the white of its eye is
-                var middle = OnScreen(rig.Move(layer, new(box.MidX, box.MidY), pose));
-                var reach = (float)(place.Width / cut.Width) * 40;
-                using var faint = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(255 * seen)) };
-                canvas.SaveLayer(new SKRect(middle.X - reach, middle.Y - reach, middle.X + reach, middle.Y + reach), faint);
-                open = true;
-            }
-            var lid = MathF.Max(pose.Blink, layer.EndsWith("_l", StringComparison.Ordinal) ? -pose.Wink : pose.Wink);
-            var much = layer.StartsWith("lash_", StringComparison.Ordinal) ? seen * (1 - Math.Clamp((lid - 0.04f) / 0.14f, 0, 1)) : 1;       // a falling lid brings its own lashes
-            if (much > 0.01f) Draw(canvas, "parts/" + layer, new Rect(box.Left, box.Top, box.Width, box.Height), much, layer, kind == "iris" ? SKBlendMode.SrcATop : SKBlendMode.SrcOver);
-        }
-        if (open) canvas.Restore();
-    }
-
     private void Faces(SKCanvas canvas)
-    {
-        Mood(canvas);
-        Shut(canvas);
-    }
-
-    private void Mood(SKCanvas canvas)
     {
         // The faces lie on the same net. To go back to "off", which is the picture itself, the old face fades instead.
         bool had = Has(before), has = Has(look);
         if (part < 1 && had) Draw(canvas, before, worn.FaceRect, has ? 1 : 1 - part);
         if (has) Draw(canvas, look, worn.FaceRect, part);
-    }
-
-    private void Shut(SKCanvas canvas)
-    {
         if (pose.Blink > 0 || MathF.Abs(pose.Wink) > 0.02f)
         {
             Lids(canvas);
@@ -260,12 +194,9 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
 
     private static bool Has(string mood) => Array.IndexOf(Wardrobe.Moods, mood) >= 0;
 
-    private void Draw(SKCanvas canvas, string name, Rect area, float opacity, string layer = "head", SKBlendMode blend = SKBlendMode.SrcOver, string kind = "fine")
+    private void Draw(SKCanvas canvas, string name, Rect area, float opacity, string layer = "head", SKBlendMode blend = SKBlendMode.SrcOver)
     {
-        var large = _rig is not null && name.StartsWith("parts/", StringComparison.Ordinal) ? Wardrobe.Fine(worn, name[6..], kind) : null;
-        if (large is null && kind != "fine") return;
-        var picture = large ?? Wardrobe.Picture(worn, name);
-        var finer = large is null ? 1f : large.Width / (float)area.Width;
+        var picture = Wardrobe.Picture(worn, name);
         var (xs, ys) = (Lines(area.X, area.Right, worn.FaceAt.X), Lines(area.Y, area.Bottom, worn.FaceAt.Y));
         int w = xs.Count, h = ys.Count;
         var (points, texture, colors) = (new SKPoint[w * h], new SKPoint[w * h], new SKColor[w * h]);
@@ -278,7 +209,7 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             var to = name.StartsWith("parts/", StringComparison.Ordinal) ? _rig!.Move(layer, at, pose) : Bend(at, whole ? "off" : name);
             var n = j * w + i;
             points[n] = OnScreen(to);
-            texture[n] = new SKPoint((at.X - dx) * finer, (at.Y - dy) * finer);
+            texture[n] = new SKPoint(at.X - dx, at.Y - dy);
             var down = (at.Y - cut.Y) / cut.Height;
             var strength = opacity * (fades && _rig is null ? Math.Clamp((1 - down) / 0.26, 0, 1) : 1);
             colors[n] = SKColors.White.WithAlpha((byte)Math.Round(255 * strength));

@@ -10,8 +10,6 @@
 4. `fill.py`：用 ComfyUI 补画。只垫头发，衣服不能垫 See-through 的整件上衣，不然蝴蝶结会有两个。
 5. `export.py`：合成各层和 `parts.txt`，并报告叠回去和原图差多少。
 6. `blink.py paint`、`lids.py`：画 30 张慢慢眨眼的图，只取眼皮和睫毛。
-7. `eyes.py`：重画一双六倍大的眼睛，两只眼用同一颗眼珠。
-8. `behind.py`：把脸颊和手后面的头发画完整，不留漏缝。
-9. 侧头：测试 `Her_turns_can_be_laid_out`（设 `USERDIVE_TURNS` 和 `USERDIVE_PICTURES`）排出左右各 60 张底稿，`turn.py` 让 ComfyUI 画，`steady.py` 消闪，`bake.py` 贴回各层。
+7. `behind.py`：把脸颊和手后面的头发画完整，不留漏缝。
 
 每一步都要放大看图。最容易出错的地方：手指之间不能有头发，花饰外面不能有头发，眼白上不能留眼珠的轮廓。

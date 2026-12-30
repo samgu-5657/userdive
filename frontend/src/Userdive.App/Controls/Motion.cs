@@ -13,7 +13,7 @@ internal readonly record struct Beat(double Lasts, Vector Head, double Tilt, dou
 internal sealed class Motion
 {
     private Vector _eyes, _aim, _head, _speed, _hair, _hairSpeed;
-    private double _body, _bodySpeed, _tilt, _tiltSpeed, _lean, _leanSpeed, _wink, _shut, _laugh, _dip, _dipSpeed, _hopFor = 9, _waveFor = 9, _blinkFor = 9;
+    private double _body, _bodySpeed, _tilt, _tiltSpeed, _lean, _leanSpeed, _wink, _shut, _laugh, _dip, _dipSpeed, _hopFor = 9, _waveFor = 9;
     private Beat _beat;
 
     public bool IsQuiet => (_speed + _hairSpeed).Length + Math.Abs(_tiltSpeed) * 4 + Math.Abs(_bodySpeed) < 0.5;
@@ -29,10 +29,8 @@ internal sealed class Motion
             _beat = to;
             if (to.Hop) (_hopFor, _hairSpeed) = (0, _hairSpeed + new Vector(0, 7));
             if (to.Wave) _waveFor = 0;
-            // whoever turns far blinks on the way, just after the eyes have jumped
-            if (Math.Abs(to.Head.X - _head.X) > 0.6 && to.Wink == 0 && to.Shut == 0) _blinkFor = -0.10;
         }
-        (_hopFor, _waveFor, _blinkFor) = (_hopFor + seconds, _waveFor + seconds, _blinkFor + seconds);
+        (_hopFor, _waveFor) = (_hopFor + seconds, _waveFor + seconds);
         var eyes = to.Eyes ?? to.Head;
         for (var left = seconds; left > 0; left -= 0.008)
         {
@@ -60,20 +58,20 @@ internal sealed class Motion
         at += speed * d;
     }
 
-    /// <summary>Small scenes for when nobody needs her. Head: -1 to 1 is as far as she turns, down is more than 0.</summary>
+    /// <summary>Small scenes for when nobody needs her. Head: aside only a little, like when she follows the mouse (her owner does not want her to turn it far); down is more than 0. The eyes go all the way, -1 to 1.</summary>
     internal static readonly (string Name, Beat[] Beats)[] Scenes =
     [
-        ("laugh", [new(1.2, new(0.75, 0.1), 0.24, 0.55, 0.030, Laugh: true), new(1.1, new(-0.7, 0.0), -0.22, -0.6, -0.030, "speaking"), new(1.0, new(0.35, 0.15), 0.15, 0.3, 0.012, "speaking")]),
-        ("look at the dress", [new(1.5, new(-0.8, 0.55), -0.08, -1.0, -0.028), new(1.6, new(0.8, 0.5), 0.10, 1.0, 0.030), new(0.8, new(0.1, 0.0), -0.12, 0.1, -0.010, "speaking")]),
-        ("wink", [new(0.7, new(-0.5, -0.1), -0.12, -0.4, -0.018), new(1.4, new(0.6, 0.05), 0.23, 0.6, 0.030, Wink: 1, Laugh: true), new(0.5, new(0.3, 0.0), 0.10, 0.3, 0.010)]),
-        ("think", [new(1.2, new(0.7, -0.7), 0.12, 0.35, 0.015, "thinking"), new(0.8, new(-0.6, -0.4), -0.14, -0.35, -0.018, "thinking"), new(1.0, new(0.0, 0.2), 0.16, 0.2, 0.012, "acting")]),
-        ("nod", [new(0.24, new(0.1, 0.9), 0.02, 0.1, 0.004), new(0.24, new(0.1, -0.35), 0.02, 0.1, 0), new(0.24, new(0.1, 0.8), 0.03, 0.1, 0.004), new(0.24, new(0.1, -0.2), 0.03, 0.1, 0), new(0.8, new(0.2, 0.1), 0.12, 0.2, 0.010, "speaking")]),
-        ("shake the head", [new(0.30, new(-0.8, 0.1), -0.05, -0.25, 0, Eyes: default(Vector)), new(0.30, new(0.8, 0.1), 0.05, 0.25, 0, Eyes: default(Vector)), new(0.30, new(-0.7, 0.1), -0.04, -0.2, 0, Eyes: default(Vector)), new(0.30, new(0.5, 0.1), 0.03, 0.15, 0, Eyes: default(Vector)), new(0.7, new(0, 0), -0.10, 0, -0.006)]),
-        ("shy", [new(0.8, new(-0.75, 0.75), -0.17, -0.7, -0.024, Eyes: new Vector(-0.9, 0.8), Shut: 0.35), new(0.9, new(-0.55, 0.6), -0.20, -0.6, -0.026, Eyes: new Vector(0.8, 0.0), Shut: 0.15), new(0.8, new(-0.75, 0.8), -0.18, -0.7, -0.024, Eyes: new Vector(-0.8, 0.9), Shut: 0.4), new(0.8, new(0.1, 0.1), 0.10, 0.1, 0.006, "speaking")]),
-        ("surprise", [new(0.7, new(0.1, -0.5), -0.04, 0.0, -0.022, "ask", Hop: true), new(0.8, new(0.45, 0.1), 0.17, 0.35, 0.022, "ask"), new(0.8, new(-0.1, 0.05), -0.12, -0.1, -0.012, "speaking")]),
-        ("stretch", [new(1.1, new(-0.2, -0.9), -0.13, -0.35, -0.045, Shut: 1), new(1.0, new(0.3, -0.7), 0.16, 0.4, 0.045, Shut: 1), new(0.35, new(0.1, 0.6), 0.02, 0.1, 0.010, Shut: 0.5), new(0.7, new(0.1, 0.0), 0.08, 0.1, 0.004)]),
-        ("jump for joy", [new(0.75, new(0.4, -0.1), 0.18, 0.35, 0.020, "speaking", Hop: true), new(0.76, new(-0.4, -0.1), -0.18, -0.35, -0.020, "speaking", Hop: true), new(0.9, new(0.2, 0.1), 0.12, 0.2, 0.010, "speaking")]),
-        ("greet", [new(2.0, new(-0.35, 0.0), -0.16, -0.35, -0.018, Wave: true), new(1.0, new(0.2, 0.1), 0.12, 0.2, 0.010, Laugh: true)]),
+        ("laugh", [new(1.2, new(0.26, 0.1), 0.24, 0.55, 0.030, Laugh: true, Eyes: new Vector(0.75, 0.1)), new(1.1, new(-0.24, 0.0), -0.22, -0.6, -0.030, "speaking", Eyes: new Vector(-0.7, 0.0)), new(1.0, new(0.12, 0.15), 0.15, 0.3, 0.012, "speaking", Eyes: new Vector(0.35, 0.15))]),
+        ("look at the dress", [new(1.5, new(-0.28, 0.55), -0.08, -1.0, -0.028, Eyes: new Vector(-0.8, 0.55)), new(1.6, new(0.28, 0.5), 0.10, 1.0, 0.030, Eyes: new Vector(0.8, 0.5)), new(0.8, new(0.03, 0.0), -0.12, 0.1, -0.010, "speaking", Eyes: new Vector(0.1, 0.0))]),
+        ("wink", [new(0.7, new(-0.17, -0.1), -0.12, -0.4, -0.018, Eyes: new Vector(-0.5, -0.1)), new(1.4, new(0.21, 0.05), 0.23, 0.6, 0.030, Wink: 1, Laugh: true, Eyes: new Vector(0.6, 0.05)), new(0.5, new(0.10, 0.0), 0.10, 0.3, 0.010, Eyes: new Vector(0.3, 0.0))]),
+        ("think", [new(1.2, new(0.24, -0.7), 0.12, 0.35, 0.015, "thinking", Eyes: new Vector(0.7, -0.7)), new(0.8, new(-0.21, -0.4), -0.14, -0.35, -0.018, "thinking", Eyes: new Vector(-0.6, -0.4)), new(1.0, new(0, 0.2), 0.16, 0.2, 0.012, "acting", Eyes: new Vector(0.0, 0.2))]),
+        ("nod", [new(0.24, new(0.03, 0.9), 0.02, 0.1, 0.004, Eyes: new Vector(0.1, 0.9)), new(0.24, new(0.03, -0.35), 0.02, 0.1, 0, Eyes: new Vector(0.1, -0.35)), new(0.24, new(0.03, 0.8), 0.03, 0.1, 0.004, Eyes: new Vector(0.1, 0.8)), new(0.24, new(0.03, -0.2), 0.03, 0.1, 0, Eyes: new Vector(0.1, -0.2)), new(0.8, new(0.07, 0.1), 0.12, 0.2, 0.010, "speaking", Eyes: new Vector(0.2, 0.1))]),
+        ("shake the head", [new(0.30, new(-0.28, 0.1), -0.05, -0.25, 0, Eyes: default(Vector)), new(0.30, new(0.28, 0.1), 0.05, 0.25, 0, Eyes: default(Vector)), new(0.30, new(-0.24, 0.1), -0.04, -0.2, 0, Eyes: default(Vector)), new(0.30, new(0.17, 0.1), 0.03, 0.15, 0, Eyes: default(Vector)), new(0.7, new(0, 0), -0.10, 0, -0.006, Eyes: new Vector(0, 0))]),
+        ("shy", [new(0.8, new(-0.26, 0.75), -0.17, -0.7, -0.024, Eyes: new Vector(-0.9, 0.8), Shut: 0.35), new(0.9, new(-0.19, 0.6), -0.20, -0.6, -0.026, Eyes: new Vector(0.8, 0.0), Shut: 0.15), new(0.8, new(-0.26, 0.8), -0.18, -0.7, -0.024, Eyes: new Vector(-0.8, 0.9), Shut: 0.4), new(0.8, new(0.03, 0.1), 0.10, 0.1, 0.006, "speaking", Eyes: new Vector(0.1, 0.1))]),
+        ("surprise", [new(0.7, new(0.03, -0.5), -0.04, 0.0, -0.022, "ask", Hop: true, Eyes: new Vector(0.1, -0.5)), new(0.8, new(0.16, 0.1), 0.17, 0.35, 0.022, "ask", Eyes: new Vector(0.45, 0.1)), new(0.8, new(-0.03, 0.05), -0.12, -0.1, -0.012, "speaking", Eyes: new Vector(-0.1, 0.05))]),
+        ("stretch", [new(1.1, new(-0.07, -0.9), -0.13, -0.35, -0.045, Shut: 1, Eyes: new Vector(-0.2, -0.9)), new(1.0, new(0.10, -0.7), 0.16, 0.4, 0.045, Shut: 1, Eyes: new Vector(0.3, -0.7)), new(0.35, new(0.03, 0.6), 0.02, 0.1, 0.010, Shut: 0.5, Eyes: new Vector(0.1, 0.6)), new(0.7, new(0.03, 0.0), 0.08, 0.1, 0.004, Eyes: new Vector(0.1, 0.0))]),
+        ("jump for joy", [new(0.75, new(0.14, -0.1), 0.18, 0.35, 0.020, "speaking", Hop: true, Eyes: new Vector(0.4, -0.1)), new(0.76, new(-0.14, -0.1), -0.18, -0.35, -0.020, "speaking", Hop: true, Eyes: new Vector(-0.4, -0.1)), new(0.9, new(0.07, 0.1), 0.12, 0.2, 0.010, "speaking", Eyes: new Vector(0.2, 0.1))]),
+        ("greet", [new(2.0, new(-0.12, 0.0), -0.16, -0.35, -0.018, Wave: true, Eyes: new Vector(-0.35, 0.0)), new(1.0, new(0.07, 0.1), 0.12, 0.2, 0.010, Laugh: true, Eyes: new Vector(0.2, 0.1))]),
     ];
 
     /// <summary>Up in the air and down again. t: seconds since she bent her knees.</summary>
@@ -112,10 +110,9 @@ internal sealed class Motion
         var look = _head + new Vector(Drift(now, 1.3) * 0.10, Drift(now, 4.1) * 0.08) * life;
         var lean = -_speed.X * 0.004 + Drift(now, 2.6) * 0.016 * life - wave.Raise * 0.035;     // she leans into the turn, and to the hand she waves with
         return new Pose((float)now, life, new((float)look.X, (float)(look.Y + _dip * 0.16)),
-            new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.2, 1.2)), (float)(_tilt + tilt * 0.6 + lean), (float)hop, (float)Math.Max(Math.Max(blink, _shut), Figure.Lid(_blinkFor)), (float)Math.Min(1, talk))
+            new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.2, 1.2)), (float)(_tilt + tilt * 0.6 + lean), (float)hop, (float)Math.Max(blink, _shut), (float)Math.Min(1, talk))
         {
-            // the eyes are there first; once the head has followed they stand nearly straight again
-            Gaze = new((float)Math.Clamp(_eyes.X * 1.15 - _head.X * 0.8, -1, 1), (float)Math.Clamp(_eyes.Y - _head.Y * 0.6, -1, 1)), Body = new((float)_body, 0), Lean = (float)_lean, Wink = (float)_wink, Laugh = (float)_laugh,
+            Gaze = new((float)Math.Clamp(_eyes.X, -1, 1), (float)Math.Clamp(_eyes.Y, -1, 1)), Body = new((float)_body, 0), Lean = (float)_lean, Wink = (float)_wink, Laugh = (float)_laugh,
             Arm = (float)wave.Arm, Hand = (float)wave.Hand, Raise = (float)wave.Raise,
         };
     }

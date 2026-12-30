@@ -92,18 +92,6 @@ public static class Wardrobe
         }
     }
 
-    /// <summary>A layer that also exists six times as large, for what everybody looks at: her eyes. null: there is only the usual one.</summary>
-    internal static SKImage? Fine(Outfit outfit, string name, string kind = "fine")
-    {
-        var path = $"{outfit.Id}/{kind}/{name}";
-        lock (Reading) if (Coarse.Contains(path)) return null;
-        if (AssetLoader.Exists(new Uri($"avares://Userdive.App/Assets/Portrait/{path}.webp"))) return Picture(outfit, kind + "/" + name);
-        lock (Reading) Coarse.Add(path);
-        return null;
-    }
-
-    private static readonly HashSet<string> Coarse = [];
-
     public static Outfit Find(string? id) => Array.Find(All, o => o.Id == id) ?? All[0];
 
     /// <summary>name: figure, a mood, or small, the bust for a row of thumbnails: seven whole figures at once fill the memory of the

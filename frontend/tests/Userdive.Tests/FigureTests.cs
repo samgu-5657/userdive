@@ -393,87 +393,6 @@ public class FigureTests
         window.Close();
     }
 
-    /// <summary>Sixty steps of turning to each side, large and quite still: what the painter goes by (packaging/layers/turn.py). Only made when asked for.</summary>
-    [AvaloniaFact]
-    public void Her_turns_can_be_laid_out()
-    {
-        var all = Environment.GetEnvironmentVariable("USERDIVE_TURNS") is not null;
-        var figure = new Figure { Part = "bust", Outfit = "tide", Look = "off", Width = 1024, Height = 1024 };
-        var window = new Window { Width = 1024, Height = 1024, Content = figure, RequestedThemeVariant = ThemeVariant.Light };
-        window.Show();
-        var rig = Rig.All["tide"];
-        List<string> places = [];
-        foreach (var side in (int[])[-1, 1])
-        {
-            // two seconds of one real movement: the eyes go first, the head follows, the hair comes last and swings on
-            var motion = new Motion();
-            motion.Step(1, default);
-            for (var i = 1; i <= (all ? 60 : 1); i++)
-            {
-                motion.Step(1 / 30.0, new Beat(2, new(side, 0.06), side * 0.05, 0, 0, Eyes: new Vector(side * 0.9, 0.1)));
-                var pose = motion.Pose(i / 30.0, 0.7f, 0, 0, 0, 0, -1);
-                figure.Still = pose;
-                var name = $"{(side < 0 ? "left" : "right")}_{i:00}";
-                Pictures.Shoot(window, $"turns/{name}");
-                var held = rig.Bones.Hold(pose);
-                string At(string layer, SKPoint p) { var q = rig.Move(layer, p, held); return FormattableString.Invariant($"{(q.X - 215) * 2.56:0.0} {(q.Y - 7) * 2.56:0.0}"); }
-                if (all && i is 1 or 60 && Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is { Length: > 0 } maps)
-                {
-                    // where every pixel of every layer has gone to, so that what was painted can be brought back to its layer
-                    using var file = new BinaryWriter(File.Create(Path.Combine(maps, "turns", $"map_{name}.bin")));
-                    foreach (var (layer, box) in rig.Layers)
-                        for (var y = box.Top; y < box.Bottom; y++)
-                            for (var x = box.Left; x < box.Right; x++)
-                            {
-                                var to = rig.Move(layer, new(x + 0.5f, y + 0.5f), held);
-                                file.Write((to.X - 215) * 2.56f);
-                                file.Write((to.Y - 7) * 2.56f);
-                            }
-                }
-                places.Add($"{name} {At("white_l", rig.LeftEye.At)} {At("white_r", rig.RightEye.At)} {At("shell", new(458, 144))} {At("flower", new(488, 150))} {held.Look.X:0.000}");
-            }
-        }
-        if (all && Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is { Length: > 0 } folder) File.WriteAllLines(Path.Combine(folder, "turns", "places.txt"), places);
-        window.Close();
-    }
-
-    /// <summary>Turned as far as she can: no eye reaches over the edge of her face.</summary>
-    [AvaloniaFact]
-    public void No_eye_leaves_her_face()
-    {
-        var rig = Rig.All["tide"];
-        foreach (var turn in (float[])[-1, -0.7f, -0.4f, 0, 0.4f, 0.7f, 1])
-        {
-            var pose = rig.Bones.Hold(Quiet with { Look = new(turn, 0), Gaze = new(turn, 0) });
-            var (left, right) = (rig.Layers.First(l => l.Name == "white_l").Box, rig.Layers.First(l => l.Name == "white_r").Box);
-            var farLeft = rig.Move("white_l", new(left.Left + 1, left.MidY), pose) - rig.Move("face", new(346, 197), pose);
-            var farRight = rig.Move("face", new(461, 174), pose) - rig.Move("white_r", new(right.Right - 1, right.MidY), pose);
-            Assert.True(farLeft.X > 1 && farRight.X > 1, $"turned {turn}: {farLeft.X:0.0} and {farRight.X:0.0} pixels of cheek are left");
-        }
-    }
-
-    /// <summary>One turn to each side, as it happens, face only: ten moments each.</summary>
-    [AvaloniaFact]
-    public void A_turn_can_be_followed()
-    {
-        var row = new WrapPanel();
-        foreach (var side in (int[])[-1, 1])
-        {
-            var motion = new Motion();
-            motion.Step(1, default);
-            for (var i = 0; i < 10; i++)
-            {
-                var pose = motion.Pose(i * 0.12, 0.7f, 0, 0, 0, 0, -1);
-                row.Children.Add(new Figure { Part = "bust", Outfit = "tide", Look = "off", Width = 480, Height = 480, Still = pose });
-                motion.Step(0.12, new Beat(2, new(side, 0.06), side * 0.05, side * 0.4, 0, Eyes: new Vector(side, 0.1)));
-            }
-        }
-        var window = new Window { Width = 2400, Height = 1920, Content = row, RequestedThemeVariant = ThemeVariant.Light };
-        window.Show();
-        Pictures.Shoot(window, "Turning");
-        window.Close();
-    }
-
     /// <summary>What a scene asks for also happens: whoever writes a wink into a beat sees a wink.</summary>
     [AvaloniaFact]
     public void Every_wish_of_a_beat_reaches_her()
@@ -488,5 +407,22 @@ public class FigureTests
         Assert.True(After(still with { Tilt = 0.2 }).Tilt > 0.15f);
         Assert.True(After(still with { Head = new(1, 0) }).Look.X > 0.7f);
         Assert.True(After(still with { Wave = true }).Raise > 0.9f);
+    }
+
+    /// <summary>In none of her scenes does she turn her head far aside, or tip it far.</summary>
+    [AvaloniaFact]
+    public void Her_head_stays_nearly_straight()
+    {
+        foreach (var (name, beats) in Motion.Scenes)
+        {
+            var motion = new Motion();
+            foreach (var beat in beats)
+                for (var t = 0.0; t < beat.Lasts; t += 0.02)
+                {
+                    motion.Step(0.02, beat);
+                    var pose = Rig.All["tide"].Bones.Hold(motion.Pose(t, 0.7f, 0, 0, 0, 0, -1));
+                    Assert.True(Math.Abs(pose.Look.X) <= 0.45f && (pose.Tilt - pose.Lean) is > -0.17f and < 0.25f, $"{name}: turned {pose.Look.X:0.00}, tipped {pose.Tilt - pose.Lean:0.00}");
+                }
+        }
     }
 }

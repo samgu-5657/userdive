@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Platform;
 using SkiaSharp;
 
 namespace Userdive.App.Controls;
@@ -11,17 +13,78 @@ namespace Userdive.App.Controls;
 internal sealed class Rig
 {
     /// <summary>From the back to the front, with the place of each cut-out in the whole picture.</summary>
-    public required (string Name, SKRectI Box)[] Layers { get; init; }
+    public (string Name, SKRectI Box)[] Layers { get; private init; } = [];
     public required SKPoint Hips, Neck, HeadMiddle, HeadSize, LeftShoulder, Elbow, Wrist, RightShoulder, RightWrist, Bow;
 
     /// <summary>How much deeper than in the picture the head sits, hair and all: drawn as it is the neck looks long.</summary>
     public float Sits { get; init; }
 
+    /// <summary>One cut-out. Kind: which joint carries it. Root and Length: where a lock of hair grows and how long it is. Near: how much further than
+    /// its neighbours it goes when she turns. Loose: how freely it swings. Phase: so that no two of them swing in step.</summary>
+    internal sealed record Part(string Name, string Kind, SKRectI Box, SKPoint Root, float Length, float Near, float Loose, float Phase);
+
+    private readonly Dictionary<string, Part> _parts = [];
+
+    /// <summary>The list beside the pictures, made by packaging/layers/export.py, from the back to the front.</summary>
+    public required Part[] Parts
+    {
+        init
+        {
+            foreach (var part in value) _parts[part.Name] = part;
+            Layers = [.. value.Select(p => (p.Name, p.Box))];
+        }
+    }
+
+    /// <summary>The drawn lids: a sheet for each eye with thirty pictures from open to shut, six in a row, twice as fine as the picture of her.
+    /// How far the lid is down in each of them, and the place of one picture beside each eye.</summary>
+    public required float[] Shut { get; init; }
+    public static readonly SKRect LidPlace = new(-32, -30, 32, 24);
+
+    /// <summary>Which two pictures of the blink lie next to this moment, and how far it is from the first to the second.</summary>
+    internal (int First, int Second, float Part) Lid(float shut)
+    {
+        var second = Array.FindIndex(Shut, s => s >= shut);
+        if (second <= 0) return second < 0 ? (Shut.Length - 1, Shut.Length - 1, 0) : (0, 0, 0);
+        var gap = Shut[second] - Shut[second - 1];
+        return (second - 1, second, gap < 1e-4f ? 1 : (shut - Shut[second - 1]) / gap);
+    }
+
+    public string KindOf(string layer) => _parts.TryGetValue(layer, out var part) ? part.Kind : layer;
+
+    private static Part[] Read(string outfit)
+    {
+        using var text = new StreamReader(AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Portrait/{outfit}/parts/parts.txt")));
+        var parts = new List<Part>();
+        while (text.ReadLine() is { } line)
+        {
+            if (line.Length == 0 || line[0] == '#') continue;
+            var w = line.Split(' ');
+            float N(int i) => float.Parse(w[i], CultureInfo.InvariantCulture);
+            parts.Add(new Part(w[0], w[1], new((int)N(2), (int)N(3), (int)N(4), (int)N(5)), new(N(6), N(7)), N(8), N(9), N(10), parts.Count * 2.4f));
+        }
+        return [.. parts];
+    }
+
+    /// <summary>What her joints allow.</summary>
+    public required Skeleton Bones { get; init; }
+
+    /// <summary>The middle of each eye in the resting face, and how much larger it is drawn than in the picture, so that both are equally wide.</summary>
+    public required (SKPoint At, float Size) LeftEye { get; init; }
+    public required (SKPoint At, float Size) RightEye { get; init; }
+
     public static readonly Dictionary<string, Rig> All = new()
     {
         ["tide"] = new Rig
         {
-            Layers = [("hair", new(8, 68, 822, 958)), ("sleeve_r", new(444, 261, 716, 650)), ("sleeve_l", new(137, 258, 398, 625)), ("body", new(41, 194, 820, 1202)), ("face", new(340, 123, 486, 248)), ("front", new(291, 22, 515, 255)), ("arm", new(198, 192, 349, 429))],
+            Parts = Read("tide"),
+            Shut = [0, 0.003735f, 0.01274f, 0.03198f, 0.04859f, 0.08427f, 0.104f, 0.1562f, 0.1754f, 0.2435f, 0.2593f, 0.3417f, 0.352f, 0.4465f, 0.4501f, 0.5499f, 0.5535f, 0.648f, 0.6583f, 0.7407f, 0.7565f, 0.8246f, 0.8438f, 0.896f, 0.9157f, 0.9514f, 0.968f, 0.9873f, 0.9963f, 1],
+            LeftEye = (new(377.7f, 188.6f), 1.05f), RightEye = (new(433.4f, 175.8f), 0.95f),       // drawn 28 and 31 pixels wide
+            Bones = new(
+                new("hips", "", new(400, 600), -0.06f, 0.06f), new("chest", "hips", new(398, 330), -1, 1),
+                new("neck", "chest", new(418, 256), -0.28f, 0.28f), new("head", "neck", new(408, 168), -1, 1), new("nod", "neck", new(408, 168), -1, 1), new("eyes", "head", new(405, 182), -1, 1),
+                new("shoulder_l", "chest", new(318, 300), 0, 1), new("elbow_l", "shoulder_l", new(230, 396), -0.26f, 0.26f), new("wrist_l", "elbow_l", new(292, 284), -0.32f, 0.32f),
+                new("shoulder_r", "chest", new(494, 288), -0.12f, 0.12f), new("wrist_r", "shoulder_r", new(646, 528), -0.12f, 0.12f),
+                new("hair", "head", new(408, 110), -1.4f, 1.4f)),
             Hips = new(400, 600), Neck = new(418, 256), Sits = 11, HeadMiddle = new(408, 168), HeadSize = new(104, 104),
             LeftShoulder = new(318, 300), Elbow = new(230, 396), Wrist = new(292, 284), RightShoulder = new(494, 288), RightWrist = new(646, 528), Bow = new(389, 326),
         },
@@ -41,37 +104,54 @@ internal sealed class Rig
         return t * t * (3 - 2 * t);
     }
 
-    public SKPoint Move(string layer, SKPoint p, Pose o) => layer switch
+    public SKPoint Move(string layer, SKPoint p, Pose o)
     {
-        "body" => Body(p, o), "arm" => Arm(p, o), "sleeve_l" => LeftSleeve(p, o), "sleeve_r" => RightSleeve(p, o), "hair" => Hair(p, o), "front" => Fringe(p, o), _ => Face(p, o),
-    };
+        var part = _parts.GetValueOrDefault(layer);
+        var (near, loose) = part is null ? (0f, 1f) : (part.Near, part.Loose);
+        return (part?.Kind ?? layer) switch
+        {
+            "body" => Body(p, o, near, loose), "neck" => Throat(p, o), "arm" => Arm(p, o), "sleeve_l" => LeftSleeve(p, o, loose), "sleeve_r" => RightSleeve(p, o, loose),
+            "hair" => Hair(p, o), "lock" => Lock(p, o, part!), "front" => Fringe(p, o, near, loose), "iris" => Iris(p, o, near, loose), "eye" => Eye(p, o, near), _ => Face(p, o, near),
+        };
+    }
 
-    private SKPoint Body(SKPoint p, Pose o)
+    private SKPoint Body(SKPoint p, Pose o, float near = 0, float loose = 1)
     {
         var (t, life) = (o.Time, o.Life);
         var up = Ease(p.Y, 760, 330);
         // weight goes from one leg to the other: the hips a little to one side, the shoulders back over them
-        var sway = MathF.Sin(t * 0.8f) * life;
-        var q = Turn(p, Hips, (o.Body.X * 0.030f + sway * 0.007f) * up);
+        var sway = Motion.Drift(t * 0.9, 5.2) * 1.8f * life;
+        var q = Turn(p, Hips, (o.Body.X * 0.016f + o.Lean + sway * 0.007f) * up);
         q.X += sway * 2.2f * Ease(p.Y, 1120, 640);
         // breath: the chest rises and widens
         var breath = MathF.Sin(t * 1.7f) * life;
         float cx = p.X - 398, chest = Ease(MathF.Sqrt(cx * cx * 0.5f + (p.Y - 340) * (p.Y - 340)), 210, 30);
         q.Y -= breath * 2.4f * chest;
         q.X += cx * breath * 0.010f * chest;
-        // chest and shoulders turn with the look, or the neck would twist alone: what is in front goes far, the outline little,
-        // the shoulder she turns to sinks back and the other one comes forward
-        var turned = o.Body.X * Ease(p.Y, 860, 400);
-        q.X += turned * (5 + 12 * Ease(MathF.Abs(cx), 190, 10));
-        q.Y -= turned * 4 * Math.Clamp(cx / 110, -1, 1) * Ease(p.Y, 640, 330);
+        // Chest and shoulders are a barrel that turns under the neck: its front goes far, its sides hardly at all, the far shoulder grows narrow and the
+        // near one wide, and what is pinned to the front goes furthest. At the neck nothing moves, or the head would slide along.
+        var turned = o.Body.X * Ease(p.Y, 860, 420) * Ease(p.Y, 258, 330);
+        float round = cx / 105, side = Math.Clamp(round, -1.3f, 1.3f);
+        q.X += turned * (40 * (1 / (1 + 1.3f * round * round) - 0.35f) + 34 * near) - cx * (0.05f * MathF.Abs(turned) + 0.07f * turned * side) * Ease(MathF.Abs(cx), 420, 160);
+        q.Y -= turned * 6 * Math.Clamp(cx / 110, -1, 1) * Ease(p.Y, 640, 330);
         // the ends of the bow hang loose
         var ends = Ease(p.Y, Bow.Y + 8, 400) * Ease(MathF.Abs(p.X - Bow.X), 84, 34) * Ease(p.Y, 476, 408);
-        q.X += (MathF.Sin(t * 1.9f - p.Y * 0.03f) * 2.2f * life + o.Lag.X * 6) * ends;
+        q.X += (MathF.Sin(t * 1.9f - p.Y * 0.03f) * 2.2f * life + o.Lag.X * 6) * ends * (near > 0 ? loose : 0.3f);        // the ribbon, not the blouse under it
+
         // the skirt: folds run down it, wide at the hem, and it swings on when she stops
-        var hem = Ease(p.Y, 520, 1100) * (1 - 0.92f * Ease(MathF.Abs(p.X - 420), 170, 40) * Ease(p.Y, 980, 1090));
+        // every layer of it a little later than the one above, and the lower the wider
+        t -= loose * 0.55f;
+        var hem = loose * Ease(p.Y, 520, 1100) * (1 - 0.92f * Ease(MathF.Abs(p.X - 420), 170, 40) * Ease(p.Y, 980, 1090));
         q.X += ((MathF.Sin(t * 1.25f + p.X * 0.011f - p.Y * 0.007f) * 6 + MathF.Sin(t * 2.0f + p.X * 0.027f - p.Y * 0.012f) * 2.6f) * life - o.Body.X * 5 + o.Lag.X * 22) * hem;
         q.Y += (MathF.Sin(t * 1.5f + p.X * 0.022f) * 4.4f * life + MathF.Abs(o.Lag.X) * -4) * hem;
         return q;
+    }
+
+    /// <summary>The neck bends: below it belongs to the shoulders, above to the head.</summary>
+    private SKPoint Throat(SKPoint p, Pose o)
+    {
+        var (low, high, k) = (Body(p, o), Skull(p, o), Ease(p.Y, 262, 206));
+        return new(low.X + (high.X - low.X) * k, low.Y + (high.Y - low.Y) * k);
     }
 
     private SKPoint On(SKPoint joint, Pose o) => Body(joint, o) - joint;
@@ -79,7 +159,7 @@ internal sealed class Rig
     /// <summary>The head as a stiff thing: it nods and tilts on the neck, and the neck is carried by the body.</summary>
     private SKPoint Skull(SKPoint p, Pose o)
     {
-        var q = Turn(p, Neck, o.Tilt + o.Look.X * 0.042f + MathF.Sin(o.Time * 0.9f + 0.7f) * 0.014f * o.Life);
+        var q = Turn(p, Neck, o.Tilt + o.Look.X * 0.042f + Motion.Drift(o.Time, 0.7) * 0.012f * o.Life);
         return q + On(Neck, o) + new SKPoint(o.Look.X * 1.5f, Sits + Rises(o) * 2.5f);
     }
 
@@ -89,31 +169,72 @@ internal sealed class Rig
     /// <summary>Looking up is done with the face; the head itself hardly leaves the shoulders, or the neck would grow.</summary>
     private static float Rises(Pose o) => o.Look.Y < 0 ? o.Look.Y * 0.3f : o.Look.Y;
 
-    // The head is a ball: its outline hardly moves, and what is on its front slides over it, so that the far side grows narrow.
-    private float Front(SKPoint p, float from, float to)
+    // ---- the head as a ball
+    // What lies near the front of a ball goes far when it turns, what lies at its edge hardly at all: so the far cheek grows narrow, the near one
+    // wide, and the back of the head goes the other way. All in pixels of the picture.
+    private const float Yaw = 0.36f, Pitch = 0.16f;                                         // how far she turns at most, in radians
+
+    private static float Dome(float u, float v) => 1 / (1 + 1.3f * (u * u + v * v * 0.8f));
+
+    private SKPoint Ball(SKPoint p, Pose o, SKPoint middle, float size, float edge)
     {
-        float u = (p.X - HeadMiddle.X) / HeadSize.X, v = (p.Y - HeadMiddle.Y) / HeadSize.Y;
-        return Ease(u * u + v * v, from, to);
+        var near = size * (Dome((p.X - middle.X) / size, (p.Y - middle.Y) / size) - edge);
+        return new(MathF.Sin(o.Look.X * Yaw) * near, MathF.Sin(o.Look.Y * Pitch) * near);
     }
 
-    private SKPoint Face(SKPoint p, Pose o)
+    /// <summary>How far a point of the face goes when the head turns. Each iris goes as a whole, so that both eyes stay equally big; the nose stands out.</summary>
+    internal SKPoint Turned(SKPoint p, Pose o, (Point Left, Point Right)? eyes, Point mouth)
     {
-        var front = Front(p, 1.06f, 0.27f);                                                 // flat as far as eyes and mouth reach: both eyes stay alike
-        return Skull(p + Aside(o) + new SKPoint(o.Look.X * 11 * front, o.Look.Y * 8 * front), o);
+        var middle = new SKPoint(HeadMiddle.X, HeadMiddle.Y + 20);
+        var go = Ball(p, o, middle, 82, 0.34f);
+        if (eyes is { } e)
+            foreach (var eye in (ReadOnlySpan<Point>)[e.Left, e.Right])
+            {
+                var at = new SKPoint((float)eye.X, (float)eye.Y);
+                var iris = Ease((p - at).Length, 40, 23);
+                var whole = Ball(at, o, middle, 82, 0.34f);
+                go = new(go.X + (whole.X - go.X) * iris, go.Y + (whole.Y - go.Y) * iris);
+            }
+        SKPoint nose = new((float)mouth.X - 6, (float)mouth.Y - 15);
+        var tip = Ease((p - nose).Length, 15, 2);
+        return new(go.X + o.Look.X * 4.5f * tip, go.Y + o.Look.Y * 3 * tip);
     }
 
-    /// <summary>The fringe and the shell lie in front of the face and go a little further than it.</summary>
-    private SKPoint Fringe(SKPoint p, Pose o)
+    /// <summary>Carried by the head, once it has turned.</summary>
+    internal SKPoint Carried(SKPoint p, Pose o) => Skull(p + Aside(o), o);
+
+    private SKPoint Face(SKPoint p, Pose o, float near = 0) => Carried(p + Turned(p, o, null, new Point(412, 220)) + Before(o, near), o);
+
+    /// <summary>What stands out from the face goes further when she turns, and what lies behind it stays back.</summary>
+    private static SKPoint Before(Pose o, float near) => new(MathF.Sin(o.Look.X * Yaw) * 82 * near, MathF.Sin(o.Look.Y * Pitch) * 82 * near);
+
+    /// <summary>White, iris and lashes of one eye turn as one piece, so that neither eye ever becomes smaller than the other.</summary>
+    private SKPoint Eye(SKPoint p, Pose o, float near, SKPoint? slid = null)
     {
-        var front = Front(p, 1.5f, 0.1f);
-        var q = p + Aside(o) + new SKPoint(o.Look.X * 13 * front, o.Look.Y * 9 * front);
+        var (at, size) = p.X < 405 ? LeftEye : RightEye;
+        if (slid is not null) size = 1;                                                      // the irises are equally big as they are
+        var place = new SKPoint(at.X + (p.X - at.X) * size, at.Y + (p.Y - at.Y) * size);
+        return Carried(place + (slid ?? default) + Turned(at, o, null, new Point(412, 260)) + Before(o, near), o);
+    }
+
+    /// <summary>An iris slides in the white as one piece; the light in it stays behind, because the lamp does not move with her eyes.</summary>
+    private SKPoint Iris(SKPoint p, Pose o, float near, float loose)
+    {
+        var gaze = o.Gaze ?? o.Look;
+        return Eye(p, o, near, new(gaze.X * 2.8f * (1 + loose), gaze.Y * 1.7f * (1 + loose)));
+    }
+
+    /// <summary>The fringe and the shell lie on a larger ball than the face and go a little further than it.</summary>
+    private SKPoint Fringe(SKPoint p, Pose o, float near = 0, float loose = 1)
+    {
+        var q = p + Aside(o) + Ball(p, o, new(HeadMiddle.X, HeadMiddle.Y - 6), 104, 0.34f) + Before(o, near);
         // the ends of the strands swing, the crown does not
         var ends = Ease(p.Y, 120, 250) * Ease(p.X, 380, 320);
-        q.X += (MathF.Sin(o.Time * 1.6f + p.Y * 0.02f) * 1.8f * o.Life + o.Lag.X * 7) * ends;
+        q.X += (Motion.Drift(o.Time * 1.6 + p.Y * 0.012, 0.4) * 3 * o.Life + o.Lag.X * 9) * ends * loose;
         // the lock on her crown springs
         var lock_ = Ease(p.Y, 72, 30);
-        q.X += (MathF.Sin(o.Time * 2.3f) * 3 * o.Life + o.Lag.X * 20) * lock_;
-        q.Y += o.Lag.Y * 7 * lock_;
+        q.X += (Motion.Drift(o.Time * 2.2, 2.2) * 4.5f * o.Life + o.Lag.X * 22) * lock_;
+        q.Y += o.Lag.Y * 8 * lock_;
         return Skull(q, o);
     }
 
@@ -132,9 +253,20 @@ internal sealed class Rig
         return q;
     }
 
-    private SKPoint LeftSleeve(SKPoint p, Pose o)
+    /// <summary>One lock: it goes with all the hair, and swings about the place where it grows, the tip last and widest.</summary>
+    private SKPoint Lock(SKPoint p, Pose o, Part lockOf)
     {
-        var q = Turn(p, LeftShoulder, o.Arm * 0.30f + MathF.Sin(o.Time * 1.05f) * 0.014f * o.Life + o.Lag.X * 0.03f);
+        var along = Math.Clamp((p - lockOf.Root).Length / lockOf.Length, 0, 1);
+        var free = along * along * Math.Min(lockOf.Length, 120) * lockOf.Loose;
+        var q = Hair(p, o);
+        q.X += (Motion.Drift(o.Time * 1.9 - along * 0.9, lockOf.Phase) * 0.055f * o.Life + o.Lag.X * 0.040f) * free;
+        q.Y += (Motion.Drift(o.Time * 1.6 - along * 0.9, lockOf.Phase + 1.7) * 0.030f * o.Life + o.Lag.Y * 0.030f) * free;
+        return q;
+    }
+
+    private SKPoint LeftSleeve(SKPoint p, Pose o, float loose = 1)
+    {
+        var q = Turn(p, LeftShoulder, o.Arm * 0.30f + o.Raise * 0.11f + MathF.Sin(o.Time * 1.05f) * 0.014f * o.Life + o.Lag.X * 0.03f);
         // the wide end hangs from the elbow and swings after it
         var end = Ease(p.Y, 380, 540);
         q.X += (MathF.Sin(o.Time * 1.8f + p.Y * 0.025f) * 4 * o.Life + o.Lag.X * 13 - o.Hand * 26) * end;
@@ -152,7 +284,7 @@ internal sealed class Rig
         return q + LeftSleeve(Elbow, o) - Elbow;
     }
 
-    private SKPoint RightSleeve(SKPoint p, Pose o)
+    private SKPoint RightSleeve(SKPoint p, Pose o, float loose = 1)
     {
         var (t, life) = (o.Time, o.Life);
         var hand = Ease(MathF.Sqrt((p.X - RightWrist.X - 30) * (p.X - RightWrist.X - 30) + (p.Y - RightWrist.Y - 14) * (p.Y - RightWrist.Y - 14)), 96, 36);

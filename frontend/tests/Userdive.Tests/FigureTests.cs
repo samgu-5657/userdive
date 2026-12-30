@@ -265,31 +265,117 @@ public class FigureTests
         var (big, small) = (new Figure { Part = "full", Width = 440, Height = 640 }, new Figure { Part = "bust", Width = 300, Height = 300 });
         var window = new Window { Width = 780, Height = 680, Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { big, small } }, RequestedThemeVariant = ThemeVariant.Light };
         window.Show();
-        // the same springs as in Figure.Live, at 24 pictures a second
-        Vector look = default, speed = default, hair = default, hairSpeed = default, body = default, bodySpeed = default;
+        var motion = new Motion();
         var wishes = new (double From, Vector To)[] { (0, default), (1.0, new(-0.95, 0.1)), (2.6, new(0.95, -0.1)), (4.2, new(0.2, -0.8)), (5.2, new(-0.5, 0.6)), (6.2, default), (8.0, new(0.8, 0.2)), (9.0, default) };
         for (var i = 0; i < (film ? 240 : 2); i++)
         {
             var t = i / 24.0;
             var wanted = wishes.Last(w => w.From <= t).To;
-            for (var k = 0; k < 5; k++)
-            {
-                const double d = 1 / 120.0;
-                speed += ((wanted - look) * 90 - speed * 15) * d;
-                look += speed * d;
-                hairSpeed += (-speed * 9 - hair * 60 - hairSpeed * 4.6) * d;
-                hair += hairSpeed * d;
-                bodySpeed += ((look - body) * 60 - bodySpeed * 11.5) * d;
-                body += bodySpeed * d;
-            }
+            motion.Look(1 / 24.0, wanted);
             var talks = t is > 6.4 and < 7.9;
-            var (arm, hand) = Figure.Waving(t < 3 ? t - 0.2 : t - 6.3);
             var shut = new[] { 2.45, 4.9, 8.6 }.Select(b => (float)Figure.Lid(t - b)).Max();
-            var pose = new Pose((float)t, talks ? 1.4f : 1, new((float)look.X, (float)look.Y), new((float)Math.Clamp(hair.X, -1.4, 1.4), (float)Math.Clamp(hair.Y, -1.4, 1.4)), talks ? 0.028f * MathF.Sin((float)t * 3.4f) : 0, 0, talks ? 0 : shut,
-                                talks ? MathF.Max(0, MathF.Sin((float)t * 11) * 0.6f + MathF.Sin((float)t * 7.3f) * 0.5f) : 0) { Body = new((float)body.X, (float)body.Y), Arm = (float)arm, Hand = (float)hand };
+            var pose = motion.Pose(t, talks ? 1.4f : 1, talks ? 0.028 * Math.Sin(t * 3.4) : 0, 0, talks ? 0 : shut, talks ? Math.Max(0, Math.Sin(t * 11) * 0.6 + Math.Sin(t * 7.3) * 0.5) : 0, t < 3 ? t - 0.2 : t - 6.3);
             foreach (var f in (Figure[])[big, small]) (f.Still, f.Look) = (pose, talks ? "speaking" : "off");
             Pictures.Shoot(window, $"film/{i:000}");
         }
+        window.Close();
+    }
+
+    /// <summary>All small scenes one after the other as single pictures; only made when somebody wants to see them.</summary>
+    [AvaloniaFact]
+    public void Her_scenes_can_be_filmed()
+    {
+        var film = Environment.GetEnvironmentVariable("USERDIVE_FILM") is not null;
+        var (big, small) = (new Figure { Part = "full", Width = 440, Height = 640 }, new Figure { Part = "bust", Width = 560, Height = 560 });
+        var window = new Window { Width = 1020, Height = 680, Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { big, small } }, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        var motion = new Motion();
+        Beat rest = new(0.7, default, 0, 0, 0);
+        List<Beat> beats = [rest];
+        foreach (var scene in Motion.Scenes) beats.AddRange([.. scene.Beats, rest]);
+        var total = (int)(beats.Sum(b => b.Lasts) * 24);
+        // the film may be made in several runs side by side, each one part of it: "0/4" to "3/4"
+        var share = Environment.GetEnvironmentVariable("USERDIVE_FILM")?.Split('/') is [var a, var b2] ? (Of: int.Parse(b2), Mine: int.Parse(a)) : (Of: 1, Mine: 0);
+        for (var i = 0; i < (film ? total : 2); i++)
+        {
+            var (t, into) = (i / 24.0, i / 24.0);
+            var beat = beats[^1];
+            foreach (var b in beats) if ((into -= b.Lasts) < 0) { beat = b; break; }
+            motion.Step(1 / 24.0, beat);
+            var pose = motion.Pose(t, 1, 0, 0, 0, beat.Face == "speaking" ? Math.Max(0, Math.Sin(t * 11) * 0.5) : 0, t - 0.4);
+            if (i * share.Of / total != share.Mine && film) continue;
+            foreach (var f in (Figure[])[big, small]) (f.Still, f.Look) = (pose, beat.Face == "" ? "off" : beat.Face);
+            Pictures.Shoot(window, $"scenes/{i:000}");
+        }
+        window.Close();
+    }
+
+    /// <summary>However much is asked of her, every joint stays within what it allows and nothing comes off.</summary>
+    [AvaloniaFact]
+    public void The_skeleton_holds_her_together()
+    {
+        var rig = Rig.All["tide"];
+        Assert.All(rig.Bones.Bones, b => Assert.True(b.Parent == "" || rig.Bones.Bones.Any(p => p.Name == b.Parent), $"{b.Name} hangs on nothing"));
+        foreach (var much in (float[])[-9, -1, 1, 9])
+        {
+            var wild = new Pose(2.2f, 1.45f, new(much, much), new(much, much), much, 0, 0, 0) { Body = new(-much, 0), Lean = much, Arm = much, Hand = -much, Raise = Math.Abs(much), Gaze = new(much, -much) };
+            var held = rig.Bones.Hold(wild);
+            Assert.InRange(held.Lean, rig.Bones["hips"].Least, rig.Bones["hips"].Most);
+            Assert.InRange(held.Tilt - held.Lean, rig.Bones["neck"].Least, rig.Bones["neck"].Most);
+            Assert.InRange(held.Arm, rig.Bones["elbow_l"].Least, rig.Bones["elbow_l"].Most);
+            Assert.InRange(held.Lag.X, -1.4f, 1.4f);
+            Assert.True((rig.Move("arm", rig.Elbow, held) - rig.Move("sleeve_l", rig.Elbow, held)).Length < 7, "the forearm came off the elbow");
+            Assert.True((rig.Move("neck", rig.Neck, held) - rig.Move("body", rig.Neck, held)).Length < 7, "the neck came off the shoulders");
+        }
+        var small = Quiet with { Tilt = 0.1f, Arm = 0.1f, Look = new(0.5f, 0) };
+        Assert.Equal(small, rig.Bones.Hold(small));                                    // within its reach a joint does exactly what it is asked
+    }
+
+    /// <summary>In every scene, at every moment: both eyes as wide as each other.</summary>
+    [AvaloniaFact]
+    public void Both_eyes_stay_equally_wide_in_every_scene()
+    {
+        var rig = Rig.All["tide"];
+        float Wide(string side, Pose o) { var box = rig.Layers.First(l => l.Name == "white_" + side).Box; return (rig.Move("white_" + side, new(box.Right - 2, box.MidY), o) - rig.Move("white_" + side, new(box.Left + 2, box.MidY), o)).Length; }
+        foreach (var (name, beats) in Motion.Scenes)
+        {
+            var motion = new Motion();
+            foreach (var beat in beats)
+                for (var t = 0.0; t < beat.Lasts; t += 0.1)
+                {
+                    motion.Step(0.1, beat);
+                    var pose = rig.Bones.Hold(motion.Pose(t, 1, 0, 0, 0, 0, -1));
+                    Assert.True(MathF.Abs(Wide("l", pose) / Wide("r", pose) - 1) < 0.05f, $"{name}: {Wide("l", pose)} and {Wide("r", pose)}");
+                }
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_drawn_lids_go_from_open_to_shut()
+    {
+        var rig = Rig.All["tide"];
+        Assert.Equal(30, rig.Shut.Length);
+        Assert.Equal((0f, 1f), (rig.Shut[0], rig.Shut[^1]));
+        Assert.Equal(rig.Shut.Order(), rig.Shut);
+        foreach (var sheet in (string[])["blink_l", "blink_r"]) Assert.Equal((768, 540), (Wardrobe.Picture(Wardrobe.Find("tide"), sheet).Width, Wardrobe.Picture(Wardrobe.Find("tide"), sheet).Height));
+        Assert.Equal((29, 29), (rig.Lid(1.5f).First, rig.Lid(1.5f).Second));
+        for (var s = 0f; s <= 1; s += 0.01f)
+        {
+            var (a, b, part) = rig.Lid(s);
+            Assert.InRange(rig.Shut[a] + (rig.Shut[b] - rig.Shut[a]) * part, s - 0.001f, s + 0.001f);
+        }
+    }
+
+    /// <summary>One slow blink and one wink, large.</summary>
+    [AvaloniaFact]
+    public void A_slow_blink_can_be_seen()
+    {
+        var row = new WrapPanel();
+        foreach (var shut in (float[])[0, 0.15f, 0.3f, 0.45f, 0.6f, 0.75f, 0.9f, 1]) row.Children.Add(new Figure { Part = "face", Outfit = "tide", Look = "off", Still = new Pose(0, 0, new(0.2f, 0), default, 0, 0, shut, 0), Width = 450, Height = 450 });
+        foreach (var side in (float[])[-1, 1]) row.Children.Add(new Figure { Part = "face", Outfit = "tide", Look = side < 0 ? "listening" : "off", Still = new Pose(0, 0, new(side * 0.6f, 0), default, side * 0.15f, 0, 0, 0) { Wink = side }, Width = 450, Height = 450 });
+        var window = new Window { Width = 1800, Height = 1350, Content = row, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, "SlowBlink");
         window.Close();
     }
 }

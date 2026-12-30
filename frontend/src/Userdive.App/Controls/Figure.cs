@@ -32,7 +32,10 @@ public sealed class Figure : Control
     private double _changedAt = -10, _last, _blinkAt = 2, _movedAt, _glanceUntil, _hoppedAt = -10, _playUntil;
     private string _play = "";
     private bool _inView = true;
-    private Vector _wanted, _look, _speed, _hair, _hairSpeed, _body, _bodySpeed;
+    private Vector _wanted;
+    private readonly Motion _motion = new();
+    private Beat[]? _scene;
+    private double _sceneAt = 7;                     // when the next scene begins, or this one began
     private double _waveAt = 1.2;                    // when she waves next, or began to
     private Point? _pointer;
     private TopLevel? _top;
@@ -73,14 +76,14 @@ public sealed class Figure : Control
     {
         if (IsCalm) return;
         (_play, _playUntil, _hoppedAt) = (face, Now + 1.3, Now);
-        if (Now > _waveAt + Wave_ || Now < _waveAt) _waveAt = Now + 0.15;
-        _hairSpeed += new Vector(_chance.NextDouble() * 6 - 3, 9);
+        if (Now > _waveAt + Motion.WaveTime || Now < _waveAt) _waveAt = Now + 0.15;
+        _motion.Push(new Vector(_chance.NextDouble() * 6 - 3, 9));
     }
 
     /// <summary>She is carried about: hair and cloth stay behind. way: how far she was moved, in parts of her own size.</summary>
     public void Swing(Vector way)
     {
-        _hairSpeed -= new Vector(Math.Clamp(way.X * 90, -14, 14), Math.Clamp(way.Y * 60, -9, 9));
+        _motion.Push(-new Vector(Math.Clamp(way.X * 90, -14, 14), Math.Clamp(way.Y * 60, -9, 9)));
         (_play, _playUntil) = ("ask", Now + 0.35);
     }
 
@@ -134,7 +137,7 @@ public sealed class Figure : Control
         if (!_inView || !IsEffectivelyVisible) return;
         double now = Now, quiet = Look is "off" or "paused" or "gone" ? 1 / 32.0 : 1 / 55.0, passed = now - _last;
         // at rest half as many pictures do; as soon as something moves, all of them
-        if (passed < quiet && (_speed + _hairSpeed).Length < 0.6 && now - _hoppedAt > 1) return;
+        if (passed < quiet && _motion.IsQuiet && now - _hoppedAt > 1) return;
         _last = now;
         var step = Math.Min(passed, 0.05);
 
@@ -161,39 +164,33 @@ public sealed class Figure : Control
             _wanted = _chance.NextDouble() < 0.45 ? default : new Vector(_chance.NextDouble() * 1.4 - 0.7, _chance.NextDouble() * 0.7 - 0.35);
         }
 
-        // springs: the look arrives with a little too much; the hair follows later and swings on
-        for (var left = step; left > 0; left -= 0.008)
+        // When the mouse has rested for long and nothing is going on, she plays a small scene.
+        var idle = Look == "off" && !(_pointer is not null && now - _movedAt < 6);
+        if (_scene is null && idle && now > _sceneAt) (_scene, _sceneAt) = (Motion.Scenes[_chance.Next(Motion.Scenes.Length)].Beats, now);
+        if (_scene is not null && (!idle || now - _sceneAt > _scene.Sum(b => b.Lasts))) (_scene, _sceneAt) = (null, now + 5 + _chance.NextDouble() * 9);
+        if (_scene is null) _motion.Look(step, _wanted);
+        else
         {
-            var d = Math.Min(left, 0.008);
-            _speed += ((_wanted - _look) * 90 - _speed * 15) * d;
-            _look += _speed * d;
-            _hairSpeed += (-_speed * 9 - _hair * 60 - _hairSpeed * 4.6) * d;
-            _hair += _hairSpeed * d;
-            _bodySpeed += ((_look - _body) * 60 - _bodySpeed * 11.5) * d;                    // the body comes after the head
-            _body += _bodySpeed * d;
+            var into = now - _sceneAt;
+            var beat = _scene[^1];
+            foreach (var b in _scene) if ((into -= b.Lasts) < 0) { beat = b; break; }
+            _motion.Step(step, beat);
+            if (beat.Face != "") (_play, _playUntil) = (beat.Face, now + 0.1);
         }
-        if (now > _waveAt + Wave_) _waveAt = now + 8 + _chance.NextDouble() * 12;
-        if (now > _blinkAt + 0.26) _blinkAt = now + (_chance.NextDouble() < 0.1 ? 0.1 : 2.6 + _chance.NextDouble() * 3.8);
+        if (now > _waveAt + Motion.WaveTime) _waveAt = now + 8 + _chance.NextDouble() * 12;
+        if (now > _blinkAt + BlinkTime + 0.02) _blinkAt = now + (_chance.NextDouble() < 0.1 ? 0.1 : 2.6 + _chance.NextDouble() * 3.8);
         InvalidateVisual();
     }
 
     /// <summary>A lid falls quickly, stays shut for a moment and rises more slowly. t: seconds since it began to fall.</summary>
+    internal const double BlinkTime = 0.50;
+
     internal static double Lid(double t)
     {
-        if (t is < 0 or > 0.24) return 0;
-        var part = t < 0.07 ? t / 0.07 : t < 0.11 ? 1 : 1 - (t - 0.11) / 0.13;
+        if (t is < 0 or > BlinkTime) return 0;
+        var part = t < 0.15 ? t / 0.15 : t < 0.22 ? 1 : 1 - (t - 0.22) / (BlinkTime - 0.22);
         part = Math.Clamp(part, 0, 1);
         return part * part * (3 - 2 * part);
-    }
-
-    private const double Wave_ = 2.3;
-
-    /// <summary>A few waves of the raised hand: the forearm swings, and the hand is a moment behind it. t: seconds since it began.</summary>
-    internal static (double Arm, double Hand) Waving(double t)
-    {
-        if (t is < 0 or > Wave_) return (0, 0);
-        var much = Math.Pow(Math.Sin(t / Wave_ * Math.PI), 0.7);
-        return (much * 0.15 * Math.Sin(t * 9.2), much * 0.24 * Math.Sin(t * 9.2 - 0.9));
     }
 
     /// <summary>How much of a look the head and body follow; the eyes do the rest. A small turn is enough to feel looked at.</summary>
@@ -203,18 +200,12 @@ public sealed class Figure : Control
     {
         var now = Now;
         var life = _shown switch { "acting" or "speaking" => 1.45f, "listening" or "ask" => 1.15f, "gone" or "paused" => 0.7f, _ => 1f };
-        var hop = 0.0;
-        if (now - _hoppedAt is >= 0 and < 0.75 and var h)
-            hop = h < 0.1 ? -0.025 * Math.Sin(h / 0.1 * Math.PI) : h < 0.45 ? 0.028 * Math.Sin((h - 0.1) / 0.35 * Math.PI) : -0.018 * Math.Sin((h - 0.45) / 0.3 * Math.PI) * (1 - (h - 0.45) / 0.3);
+        var hop = Motion.Hopping(now - _hoppedAt);
         var open = _shown is "off" or "listening" or "thinking" or "acting" or "ask" or "halted";
         var blink = open && now > _blinkAt ? Lid(now - _blinkAt) : 0;
         var talk = _shown == "speaking" ? Math.Max(0, Math.Sin(now * 11) * 0.6 + Math.Sin(now * 7.3) * 0.5) : 0;
         var tilt = _shown switch { "ask" => 0.075, "thinking" => -0.04, "speaking" => Math.Sin(now * 3.4) * 0.028, "gone" => 0.06, _ => 0 };
-        return new Pose((float)now, life, new((float)_look.X * Turns, (float)_look.Y * Turns), new((float)Math.Clamp(_hair.X * 0.6, -0.9, 0.9), (float)Math.Clamp(_hair.Y * 0.6, -0.9, 0.9)),
-                        (float)tilt * 0.6f, (float)hop, (float)blink, (float)Math.Min(1, talk))
-        {
-            Gaze = new((float)_look.X, (float)_look.Y), Body = new((float)_body.X * Leans, (float)_body.Y * Leans), Arm = (float)Waving(now - _waveAt).Arm, Hand = (float)Waving(now - _waveAt).Hand,
-        };
+        return _motion.Pose(now, life, tilt, hop, blink, talk, now - _waveAt);
     }
 
     // ---------------------------------------------------------------- drawing

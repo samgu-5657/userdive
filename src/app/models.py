@@ -18,6 +18,9 @@ KEEP_FREE = 4.0 * GB
 # 3.4 GB in use by other programs: 42 layers, a new picture takes 10 s; 46 layers, 28 s, because the vision part spills into RAM.
 OWN_NEEDS = 2.7 * GB
 ALL_LAYERS = 99
+# Kinds of models with a big table of word pairs in their last part. It is read from the disk row by row and never lies on the
+# graphics card. The number: what such a model needs there besides its weights (measured 2026-12-30: 1.4 GB, with pictures).
+TABLE = {"qwen4exp": 1.7 * GB}
 _PART = re.compile(r"-(\d{5})-of-(\d{5})$")
 
 
@@ -31,6 +34,7 @@ class ModelFile:
     width: int                               # a vision file belongs to models of the same width
     vision: bool = False                     # True: a vision file (mmproj), no model by itself
     problem: str = ""
+    table: int = 0                           # how much of the size stays on the disk
 
     @property
     def usable(self) -> bool:
@@ -38,11 +42,12 @@ class ModelFile:
 
 
 def look_at(path: Path) -> ModelFile:
-    size, part, problem = path.stat().st_size, _PART.search(path.stem), ""
+    size, part, problem, last = path.stat().st_size, _PART.search(path.stem), "", 0
     if part:
         others = [path.with_name(f"{path.stem[:part.start()]}-{i:05d}-of-{part[2]}.gguf") for i in range(1, int(part[2]) + 1)]
         missing = [p for p in others if not p.exists()]
         size = sum(p.stat().st_size for p in others if p.exists())
+        last = others[-1].stat().st_size if len(others) > 1 and not missing else 0
         problem = f"还缺 {len(missing)} 个分卷文件" if missing else ""
     try:
         h = read_header(path)
@@ -52,7 +57,8 @@ def look_at(path: Path) -> ModelFile:
     vision = kind == "clip" or h.get("general.type") == "mmproj"
     width = h.get("clip.vision.projection_dim" if vision else f"{kind}.embedding_length", 0)
     title = str(h.get("general.name") or path.stem)
-    return ModelFile(path, title, kind, size, int(h.get(f"{kind}.block_count", 0)), int(width or 0), vision, problem)
+    return ModelFile(path, title, kind, size, int(h.get(f"{kind}.block_count", 0)), int(width or 0), vision, problem,
+                     last if kind in TABLE else 0)
 
 
 def find_models(folders: list[Path]) -> list[ModelFile]:
@@ -132,8 +138,8 @@ def layers_that_fit(model: ModelFile, vision: ModelFile | None, card: int, in_us
     in_use: what other programs occupy there now; a browser and a game shop can take several GB."""
     if not card or not model.blocks:
         return ALL_LAYERS
-    each = model.size / (model.blocks + 1)
-    room = (card - max(KEEP_FREE, in_use + OWN_NEEDS) - (vision.size if vision else 0)) / each
+    each = (model.size - model.table) / (model.blocks + 1)
+    room = (card - max(KEEP_FREE, in_use + TABLE.get(model.kind, OWN_NEEDS)) - (vision.size if vision else 0)) / each
     return ALL_LAYERS if room >= model.blocks + 1 else max(0, int(room))
 
 

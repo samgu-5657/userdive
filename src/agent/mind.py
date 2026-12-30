@@ -80,6 +80,7 @@ three of them as they stand on the screen ("你要 A，还是 B？"). Before fai
 whether that is meant. Never answer only that you did not understand.
 Pages the user talks about may be in another browser tab: a search or an opened address is a new tab, and the page before
 is still open in its own. Press the tab to go there; "back" does not lead there.
+A cookie or privacy banner in the way: press the one for only what is necessary, or reject; never "accept all".
 After typing into a search field press enter. Search results: prefer the official page, skip advertisements and pictures.
 """
 ONLY = 'This move only: press what the user calls "%s". Nothing else is wanted now, and nothing is done yet. Answer click, or look if it can only be found by its looks, or ask, or fail if nothing like it is there.\n'

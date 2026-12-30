@@ -1,0 +1,52 @@
+[
+ {
+  "game": "key",
+  "seed": 1,
+  "good": 0.0,
+  "moves": 6,
+  "seconds": 3.0,
+  "studies": 0,
+  "per_move_s": 1.5,
+  "random": 0.07
+ },
+ {
+  "game": "smallest",
+  "seed": 1,
+  "good": 0.03,
+  "moves": 39,
+  "seconds": 9.2,
+  "studies": 0,
+  "per_move_s": 2.2,
+  "random": 0.19
+ },
+ {
+  "game": "row",
+  "seed": 1,
+  "good": 0.5,
+  "moves": 5,
+  "seconds": 9.9,
+  "studies": 0,
+  "per_move_s": 1.6,
+  "random": 0.07
+ },
+ {
+  "game": "lights",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 3,
+  "seconds": 3.4,
+  "studies": 0,
+  "per_move_s": 1.7,
+  "random": 0.24
+ },
+ {
+  "game": "boxes",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 2.2,
+  "studies": 0,
+  "per_move_s": 1.1,
+  "random": 0.12
+ }
+]

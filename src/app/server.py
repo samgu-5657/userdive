@@ -11,7 +11,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from .models import ModelFile
+from .models import TABLE, ModelFile
 
 PORT = 8080
 START_S = 240.0
@@ -22,9 +22,13 @@ PICTURE = 2116
 
 
 def command(exe: Path, model: ModelFile, vision: ModelFile | None, layers: int, port: int = PORT) -> list[str]:
-    eyes = ["--mmproj", str(vision.path), "--image-max-tokens", str(PICTURE)] if vision else []
+    """A model with a table (Qwen4) reads it from the disk while it works; the rest of it takes little room beside its weights, so it
+    gets more context and bigger bites. It also sees small pictures wrongly, up and down by half, with less than 1024 tokens."""
+    table = model.kind in TABLE
+    eyes = ["--mmproj", str(vision.path), "--image-max-tokens", str(PICTURE), *(["--image-min-tokens", "1024"] if table else [])] if vision else []
     return [str(exe), "-m", str(model.path), *eyes, "-ngl", str(layers), "-fa", "on", "--host", "127.0.0.1", "--port", str(port),
-            "-c", str(CONTEXT), "-np", "1", "-ub", "128", "--reasoning", "off", "--fit", "off", "-lm", "none"]
+            "-c", str(2 * CONTEXT if table else CONTEXT), "-np", "1", "-ub", "512" if table else "128", "--reasoning", "off", "--fit", "off",
+            *(["-lm", "mmap", "-lzm", "on"] if table else ["-lm", "none"])]
 
 
 def what_went_wrong(log: str) -> str:
@@ -73,6 +77,16 @@ def bytes_read(process: subprocess.Popen) -> int:
     return counts[3] if k.GetProcessIoCounters(int(process._handle), counts) else 0
 
 
+def bytes_mapped(process: subprocess.Popen) -> int:
+    """How much memory a program has touched: files that are mapped into memory are never "read". 0 if unknown."""
+    if sys.platform != "win32" or not hasattr(process, "_handle"):
+        return 0
+    sizes = (ctypes.c_size_t * 9)()                  # PROCESS_MEMORY_COUNTERS: two short numbers, peak, then the working set
+    k = ctypes.WinDLL("kernel32")
+    k.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
+    return sizes[2] if k.K32GetProcessMemoryInfo(int(process._handle), sizes, ctypes.sizeof(sizes)) else 0
+
+
 class ModelServer:
     """state: off | starting | ready | failed | foreign (one that somebody else started is answering)"""
 
@@ -105,7 +119,8 @@ class ModelServer:
             return 1.0
         if self.state != "starting" or p is None or m is None:
             return 0.0
-        return min(0.95, bytes_read(p) / max(1, m.size + (self.vision.size if self.vision else 0)))
+        done = bytes_read(p) + (bytes_mapped(p) if m.table else 0)
+        return min(0.95, done / max(1, m.size - m.table + (self.vision.size if self.vision else 0)))
 
     def look(self) -> str:
         """Bring the state up to date. Quick; call it now and then."""

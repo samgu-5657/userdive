@@ -20,6 +20,7 @@ from typing import Any, Callable, Sequence
 import httpx
 
 from .config import ModelClientConfig
+from .thinking import fitted
 from .exceptions import (CapabilityError, ConfigError, ModelClientError, ModelHTTPError, ModelResponseError,
                          ModelTimeoutError, ModelUnavailableError, RequestCancelledError)
 from .images import describe_data_url
@@ -321,6 +322,7 @@ class LocalModelClient:
             body["seed"] = seed
         if stream:
             body["stream_options"] = {"include_usage": True}
+        extra = fitted(body["model"], body["messages"], extra)
         if extra:
             bad = _RESERVED_BODY_KEYS & set(extra)
             if bad:

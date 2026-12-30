@@ -235,7 +235,7 @@ def test_the_progress_is_what_has_been_read(monkeypatch, tmp_path):
     s = ModelServer(tmp_path / "x.log", ask=lambda path: None)
     assert s.progress == 0
     s.state, s._process = "starting", SimpleNamespace(poll=lambda: None)
-    s.model, s.vision = SimpleNamespace(size=900), SimpleNamespace(size=100)
+    s.model, s.vision = SimpleNamespace(table=0, size=900), SimpleNamespace(size=100)
     monkeypatch.setattr(server, "bytes_read", lambda p: 460)
     assert s.progress == 0.46
     monkeypatch.setattr(server, "bytes_read", lambda p: 5000)

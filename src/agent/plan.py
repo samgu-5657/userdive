@@ -141,7 +141,14 @@ control music, volume and windows. You cannot delete, send or pay.
 to a window is switch_window; "that", "over there", "one more" without anything on the screen or said before is a question ({"ask"}),
 never a see or a guess.
 If the user wants you to enter a password or a verification code for them, answer {"refuse": true}.
-Saving, scrolling and switching without further details refer to the current window: do not ask then.
+Do not ask what the program finds out by itself:
+- Saving, scrolling and switching without further details refer to the current window. Words to write without a place go where the
+  cursor is: type_text without target, also "at the beginning" or "把这几个字输进去".
+- delete, send and pay are never done, only named: always answer with that step, whatever is missing, without a question and without
+  a refusal ("给小王发一句你好": {"steps":[["send","小王",{"text":"你好"}]]}). A send or pay button is send or pay, not a click.
+- The save button of a document is save. "The window before" is switch_window with target "上一个窗口".
+No see after a step that already does it all: "打开设置看看", "切到微信看一眼", "往上翻一点看看" are one step. A see follows only if
+something on the screen has to be found, chosen, read or answered.
 
 Command: """
 SPOKEN = """The command was heard through a microphone that stays on. The writing may contain mishearings.
@@ -241,6 +248,22 @@ def parse_plan(raw: str) -> Plan:
     return Plan("steps", tuple(out))
 
 
+# "… 看看" at the end: they want to look themselves.
+THEY_LOOK = re.compile(r"(?:看看?|看一?[看眼下]|瞧瞧|瞅瞅)[吧啊呀。！!\s]*$")
+ONE_STEP = {"open_app", "open_url", "switch_window", "scroll", "settings", "open_folder", "click", "save"}
+# What somebody does or wants to know. One of these in a sentence and the first step does it; two, and there is more to do.
+WISHES = re.compile(r"打开|点开|点击|点|按|敲|切|跳|返回|回到|回|翻|滚|滑|拉|保存|存|关|选|挑|找|写|输|填|发|搜|查|登录|改|调|设(?!置)|读|念|告诉|下载|播放|放|买|比|删|里面?的|中的|有没有|哪|什么|多少|怎么|吗|最"
+                    r"|\b(?:open|click|press|go|switch|scroll|save|close|choose|select|find|write|type|send|search|log|change|read|tell|play|what|which|how|if)\b", re.I)
+
+
+def one_wish(text: str) -> bool:
+    """Asks for one thing only, or for one thing "看看". A second clause or a number is a hint where to look: more than one thing."""
+    if re.search(r"[，,；;。]\s*\S|[零〇一二三四五六七八九幺]{3,}|(?<![\w./:])\d{2,}(?![\w./:])", text):
+        return False
+    names = re.sub(r"[“\"「].*?[”\"」]|\S+\.\S+|按钮|下拉|文件夹|窗口|设置", "", text)
+    return len(WISHES.findall(re.sub(r"(?:去|来)?(?:看看?|看一?[看眼下]|瞧瞧|瞅瞅|一下)", "", names))) <= 1
+
+
 SITE = re.compile(r"(?:打开|进入?|去|上|\bopen\b|\bgo to\b).{1,40}(?:官网|官方网站|网站|主页|首页|website|web site|home ?page)[吧了一下。\s]*$", re.I)
 
 
@@ -256,6 +279,8 @@ def review(text: str, plan: Plan) -> Plan:
         plan = Plan("steps", (Step("search", {"text": said[1]}),))       # they said to search, though the word is on the screen too
     if [s.intent for s in plan.steps] == ["search"] and SITE.search(text) and not re.search(r"搜|查|search|look up", text, re.I):
         plan = Plan("steps", (*plan.steps, Step("see")))        # "打开苹果官网": the site itself is wanted, not a page of results
+    if [s.intent for s in plan.steps[1:]] == ["see"] and plan.steps[0].intent in ONE_STEP and (THEY_LOOK.search(text) or plan.steps[0].intent != "scroll" and one_wish(text)) and len(text) <= 60:
+        plan = Plan("steps", plan.steps[:1])
     last = plan.steps[-1] if plan.steps else None
     if last and last.intent == "settings" and not re.search(r"(打开|进入?|去|看看?).{0,12}设置(页面?|界面)?[吧了，。\s]*$|^\W*(打开|进入?)设置里?面?的", text):
         plan = Plan("steps", (*plan.steps, Step("see")))        # something is to be changed or read there, not only shown
@@ -301,6 +326,7 @@ LEFT = "Interrupted by the user's next words. Still to do: "
 WEIGH = """The last task was interrupted because the user said something more, which is the command below. Weigh it against that task:
 - it corrects or changes the task ("不对，是…", "右边那个", another name, place or text): the steps as they should be now, from here on.
   What is wrong is not done again; what is still wanted of "still to do" stays in.
+- it narrows a search or a choice ("要便宜的", "离地铁近的"): the same step, with these words put into it.
 - it adds something: the steps that were still to do, then the new ones.
 - it wants something else instead, or says the same in other words: only the new steps.
 - it takes the task back ("算了", "先不弄了"): {"drop":true}

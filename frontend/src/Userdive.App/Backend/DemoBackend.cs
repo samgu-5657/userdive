@@ -22,8 +22,8 @@ public sealed class DemoBackend : IBackend
     private readonly Func<int, Task> _wait;
     private readonly bool _full;
     private string _mode = "", _look = "off";
-    private bool _mic, _ball;
-    private int _round;
+    private bool _mic, _ball, _asleep;
+    private int _round, _loads;
 
     /// <param name="wait">Milliseconds to wait; tests pass one that does not.</param>
     /// <param name="full">Everything is installed and memories exist, for pictures.</param>
@@ -75,6 +75,7 @@ public sealed class DemoBackend : IBackend
         switch (what)
         {
             case "choose":
+                Awake();
                 _mode = (string)args[0];
                 (_ball, _mic, _look) = (_mode == "voice", false, "off");
                 Write("hint", _mode switch
@@ -86,6 +87,7 @@ public sealed class DemoBackend : IBackend
                 Ball();
                 break;
             case "typed":
+                Awake();
                 if (_mode == "") _mode = "type";
                 _ = Work((string)args[0]);
                 return;
@@ -93,6 +95,20 @@ public sealed class DemoBackend : IBackend
                 _mic = !_mic;
                 _look = _mic ? "listening" : "off";
                 break;
+            case "voice_off":
+                (_mic, _look) = (false, _look == "listening" ? "off" : _look);
+                break;
+            case "sleep":
+                _round++;
+                _loads++;
+                (_asleep, _mode, _look, _mic, _ball) = (true, "", "off", false, false);
+                Model("off");
+                Ball();
+                Write("hint", "澪汐休息了。写一句话，或点“叫醒澪汐”，她就回来。（这里是演示，没有真的模型）");
+                break;
+            case "model":
+                _ = Load();
+                return;
             case "pause":
                 _look = _look == "paused" ? "acting" : "paused";
                 break;
@@ -103,6 +119,7 @@ public sealed class DemoBackend : IBackend
                 break;
             case "ball":
                 _ball = !_ball;
+                if (!_ball) (_mic, _look) = (false, _look == "listening" ? "off" : _look);
                 Ball();
                 break;
             case "ball_pressed":
@@ -134,6 +151,29 @@ public sealed class DemoBackend : IBackend
                 return;
         }
         State();
+    }
+
+    private void Model(string state) => Say($$"""{"event":"model","state":"{{state}}","name":"Muse-Glimmer-1.5-30B","message":""}""");
+
+    private void Awake()
+    {
+        if (!_asleep) return;
+        _loads++;
+        _asleep = false;
+        Model("ready");
+    }
+
+    private async Task Load()
+    {
+        var load = ++_loads;
+        Model("starting");
+        for (var i = 0; i <= 20; i++)
+        {
+            Say($$"""{"event":"loading","part":{{(i / 20.0).ToString(System.Globalization.CultureInfo.InvariantCulture)}}}""");
+            await _wait(120);
+            if (load != _loads) return;          // cancelled, or already awake
+        }
+        Awake();
     }
 
     private async Task Work(string text)

@@ -326,6 +326,22 @@ public class DeskTests
     }
 
     [AvaloniaFact]
+    public void The_demo_on_the_website_knows_the_buttons_that_switch_off()
+    {
+        var (desk, _) = Pictures.Demo();
+        desk.OpenHerCommand.Execute(null);
+        desk.SwitchVoiceCommand.Execute(null);
+        Assert.True(desk.IsBallOpen && desk.IsMicOn);
+        desk.SwitchVoiceCommand.Execute(null);
+        Assert.True(desk.IsBallOpen && !desk.IsMicOn);
+        desk.SwitchVoiceCommand.Execute(null);
+        desk.SleepCommand.Execute(null);
+        Assert.Equal(("off", false, false), (desk.ModelState, desk.IsBallOpen, desk.IsMicOn));
+        desk.SleepCommand.Execute(null);
+        Assert.Equal("ready", desk.ModelState);
+    }
+
+    [AvaloniaFact]
     public void One_button_switches_her_model_off_and_on_again()
     {
         var (desk, back) = New();

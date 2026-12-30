@@ -38,8 +38,8 @@
             <Panel.Transitions><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="BackEaseOut" /></Transitions></Panel.Transitions>
             <Border x:Name="Rim" CornerRadius="22" Background="{DynamicResource PearlLit}" BorderBrush="{DynamicResource Ink}" BorderThickness="1.8" />
             <Border CornerRadius="19" Margin="3.5" BorderBrush="{DynamicResource Accent}" BorderThickness="1" Opacity="0.7" />
-            <c:Trim Kind="wave" Width="48" Height="5" Margin="0,0,24,5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Ink="{DynamicResource Accent}" Opacity="0.65" />
-            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" Margin="8,0,30,0" VerticalAlignment="Center" />
+            <c:Trim Kind="wave" Width="20" Height="5" Margin="0,0,20,8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Ink="{DynamicResource Accent}" Opacity="0.65" />
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" Margin="8,0,44,0" VerticalAlignment="Center" />
             <c:Trim Width="28" Height="23" Margin="0,-7,-5,0" HorizontalAlignment="Right" VerticalAlignment="Top" RenderTransform="rotate(18deg)" Ink="{DynamicResource Accent}" Ground="{DynamicResource Ground}" />
             <Ellipse Width="7" Height="7" Margin="0,0,16,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource Ground}" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" />
             <Ellipse Width="5" Height="5" Margin="0,0,9,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource Ground}" Stroke="{DynamicResource Accent}" StrokeThickness="1.2" />

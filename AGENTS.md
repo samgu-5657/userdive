@@ -5,7 +5,7 @@ This project controls a real Windows desktop. A careless command moves the owner
 ## Never
 
 - Never run anything that operates the desktop: `scripts/run_live_actions.ps1`, `scripts/manual_takeover_check.py`,
-  `scripts/bench/collect.py`, `scripts/phase2_demo.py --live`, `scripts/agent.py --live`, `scripts/voice.py`, `scripts/home.py`, `scripts/live_tasks.py`, `scripts/live_m5.py`, `scripts/live_daily.py`, `scripts/soak.py`, `scripts/live_game.py`, `scripts/play_minesweeper.py`, `scripts/play_catcher.py`, `Userdive.Desktop` without `--check`, `python -m bridge` without `--try-out`, `start.cmd`, `scripts/start.ps1`, or pytest with `-m live_actions` / `-m live`.
+  `scripts/bench/collect.py`, `scripts/phase2_demo.py --live`, `scripts/agent.py --live`, `scripts/voice.py`, `scripts/home.py`, `scripts/live_tasks.py`, `scripts/live_m5.py`, `scripts/live_daily.py`, `scripts/soak.py`, `scripts/live_game.py`, `scripts/play_minesweeper.py`, `scripts/play_catcher.py`, `scripts/play_range.py`, `Userdive.Desktop` without `--check`, `python -m bridge` without `--try-out`, `start.cmd`, `scripts/start.ps1`, or pytest with `-m live_actions` / `-m live`.
 - Never record from the microphone and never play sound. Speech code is tested with made-up arrays or files.
 - Never set `LCA_LIVE_ACTIONS`, `LCA_LIVE_APPS` or `LCA_LIVE_NOTEPAD`.
 - Never change these without being asked for exactly that: `src/executor/`, `src/guard/`, `config/executor.toml`,

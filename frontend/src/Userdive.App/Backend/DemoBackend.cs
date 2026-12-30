@@ -54,7 +54,7 @@ public sealed class DemoBackend : IBackend
             """);
         Say("""
             {"event":"speech","folder":"桌面\\rocm\\speech","line":"",
-             "using":{"title":"X-ASR","detail":"已经载入，点“说话”就用它。在处理器上运行，不占显存","stop":"停止词模型：5 MB，专门听“停止”，固定不换"},
+             "using":{"title":"X-ASR","detail":"没有载入，不占内存。打开语音时才载入。在处理器上运行，不占显存","stop":"停止词模型：5 MB，专门听“停止”，固定不换"},
              "rows":[{"title":"X-ASR","detail":"169 MB   sherpa-onnx-x-asr-480ms-streaming","path":"a","using":true,"usable":true},
                      {"title":"Rumble","detail":"648 MB   这种模型要等你说完才能写字，现在还不支持","path":"b","using":false,"usable":false}]}
             """);

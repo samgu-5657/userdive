@@ -452,7 +452,8 @@ class Desk:
             self.home.write("bad", f"麦克风打不开（{type(e).__name__}）")
 
     def voice_off(self) -> None:
-        """One press for all of it: she stops reading aloud and no longer listens. What she is doing goes on."""
+        """One press for all of it: she stops reading aloud, no longer listens, and the recognition models leave the memory.
+        What she is doing goes on."""
         self.speaker.hush()
         if self.session and self.session.talk.listening:
             self.session.talk.toggle()

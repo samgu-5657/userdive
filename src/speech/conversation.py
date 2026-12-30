@@ -34,6 +34,8 @@ AHEAD_S = 0.6                            # so long a silence: start understandin
                                          # Sooner, the last word is often still missing and the early start was in vain
 SKIP_ENDS_S = 1.5                        # longer than the pause that ends a sentence
 RESUME = "\0resume"                     # stands for "the rest of the paused task" among the sentences
+LOADS = "正在载入语音识别，约两秒。可以先说，不会漏掉"
+NO_EARS = "语音识别模型载入失败，现在只能打字。请在“模型”页看看它还在不在"
 OWN_WORDS = "voice"                      # reason given to the executor: this halt came from the conversation itself
 
 
@@ -197,20 +199,44 @@ class Conversation:
             self._round += 1
             self._need_go_on, self._go_on, self._skip = False, True, False     # pressing the key is a clear "go on"
             n, resampler = self._round, StreamingResampler(self._rate, DEFAULT_SAMPLE_RATE_OUT)
-            self._sound.put((n, None, 0.0))   # makes the hearing thread forget the last round
 
             def take(chunk: np.ndarray) -> None:          # audio thread: only hand over
                 mono = chunk.reshape(len(chunk), -1).mean(axis=1) if chunk.ndim > 1 else chunk
                 self._sound.put((n, resampler.process(mono), time.monotonic()))
-            self.source.start(take)
+            loads = not getattr(self.ears, "loaded", True)
+            if loads:
+                self.ears.wake()
+            self._sound.put((n, None, 0.0))   # makes the hearing thread load what it needs and forget the last round
+            try:
+                self.source.start(take)
+            except BaseException:
+                self._rest_ears()
+                raise
             self._listening = True
-        self.show("mic", "on")
+            self.show("mic", "on")
+            if loads:
+                self.show("waiting", LOADS)
         return True
+
+    def _rest_ears(self) -> None:
+        """The models leave the memory; the next press loads them again."""
+        if hasattr(self.ears, "rest"):
+            self.ears.rest()
+
+    def _ears_are_there(self, n: int) -> None:
+        """In the hearing thread, after loading."""
+        with self._lock:
+            if self._listening and n == self._round:
+                if getattr(self.ears, "problem", ""):
+                    self.show("waiting", NO_EARS)
+                else:
+                    self.show("mic", "on")
 
     def _close_mic(self) -> None:
         self._listening = False
         self._round += 1
         self.source.stop()
+        self._rest_ears()
         self._drop_waiting()
         self._question = None
         self.show("mic", "off")
@@ -240,7 +266,10 @@ class Conversation:
             if self._closing:
                 return
             if samples is None:
+                loads = not getattr(self.ears, "loaded", True)
                 self.ears.reset()
+                if loads:
+                    self._ears_are_there(n)
                 continue
             if n != self._round or not len(samples):
                 continue

@@ -493,3 +493,85 @@ def test_what_is_said_while_it_looks_goes_to_the_running_task(talk):
     talk.gate.set()
     until(lambda: talk.done == ["第一件", "打开浏览器"])
     talk.agent = None
+
+
+class Loaded(Ears):
+    """Writes down whatever comes: one sentence for each chunk."""
+
+    def feed(self, samples):
+        return [Heard("sentence", "打开记事本")]
+
+
+def on_demand(talk, make):
+    from speech.ears import EarsOnDemand
+    talk.c.ears = EarsOnDemand(make)
+    return talk.c.ears
+
+
+def test_the_models_are_in_memory_only_while_the_voice_is_on(talk):
+    import weakref
+    made = []
+
+    def make():
+        ears = Loaded()
+        made.append(weakref.ref(ears))
+        return ears
+    ears = on_demand(talk, make)
+    assert not ears.loaded and not made                               # nothing is loaded before the voice is switched on
+    for turn in (1, 2):
+        talk.c.toggle()
+        until(lambda: ears.loaded)
+        talk.source.take(np.zeros((800, 1), np.float32))
+        until(lambda: len(talk.done) == turn)
+        talk.idle()
+        talk.c.toggle()
+        until(lambda: made[-1]() is None)                             # really gone, nobody holds it any more
+        assert not ears.loaded and len(made) == turn
+
+
+def test_what_is_said_while_the_models_load_is_not_lost(talk):
+    from speech.conversation import LOADS
+    gate = threading.Event()
+    ears = on_demand(talk, lambda: gate.wait(5) and Loaded())
+    talk.c.toggle()
+    talk.source.take(np.zeros((800, 1), np.float32))
+    assert talk.shown[-2:] == [("mic", "on"), ("waiting", LOADS)] and not ears.loaded and talk.done == []
+    gate.set()
+    until(lambda: talk.done == ["打开记事本"])
+    assert talk.shown.count(("mic", "on")) == 2                       # shown again: now it really listens
+
+
+def test_switched_off_while_loading_leaves_nothing_behind(talk):
+    gate, begun = threading.Event(), threading.Event()
+
+    def make():
+        begun.set()
+        gate.wait(5)
+        return Loaded()
+    ears = on_demand(talk, make)
+    talk.c.toggle()
+    talk.source.take(np.zeros((800, 1), np.float32))
+    assert begun.wait(5)
+    talk.c.toggle()
+    gate.set()
+    until(lambda: talk.c._sound.empty())
+    time.sleep(0.05)
+    assert not ears.loaded and talk.done == [] and talk.shown[-1] == ("mic", "off")
+
+
+def test_models_that_cannot_be_loaded_are_reported_and_tried_again(talk):
+    from speech.conversation import NO_EARS
+    broken = [True]
+
+    def make():
+        if broken[0]:
+            raise RuntimeError("no such file")
+        return Loaded()
+    on_demand(talk, make)
+    talk.c.toggle()
+    until(lambda: ("waiting", NO_EARS) in talk.shown)
+    talk.c.toggle()
+    broken[0] = False
+    talk.c.toggle()
+    talk.source.take(np.zeros((800, 1), np.float32))
+    until(lambda: talk.done == ["打开记事本"])

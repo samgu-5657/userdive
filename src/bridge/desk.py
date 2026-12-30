@@ -180,11 +180,11 @@ class RemoteDesk(main.Desk):
         self.show_guide()
 
     def show_speech(self) -> None:
-        """The models that listen. They run beside the big one, on the processor, while the way of speaking is chosen."""
+        """The models that listen. They run beside the big one, on the processor, as long as the voice is switched on."""
         if not self.can_act:
             return
         now, s = ears.in_use(self._ears, self.settings.speech_model), self.session
-        state = "还没有载入，选好用法时才载入" if not s or s.voice_problem else "正在听" if s.talk.listening else "已经载入，点“说话”就用它"
+        state = "正在听" if s and s.talk.listening else "没有载入，不占内存。打开语音时才载入"
         rows = [{"title": m.title, "detail": f"{m.size / 1e6:.0f} MB   " + (m.problem or m.path.name), "path": m.path.name, "using": m == now, "usable": m.usable}
                 for m in self._ears if m.kind == "hear"]
         stop = next((m for m in self._ears if m.kind == "stop" and m.usable), None)

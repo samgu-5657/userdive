@@ -102,7 +102,7 @@ public sealed partial class DeskModel : ObservableObject
     public string HerTip => !CanAct ? "悬浮的澪汐只支持 Windows，这里可以直接打字" : IsBallOpen ? "让她从桌面上回来" : "她会来到桌面上。点她一下，就可以开始说话";
     /// <summary>The microphone in words. As long as it is on, this switches it off, also while she reads something aloud.</summary>
     public string VoiceWord => IsMicOn ? "关闭语音" : Look == "speaking" ? "停止朗读" : "打开语音";
-    public string VoiceTip => !CanMic ? "先点“打开澪汐”，或写一句话，就可以开语音了" : IsMicOn ? "点一下，她就不听、也不念了" : Look == "speaking" ? "她正在念，点一下就不念了" : "点一下，她就开始听你说话";
+    public string VoiceTip => !CanMic ? "先点“打开澪汐”，或写一句话，就可以开语音了" : IsMicOn ? "点一下，她就不听、也不念了，语音识别模型也一起退出" : Look == "speaking" ? "她正在念，点一下就不念了" : "点一下，载入语音识别（约两秒），她就开始听你说话";
     public bool CanHalt => IsBusy || CanGoOn;
     public string PauseWord => CanGoOn ? "继续" : "暂停";
     public bool IsModelReady => ModelState is "ready" or "foreign";

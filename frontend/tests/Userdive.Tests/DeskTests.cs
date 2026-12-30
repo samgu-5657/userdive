@@ -236,6 +236,32 @@ public class DeskTests
     }
 
     [AvaloniaFact]
+    public void The_voice_can_be_switched_off_beside_the_button_that_sends_her_home()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        Dispatcher.UIThread.RunJobs();
+        Button Voice() { Dispatcher.UIThread.RunJobs(); return window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Voice"); }
+        Assert.True(Voice().IsEffectivelyVisible && !Voice().IsEffectivelyEnabled);           // nobody is there yet who could listen
+        back.Say("""{"event":"face","look":"listening"}""");
+        back.Say("""{"event":"state","mode":"voice","text":"正在听的说明","mic":true,"can_mic":true,"ball":true}""");
+        Assert.True(Voice().IsEffectivelyEnabled);
+        Assert.Equal(("收起澪汐", "关闭语音"), (desk.HerWord, desk.VoiceWord));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "正在听的说明");      // the line under her name is gone
+        back.Orders.Clear();
+        Voice().Command!.Execute(Voice().CommandParameter);
+        Assert.Equal(["""{"do":"mic","args":[]}"""], back.Orders);
+        back.Say("""{"event":"state","mode":"voice","text":"","mic":false,"can_mic":true,"ball":false}""");
+        back.Say("""{"event":"face","look":"off"}""");
+        Assert.Equal(("打开澪汐", "打开语音"), (desk.HerWord, desk.VoiceWord));
+        back.Say("""{"event":"face","look":"speaking"}""");
+        Assert.Equal("停止朗读", desk.VoiceWord);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_switches_on_the_home_page_turn_on_and_off()
     {
         var (desk, back) = New();

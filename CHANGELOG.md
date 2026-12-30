@@ -5,6 +5,8 @@
 
 ## [未发布]
 
+## [0.4.1] - 2026-12-30
+
 ### 新增
 
 - 做不成的事不会一直卡着：找一个按钮最多 25 秒；如果你已经说了下一句，12 秒没有结果就先做后面那句。（#12）
@@ -128,7 +130,8 @@
 - 安装包没有签名，第一次打开时系统会提醒。
 - 模型不在安装包里，要自己下载。
 
-[未发布]: https://github.com/samgu-5657/userdive/compare/v0.4.0...HEAD
+[未发布]: https://github.com/samgu-5657/userdive/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/samgu-5657/userdive/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/samgu-5657/userdive/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/samgu-5657/userdive/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/samgu-5657/userdive/compare/v0.1.0...v0.2.0

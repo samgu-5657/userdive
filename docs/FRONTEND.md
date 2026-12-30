@@ -56,7 +56,7 @@ src/bridge/                 Python 这一侧的桥
 | `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |
 | `guide` | 还缺哪些文件：`steps[]` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
-| `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，是屏幕底部的文字条）；`through` 为真时鼠标点击要穿过她和气泡 |
+| `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，两个都没有）；`through` 为真时鼠标点击要穿过她和气泡 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
 | `window`、`open_folder` | 请窗口缩小、出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |

@@ -178,7 +178,7 @@ public class DeskTests
         (desk.Look, desk.StripLook, desk.StripBadge, desk.StripText) = ("paused", "listening", "在听", "请说话。再按 Ctrl+Alt+Shift+V 关闭麦克风");
         (desk.CanGoOn, desk.CanMic, desk.IsMicOn) = (true, true, true);
         var ball = new BallView { Width = 99 + BallView.ExtrasWidth, Height = 99 };
-        var stack = new StackPanel { Children = { ball, new StripView { Width = 820 } } };
+        var stack = new StackPanel { Children = { ball } };
         var window = new Window
         {
             Width = 840, Height = 180, DataContext = desk, Content = stack,
@@ -322,6 +322,33 @@ public class DeskTests
         Assert.Equal(["""{"do":"voice_off","args":[]}"""], back.Orders);
         back.Say("""{"event":"state","mode":"voice","text":"","mic":false,"can_mic":true,"ball":true}""");
         Assert.False(Shown("TheVoice"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void One_button_switches_her_model_off_and_on_again()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 860, Height = 600, DataContext = desk, Content = new MainView() };
+        window.Show();
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        string[] Press()
+        {
+            Dispatcher.UIThread.RunJobs();
+            var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Sleep");
+            Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
+            back.Orders.Clear();
+            button.Command!.Execute(null);
+            return [.. back.Orders];
+        }
+        const string sleep = """{"do":"sleep","args":[]}""", wake = """{"do":"model","args":[]}""";
+        foreach (var (state, word, order) in ((string, string, string)[])[("ready", "让澪汐休息", sleep), ("starting", "先不叫醒", sleep), ("foreign", "让澪汐休息", sleep),
+                                                                          ("off", "叫醒澪汐", wake), ("failed", "叫醒澪汐", wake)])
+        {
+            back.Say($$"""{"event":"model","state":"{{state}}","name":"模型","message":""}""");
+            Assert.Equal([order], Press());
+            Assert.Equal(word, desk.SleepWord);
+        }
         window.Close();
     }
 

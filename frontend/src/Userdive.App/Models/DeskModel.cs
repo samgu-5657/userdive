@@ -48,7 +48,7 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string Fatal { get; set; } = "";
     [ObservableProperty] public partial string DataFolder { get; set; } = "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(ModelButton), nameof(IsModelReady), nameof(IsModelLoading), nameof(ShowsLoading), nameof(IsLoadingUnknown), nameof(CanSwitchModel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(IsAwake), nameof(SleepWord), nameof(SleepLine), nameof(SleepTip), nameof(IsModelReady), nameof(IsModelLoading), nameof(ShowsLoading), nameof(IsLoadingUnknown), nameof(CanSwitchModel))]
     public partial string ModelState { get; set; } = "off";
     /// <summary>How much of the model is loaded, 0 to 100.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(LoadingWord), nameof(IsLoadingUnknown))] public partial double Loading { get; set; }
@@ -115,7 +115,15 @@ public sealed partial class DeskModel : ObservableObject
     public bool IsDoing => Doing != "";
     public string DoingFor => DoingSeconds > 0 ? $"{DoingSeconds} 秒" : "";
     public bool CanSwitchModel => ModelState != "foreign";
-    public string ModelButton => ModelState switch { "ready" => "关闭模型", "starting" => "取消", _ => "启动模型" };
+    /// <summary>The large button with the shell: everything off, or her model on again.</summary>
+    public bool IsAwake => ModelState is "ready" or "foreign" or "starting";
+    public string SleepWord => ModelState switch { "ready" or "foreign" => "让澪汐休息", "starting" => "先不叫醒", _ => "叫醒澪汐" };
+    public string SleepLine => ModelState switch { "ready" => "关闭语言模型", "foreign" => "关闭语音", "starting" => "取消载入", _ => "启动语言模型" };
+    public string SleepTip => ModelState switch
+    {
+        "ready" => "语言模型、语音和桌面上的她一起关掉；正在做的事也会停下", "foreign" => "语音和桌面上的她会关掉。语言模型是别的窗口启动的，要在那边关",
+        "starting" => "不再载入语言模型", _ => "载入语言模型，她就能回答和做事了",
+    };
     public string ModelWord => ModelState switch
     {
         "ready" => "已就绪", "starting" => Loading >= 95 ? "马上就好" : $"正在载入 {Loading:0}%", "failed" => "启动失败", "foreign" => "由别的窗口启动", _ => "没有启动",
@@ -160,6 +168,7 @@ public sealed partial class DeskModel : ObservableObject
     }
 
     [RelayCommand] private void SwitchVoice() => _backend.Order(IsMicOn ? "voice_off" : "mic");
+    [RelayCommand] private void Sleep() => _backend.Order(IsAwake ? "sleep" : "model");
     [RelayCommand] private void Do(string order) => _backend.Order(order);
     [RelayCommand] private void UseModel(ModelRow row) => _backend.Order("use_file", row.Path);
     [RelayCommand] private void UseEar(ModelRow row) => _backend.Order("use_speech", row.Path);

@@ -125,8 +125,8 @@ internal sealed class DesktopApp(bool checking) : Application
 
     private void Words()
     {
-        if (_words is not null || !_desk!.IsStripOpen) return;
-        _words = _ball is null ? new StripWindow(_desk) : new BubbleWindow(_desk, _ball);
+        if (_words is not null || _ball is null || !_desk!.IsStripOpen) return;      // without her there is nothing on the desktop
+        _words = new BubbleWindow(_desk, _ball);
         _words.Show();
     }
 }

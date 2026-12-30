@@ -187,6 +187,52 @@ def test_one_press_ends_reading_aloud_and_listening(desk):
     assert desk.ball and not talk.listening
 
 
+def test_nothing_stays_on_the_desktop_when_she_is_sent_home(desk):
+    desk.order({"do": "choose", "args": ["voice"]})
+    desk.until(lambda: desk.ball and desk.strip)
+    desk.order({"do": "ball", "args": []})
+    assert desk.ball is None and desk.strip is None
+    last = [e for e in desk.sink.events if e["event"] in ("ball", "strip")][-2:]
+    assert [(e["event"], e["open"]) for e in last] == [("strip", False), ("ball", False)]     # her words first: they never stand alone
+    desk.order({"do": "typed", "args": ["打开浏览器"]})
+    assert desk.strip is None
+    desk.order({"do": "choose", "args": ["voice"]})
+    desk.until(lambda: desk.ball and desk.strip)
+
+
+def test_her_own_voice_is_in_memory_only_while_the_voice_is_on(desk):
+    wishes, read = [], []
+    desk.voice.want, desk.speaker.say = wishes.append, lambda text, rate: read.append(text)
+    desk.settings.speak = True
+    desk.order({"do": "choose", "args": ["voice"]})
+    desk.until(lambda: desk.ball)
+    assert True not in wishes
+    desk._heard("mic", "on")
+    assert wishes[-1] is True
+    desk._heard("result", "好了")
+    desk._heard("mic", "off")
+    assert wishes[-1] is False and read == ["好了"]
+    desk._heard("result", "又好了")                                  # switched off she does not speak, and nothing is loaded again
+    assert read == ["好了"] and wishes[-1] is False
+    desk._change("speak", True)                                       # asked for by hand, also without the microphone
+    desk._heard("result", "第三件")
+    assert read == ["好了", "第三件"]
+
+
+def test_one_press_puts_everything_to_sleep_also_in_the_middle_of_a_task(desk):
+    stopped, wishes = [], []
+    desk.server.stop, desk.voice.want = lambda: stopped.append(1), wishes.append
+    desk.order({"do": "choose", "args": ["voice"]})
+    desk.until(lambda: desk.ball)
+    session = desk.session
+    session.talk.busy = True
+    assert desk.order({"do": "sleep", "args": []})
+    assert session.said == ["stop"] and desk.session is desk.ball is desk.strip is None and stopped == [1] and wishes[-1] is False
+    desk.server.state = "foreign"                                     # started by somebody else: that is not ours to end
+    desk.order({"do": "sleep", "args": []})
+    assert stopped == [1] and "别的窗口" in desk.sink.of("write")[-1]["text"]
+
+
 def test_what_is_written_is_done_without_choosing_anything(desk):
     desk.order({"do": "typed", "args": ["打开浏览器"]})
     desk.until(lambda: desk.session and desk.session.said)
@@ -367,6 +413,7 @@ def test_reading_aloud_stops_at_once_when_it_is_switched_off(desk):
 def test_her_own_voice_is_in_memory_only_while_it_is_wanted(desk):
     wishes = []
     desk.voice.want = lambda on: wishes.append(on)
+    desk._heard("mic", "on")                                          # with the voice switched off it is never wanted
     for name, value, wanted in (("speak", True, True), ("voice", "慧慧", False), ("voice", "澪汐", True), ("speak", False, False)):
         assert desk.order({"do": "change", "args": [name, value]})
         desk.until(lambda: getattr(desk.settings, name) == value)

@@ -111,12 +111,6 @@ public partial class BubbleView : UserControl
     }
 }
 
-/// <summary>The same at the bottom of the screen, for when she is not on the desktop.</summary>
-public partial class StripView : UserControl
-{
-    public StripView() => AvaloniaXamlLoader.Load(this);
-}
-
 /// <summary>
 /// Asks before something that matters. "不要做" has the keyboard from the beginning, so that Enter never agrees by accident;
 /// the time runs out in the back end, which takes silence for a no.

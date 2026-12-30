@@ -276,29 +276,6 @@ public sealed class BubbleWindow : AsideWindow
     }
 }
 
-/// <summary>At the bottom of the screen, while she herself is not on the desktop.</summary>
-public sealed class StripWindow : AsideWindow
-{
-    public StripWindow(DeskModel desk) : base(desk)
-    {
-        Title = "澪汐在做什么";
-        DataContext = desk;
-        Content = new StripView();
-        (Width, Height, IsHitTestVisible) = (820, 64, false);
-        Opened += (_, _) =>
-        {
-            if (Screens.Primary is not { } screen) return;
-            var size = PixelSize.FromSize(new Size(Width, Height), RenderScaling);
-            Position = new PixelPoint(screen.WorkingArea.X + (screen.WorkingArea.Width - size.Width) / 2, screen.WorkingArea.Bottom - size.Height - 14);
-        };
-    }
-
-    protected override void Settle(nint handle)
-    {
-        if (OperatingSystem.IsWindows()) Win.LetThrough(handle, true);
-    }
-}
-
 public sealed class ConfirmWindow : Window
 {
     private readonly ConfirmView _view = new();

@@ -45,6 +45,7 @@ class RemoteDesk(main.Desk):
     def __init__(self, wire: Wire, *, can_act: bool, data: Path, voice: Engine | None = None, **more: Any):
         self.wire, self.can_act, self._held, self._guide = wire, can_act, "", False
         self._ears: list[ears.EarModel] = []
+        self._voice_on = False               # the microphone is on, as the session last reported
         self._new_ears = False               # chosen, but the running session still listens with the old one
         self._ears_line = ""                 # what came of the last wish to change the speech model
         # Desk builds its windows from these names, which is also where its tests put theirs.
@@ -64,7 +65,7 @@ class RemoteDesk(main.Desk):
             "choose": (self.choose, (str,)), "typed": (self.typed, (str,)), "mic": (self.mic, ()), "voice_off": (self.voice_off, ()), "pause": (self.pause_or_go_on, ()),
             "stop": (self.stop, ()), "read_again": (self.read_again, ()), "ball": (self.ball_on_off, ()),
             "ball_pressed": (self._press_ball, (str,)), "ball_moved": (self._move_ball, (int, int)),
-            "model": (self.model_on_off, ()), "refresh_models": (self.refresh_models, ()), "use_file": (self.use_file, (str,)),
+            "model": (self.model_on_off, ()), "sleep": (self.sleep, ()), "refresh_models": (self.refresh_models, ()), "use_file": (self.use_file, (str,)),
             "set_layers": (self.set_layers, (str,)), "try_model": (self.try_model, ()), "models_folder": (self.open_models_folder, ()),
             "use_speech": (self.use_speech, (str,)), "speech_folder": (self.open_speech_folder, ()), "logs_folder": (self.open_logs_folder, ()),
             "memory": (self.show_memory, ()), "forget": (self.forget, (str, str)), "forget_all": (self.forget_all, ()),
@@ -149,9 +150,21 @@ class RemoteDesk(main.Desk):
                 self.show_guide()
 
     def _ready_voice(self) -> None:
-        """Her own voice is kept in memory only while reading aloud is on."""
+        """Her own voice (3.4 GB) is kept in memory only while the voice is switched on. To read a typed answer it comes for a while."""
         if self.can_act:
-            self.voice.want(self.settings.speak and self.settings.voice == store.VOICES[0])
+            self.voice.want(self._voice_on and self.settings.speak and self.settings.voice == store.VOICES[0])
+
+    def _heard(self, kind: str, text: str) -> None:
+        super()._heard(kind, text)
+        if kind == "mic" and self._voice_on != (text == "on"):
+            self._voice_on = text == "on"
+            self._ready_voice()
+            if not self._voice_on:
+                self.home.write("hint", "语音已关闭：听和念的模型都退出了")
+
+    def voice_off(self) -> None:
+        super().voice_off()
+        self.voice.want(False)               # also if it only came to read one thing
 
     def close(self) -> None:
         self.voice.want(False)

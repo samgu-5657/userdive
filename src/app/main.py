@@ -65,6 +65,7 @@ class Desk:
         self.mode = ""
         self.ball: Ball | None = None
         self.strip: VoiceBar | None = None
+        self._silent = False                 # the voice was switched off: results are only written until it is on again
         self._news: queue.SimpleQueue = queue.SimpleQueue()
         self._worker = ThreadPoolExecutor(1, "home-worker")
         self._busy = ""                      # what the other thread is doing, for the user
@@ -203,6 +204,22 @@ class Desk:
         else:
             self.start_model()
 
+    def sleep(self) -> None:
+        """One press for everything that needs memory: the task, the voice, she herself on the desktop, and the large model."""
+        if self._busy and self.server.state != "starting":
+            self.home.write("hint", "请稍等，还在准备")
+            return
+        mine = self.server.state in ("ready", "starting")
+        self.voice_off()
+        if self._working():
+            self.session.talk.stop()
+        self._leave()
+        if mine:
+            self.server.stop()
+            self.home.write("hint", "澪汐休息了：语言模型和语音都已关闭，内存和显存还给电脑了。写一句话，或点“叫醒澪汐”，她就回来")
+        elif self.server.state == "foreign":
+            self.home.write("hint", "语音已经关闭。语言模型是在别的窗口里启动的，要在那边关")
+
     def start_model(self, then=lambda: None) -> None:
         """then() runs once a model answers."""
         if self.server.look() in ("ready", "foreign"):
@@ -330,8 +347,6 @@ class Desk:
         self.home.write("hint", {"voice": "已打开小球：点一下开始说话，再点一下结束。它做事时请别碰鼠标键盘。",
                                  "type": "可以打字了。它做事时请别碰鼠标键盘。",
                                  "plan": "只看计划：无论说什么、写什么，都不会操作电脑。"}[mode])
-        if self.settings.strip and self.strip is None:
-            self.strip = VoiceBar(master=self.root)
         if mode == "voice" and not self.session.voice_problem:
             self._show_ball()
             self.root.iconify()
@@ -368,6 +383,8 @@ class Desk:
             self.strip.show(kind, text)
         if kind in ("doing", "mic"):
             self.speaker.hush()              # from now on stop words must be heard
+        if kind == "mic":
+            self._silent = text != "on"
         if kind == "said":
             self.home.write("you", f"你：{text}")
             self._told = ""
@@ -376,7 +393,7 @@ class Desk:
         elif kind == "result":
             self.home.write("result", text)
             self._last = self._told or text
-            if self.settings.speak:
+            if self.settings.speak and not self._silent:
                 self._read(self._last)
         elif kind == "again":
             self._read(self._last or "还没有结果可以读")
@@ -483,12 +500,16 @@ class Desk:
     def _show_ball(self) -> None:
         if self.ball is None:
             self.ball = Ball(self.root, store.BALLS[self.settings.ball], list(self.settings.ball_at), self._ball_pressed, self._ball_moved)
+        if self.settings.strip and self.strip is None:
+            self.strip = VoiceBar(master=self.root)          # her words come and go with her
 
     def ball_on_off(self) -> None:
         if self.ball:
             self.voice_off()                 # nobody should be listened to by someone who is no longer to be seen
+            if self.strip:
+                self.strip.close()
             self.ball.close()
-            self.ball = None
+            self.ball = self.strip = None
         elif self.session:
             self._show_ball()
 
@@ -547,7 +568,9 @@ class Desk:
             self.ball.close()
             self.ball = None
             self._show_ball()
-        elif name == "strip" and self.session:
+        elif name == "speak" and value:
+            self._silent = False
+        elif name == "strip" and self.ball:
             if value and self.strip is None:
                 self.strip = VoiceBar(master=self.root)
             elif not value and self.strip:

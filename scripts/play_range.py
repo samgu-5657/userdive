@@ -46,6 +46,16 @@ def put_back_by_the_game(safety, pos: tuple[int, int], centre: tuple[int, int]) 
     return True
 
 
+def wait_until_put_back(safety, centre: tuple[int, int], where=win32.cursor_pos, at_most_s: float = 0.05) -> bool:
+    """The range needs a moment for it after a movement. Whatever else happens to the cursor is left to the safety check."""
+    end = time.perf_counter() + at_most_s
+    while not put_back_by_the_game(safety, where(), centre):
+        if time.perf_counter() > end or safety.state is not SafetyState.RUNNING:
+            return False
+        time.sleep(0.001)
+    return True
+
+
 def play_one(ctl, read, speed: str, seed: int, a, folder: Path) -> dict:
     log, row = folder / f"{speed}.jsonl", {"speed": speed, "seed": seed, "count": a.count, "move": a.move}
     game = subprocess.Popen([sys.executable, "-m", "practice.range3d", "--count", str(a.count), "--speed", speed, "--sens", str(a.sens), "--seed", str(seed),
@@ -77,11 +87,11 @@ def play_one(ctl, read, speed: str, seed: int, a, folder: Path) -> dict:
             return picture
 
         def turn(dx: int, dy: int) -> bool:
-            put_back_by_the_game(ctl.safety, win32.cursor_pos(), (cx, cy))
+            wait_until_put_back(ctl.safety, (cx, cy))
             return ctl.move_to(cx + dx, cy + dy, allow_repeat=True).success
 
         def shoot() -> bool:
-            put_back_by_the_game(ctl.safety, win32.cursor_pos(), (cx, cy))
+            wait_until_put_back(ctl.safety, (cx, cy))
             return ctl.click(cx, cy, allow_repeat=True).success
         first = look()
         start = next((t for t in read(Image.fromarray(first)) if t.text.strip() == "开始"), None) if first is not None else None
@@ -94,7 +104,7 @@ def play_one(ctl, read, speed: str, seed: int, a, folder: Path) -> dict:
         p = AimPlayer(look, turn, shoot, HEAD, edge=EDGE, over=ended)
         out = p.play(a.count * 4.5 + 20)
         time.sleep(0.4)
-        row |= {"outcome": "finished" if out.why == "over" else "stopped", "why": f"{out.why} {ctl.safety.state.value} {ctl.safety.reason or ''}".strip(), "seconds": out.seconds,
+        row |= {"outcome": "finished" if out.why == "over" else "stopped", "centre": [cx, cy], "why": f"{out.why} {ctl.safety.state.value} {ctl.safety.reason or ''}".strip(), "seconds": out.seconds,
                 "looks_per_s": round(out.looks / max(out.seconds, 0.1), 1), "turns": out.turns, "shots": out.shots,
                 "aim_ms": round(statistics.median(out.aim_ms)) if out.aim_ms else None, "mouse_steps_per_point": round(p.gain.per_px, 3)}
     finally:

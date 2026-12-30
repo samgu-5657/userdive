@@ -113,6 +113,13 @@ def test_heads_in_memory(speed, sens, least):
     assert out.why == "over" and s["headshot_knockdowns"] >= least, (s, out)
 
 
+def test_heads_that_move_are_led():
+    r = Range(count=12, speed=SpeedPreset.MEDIUM, move=True, seed=7)
+    p, out = r.play()
+    s = r.game.summary()
+    assert p.moving and s["headshot_knockdowns"] >= 11, (s, out)
+
+
 def test_it_stops_when_the_window_is_gone():
     r = Range(count=30, speed=SpeedPreset.MEDIUM, seed=1)
     r.gone = True
@@ -133,3 +140,8 @@ def test_only_the_middle_of_the_range_is_known_to_the_safety_check():
         assert not put_back_by_the_game(safety, pos, (700, 400))
     safety.state = SafetyState.TAKEOVER                                # once the user has taken over, nothing brings it back
     assert not put_back_by_the_game(safety, (700, 400), (700, 400)) and len(noted) == 1
+    from play_range import wait_until_put_back
+    safety.state = SafetyState.RUNNING
+    places = iter([(742, 400), (742, 400), (700, 400)])
+    assert wait_until_put_back(safety, (700, 400), where=lambda: next(places)) and noted[-1] == (700, 400)
+    assert not wait_until_put_back(safety, (700, 400), where=lambda: (742, 400), at_most_s=0.01) and len(noted) == 2

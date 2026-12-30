@@ -17,6 +17,8 @@ import numpy as np
 
 SMALLEST = 3                                 # points of the head's colour; fewer are noise
 WAIT_S = 0.045                               # until a turn or a new target shows in the picture
+LAG_S = 0.035                                # a picture is that old, and a shot that late, together
+SLOWEST = 40                                 # steps of the mouse per second; below that it is noise
 STEP = 560                                   # the farthest single movement of the mouse, so that it stays inside the window
 
 
@@ -89,16 +91,20 @@ class AimPlayer:
     """look() -> picture of the inside of the window or None if the game is over or gone; turn(dx, dy) moves the mouse; shoot()."""
 
     def __init__(self, look: Callable[[], np.ndarray | None], turn: Callable[[int, int], bool], shoot: Callable[[], bool], colour: tuple[int, int, int], *,
-                 edge: tuple[int, int, int] | None = None, width: int = 1280, over: Callable[[np.ndarray], bool] = lambda picture: False, sleep=time.sleep, clock=time.perf_counter):
+                 edge: tuple[int, int, int] | None = None, width: int = 1280, over: Callable[[np.ndarray], bool] = lambda picture: False, lag: float = LAG_S,
+                 sleep=time.sleep, clock=time.perf_counter):
         self.look, self.turn, self.shoot, self.colour, self.edge = look, turn, shoot, colour, edge
         self.over, self.sleep, self.clock = over, sleep, clock
+        self.lag, self.moving, self.speeds = lag, False, deque(maxlen=4)       # moving: the targets do not stand still
         self.gain, self.turned = Turn(width), 0              # turned: steps to the right since the start
 
     def play(self, seconds: float) -> Result:
         out, start, first_seen, missing = Result(), self.clock(), None, 0
         last: tuple[int, int, Head] | None = None            # the turn just made and where the target was before it
+        track: list[tuple[float, float]] = []                # (time, place in mouse steps) while the view stands still
+        fired_at: Head | None = None
         while self.clock() - start < seconds:
-            picture = self.look()
+            taken, picture = self.clock(), self.look()
             out.looks += 1
             if picture is None:
                 out.why = "stopped"
@@ -108,7 +114,8 @@ class AimPlayer:
                 break
             head = find_head(picture, self.colour, self.edge)
             if head is None:
-                last, first_seen, missing = None, None, missing + 1
+                last, first_seen, fired_at, missing = None, None, None, missing + 1
+                track.clear()
                 if missing > 14 and abs(self.turned) > 60:   # nothing in view: targets may stand on the other side of the middle
                     back = max(-STEP, min(STEP, -self.turned))
                     if not self._move(back, 0, out):
@@ -121,23 +128,40 @@ class AimPlayer:
             if last is not None:
                 self.gain.learn(last[0], last[2].x, head.x)
                 last = None
-            if math.hypot(head.x, head.y) <= max(1.0, 0.55 * head.r):
-                if not self.shoot():
-                    out.why = "stopped"
+            if fired_at is not None:                         # still there after a shot that should have hit: it does not stand still
+                self.moving, fired_at = True, None
+            off = math.hypot(head.x, head.y)
+            if self.moving and off <= max(40.0, 6 * head.r):
+                track.append((taken, self.gain.flat(head.x) * self.gain.per_px))
+                if len(track) < 3 or track[-1][0] - track[0][0] < 0.03:
+                    self.sleep(0.004)
+                    continue
+                speed = float(np.polyfit([t for t, _ in track[-5:]], [p for _, p in track[-5:]], 1)[0])
+                self.speeds.append(abs(speed))
+                self.moving = max(self.speeds) > SLOWEST     # they stand still after all
+                ahead = speed * (self.clock() - taken + self.lag) if abs(speed) > SLOWEST else 0.0
+                dx, dy = self.gain.steps(head.x, head.y)
+                if (round(dx + ahead) or dy) and not self._move(round(dx + ahead), dy, out):
                     break
-                out.shots += 1
-                out.aim_ms.append((now - first_seen) * 1000)
-                first_seen = None
-                self.sleep(0.12)                             # the hit has to show before the next look
+                track.clear()
+            elif off > max(1.0, 0.55 * head.r):
+                dx, dy = self.gain.steps(head.x, head.y)
+                dx, dy = max(-STEP, min(STEP, dx)), max(-300, min(300, dy))
+                if dx == dy == 0:
+                    dx, dy = (int(math.copysign(1, head.x)), 0) if abs(head.x) > abs(head.y) else (0, int(math.copysign(1, head.y)))
+                if not self._move(dx, dy, out):
+                    break
+                last = (dx, dy, head)
+                track.clear()
+                self.sleep(WAIT_S)
                 continue
-            dx, dy = self.gain.steps(head.x, head.y)
-            dx, dy = max(-STEP, min(STEP, dx)), max(-300, min(300, dy))
-            if dx == dy == 0:
-                dx, dy = (int(math.copysign(1, head.x)), 0) if abs(head.x) > abs(head.y) else (0, int(math.copysign(1, head.y)))
-            if not self._move(dx, dy, out):
+            if not self.shoot():
+                out.why = "stopped"
                 break
-            last = (dx, dy, head)
-            self.sleep(WAIT_S)
+            out.shots += 1
+            out.aim_ms.append((now - first_seen) * 1000)
+            fired_at = head
+            self.sleep(0.12)                                 # the hit has to show before the next look
         out.why, out.seconds = out.why or "time is up", round(self.clock() - start, 2)
         return out
 

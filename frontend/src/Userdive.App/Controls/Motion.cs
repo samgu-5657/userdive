@@ -13,7 +13,7 @@ internal readonly record struct Beat(double Lasts, Vector Head, double Tilt, dou
 internal sealed class Motion
 {
     private Vector _eyes, _aim, _head, _speed, _hair, _hairSpeed;
-    private double _body, _bodySpeed, _tilt, _tiltSpeed, _lean, _leanSpeed, _wink, _shut, _laugh, _dip, _dipSpeed, _hopFor = 9, _waveFor = 9;
+    private double _body, _bodySpeed, _tilt, _tiltSpeed, _lean, _leanSpeed, _wink, _shut, _laugh, _dip, _dipSpeed, _hopFor = 9, _waveFor = 9, _blinkFor = 9;
     private Beat _beat;
 
     public bool IsQuiet => (_speed + _hairSpeed).Length + Math.Abs(_tiltSpeed) * 4 + Math.Abs(_bodySpeed) < 0.5;
@@ -29,8 +29,10 @@ internal sealed class Motion
             _beat = to;
             if (to.Hop) (_hopFor, _hairSpeed) = (0, _hairSpeed + new Vector(0, 7));
             if (to.Wave) _waveFor = 0;
+            // whoever turns far blinks on the way, just after the eyes have jumped
+            if (Math.Abs(to.Head.X - _head.X) > 0.6 && to.Wink == 0 && to.Shut == 0) _blinkFor = -0.10;
         }
-        (_hopFor, _waveFor) = (_hopFor + seconds, _waveFor + seconds);
+        (_hopFor, _waveFor, _blinkFor) = (_hopFor + seconds, _waveFor + seconds, _blinkFor + seconds);
         var eyes = to.Eyes ?? to.Head;
         for (var left = seconds; left > 0; left -= 0.008)
         {
@@ -110,9 +112,9 @@ internal sealed class Motion
         var look = _head + new Vector(Drift(now, 1.3) * 0.10, Drift(now, 4.1) * 0.08) * life;
         var lean = -_speed.X * 0.004 + Drift(now, 2.6) * 0.016 * life - wave.Raise * 0.035;     // she leans into the turn, and to the hand she waves with
         return new Pose((float)now, life, new((float)look.X, (float)(look.Y + _dip * 0.16)),
-            new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.2, 1.2)), (float)(_tilt + tilt * 0.6 + lean), (float)hop, (float)Math.Max(blink, _shut), (float)Math.Min(1, talk))
+            new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.2, 1.2)), (float)(_tilt + tilt * 0.6 + lean), (float)hop, (float)Math.Max(Math.Max(blink, _shut), Figure.Lid(_blinkFor)), (float)Math.Min(1, talk))
         {
-            Gaze = new((float)Math.Clamp(_eyes.X, -1, 1), (float)Math.Clamp(_eyes.Y, -1, 1)), Body = new((float)_body, 0), Lean = (float)_lean, Wink = (float)_wink, Laugh = (float)_laugh,
+            Gaze = new((float)Math.Clamp(_eyes.X * 1.15 - _head.X * 0.8, -1, 1), (float)Math.Clamp(_eyes.Y - _head.Y * 0.6, -1, 1)),      // the eyes are there first; once the head has followed they stand nearly straight again Body = new((float)_body, 0), Lean = (float)_lean, Wink = (float)_wink, Laugh = (float)_laugh,
             Arm = (float)wave.Arm, Hand = (float)wave.Hand, Raise = (float)wave.Raise,
         };
     }

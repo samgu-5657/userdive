@@ -14,7 +14,10 @@ internal sealed class Rig
 {
     /// <summary>From the back to the front, with the place of each cut-out in the whole picture.</summary>
     public (string Name, SKRectI Box)[] Layers { get; private init; } = [];
-    public required SKPoint Hips, Neck, HeadMiddle, HeadSize, LeftShoulder, Elbow, Wrist, RightShoulder, RightWrist, Bow;
+    public required SKPoint Hips, Neck, HeadMiddle, LeftShoulder, Elbow, Wrist, RightShoulder, RightWrist, Bow;
+
+    /// <summary>Where the skull sits on the neck.</summary>
+    public required SKPoint Nape { get; init; }
 
     /// <summary>How much deeper than in the picture the head sits, hair and all: drawn as it is the neck looks long.</summary>
     public float Sits { get; init; }
@@ -78,14 +81,14 @@ internal sealed class Rig
         {
             Parts = Read("tide"),
             Shut = [0, 0.003735f, 0.01274f, 0.03198f, 0.04859f, 0.08427f, 0.104f, 0.1562f, 0.1754f, 0.2435f, 0.2593f, 0.3417f, 0.352f, 0.4465f, 0.4501f, 0.5499f, 0.5535f, 0.648f, 0.6583f, 0.7407f, 0.7565f, 0.8246f, 0.8438f, 0.896f, 0.9157f, 0.9514f, 0.968f, 0.9873f, 0.9963f, 1],
-            LeftEye = (new(377.7f, 188.6f), 1.05f), RightEye = (new(433.4f, 175.8f), 0.95f),       // drawn 28 and 31 pixels wide
+            LeftEye = (new(377.9f, 188.4f), 1), RightEye = (new(433.2f, 175.7f), 1),
             Bones = new(
                 new("hips", "", new(400, 600), -0.06f, 0.06f), new("chest", "hips", new(398, 330), -1, 1),
-                new("neck", "chest", new(418, 256), -0.28f, 0.28f), new("head", "neck", new(408, 168), -1, 1), new("nod", "neck", new(408, 168), -1, 1), new("eyes", "head", new(405, 182), -1, 1),
+                new("neck", "chest", new(415, 236), -0.16f, 0.24f), new("head", "neck", new(408, 168), -1, 1), new("nod", "neck", new(408, 168), -1, 1), new("eyes", "head", new(405, 182), -1, 1),
                 new("shoulder_l", "chest", new(318, 300), 0, 1), new("elbow_l", "shoulder_l", new(230, 396), -0.26f, 0.26f), new("wrist_l", "elbow_l", new(292, 284), -0.32f, 0.32f),
                 new("shoulder_r", "chest", new(494, 288), -0.12f, 0.12f), new("wrist_r", "shoulder_r", new(646, 528), -0.12f, 0.12f),
                 new("hair", "head", new(408, 110), -1.4f, 1.4f)),
-            Hips = new(400, 600), Neck = new(418, 256), Sits = 11, HeadMiddle = new(408, 168), HeadSize = new(104, 104),
+            Hips = new(400, 600), Neck = new(418, 256), Nape = new(415, 236), Sits = 11, HeadMiddle = new(400.6f, 160.6f),
             LeftShoulder = new(318, 300), Elbow = new(230, 396), Wrist = new(292, 284), RightShoulder = new(494, 288), RightWrist = new(646, 528), Bow = new(389, 326),
         },
     };
@@ -159,78 +162,106 @@ internal sealed class Rig
     /// <summary>The head as a stiff thing: it nods and tilts on the neck, and the neck is carried by the body.</summary>
     private SKPoint Skull(SKPoint p, Pose o)
     {
-        var q = Turn(p, Neck, o.Tilt + o.Look.X * 0.042f + Motion.Drift(o.Time, 0.7) * 0.012f * o.Life);
-        return q + On(Neck, o) + new SKPoint(o.Look.X * 1.5f, Sits + Rises(o) * 2.5f);
+        // she tips it where the skull sits on the neck, just under the ears, not down at the collar: so it stays above her shoulders
+        var q = Turn(p, Nape, Tipped(o));
+        return q + On(Neck, o) + new SKPoint(0, Sits + Rises(o) * 2.5f);
     }
 
-    /// <summary>How far the head as a whole goes aside when she turns; whatever grows on it goes along.</summary>
-    private static SKPoint Aside(Pose o) => new(o.Look.X * 4, Rises(o) * 3);
+    private static float Tipped(Pose o) => o.Tilt + Motion.Drift(o.Time, 0.7) * 0.010f * o.Life;
 
     /// <summary>Looking up is done with the face; the head itself hardly leaves the shoulders, or the neck would grow.</summary>
     private static float Rises(Pose o) => o.Look.Y < 0 ? o.Look.Y * 0.3f : o.Look.Y;
 
-    // ---- the head as a ball
-    // What lies near the front of a ball goes far when it turns, what lies at its edge hardly at all: so the far cheek grows narrow, the near one
-    // wide, and the back of the head goes the other way. All in pixels of the picture.
-    private const float Yaw = 0.36f, Pitch = 0.16f;                                         // how far she turns at most, in radians
+    // ---- the head as a solid thing
+    // Every point of it has a depth: the nose lies furthest in front, then fringe, eyes and cheeks, the ears in the middle and the hair behind them. It turns
+    // about its own axis, which leans a little in the picture. So the far cheek really grows narrow, the near one wide, and what is behind goes the other way.
+    private const float Yaw = 0.38f, Pitch = 0.20f, Leans = -0.226f;                         // how far she turns at most, and how her head leans in the picture, in radians
+    private const float Axis = 12;                                                          // how deep in the head the axis lies
 
-    private static float Dome(float u, float v) => 1 / (1 + 1.3f * (u * u + v * v * 0.8f));
+    private static float Round(float u) => MathF.Cos(Math.Clamp(u, -1, 1) * MathF.PI / 2 * 0.92f);
+    private SKPoint Local(SKPoint p) => Turn(p, HeadMiddle, -Leans) - HeadMiddle;
+    private float Skin(SKPoint p) { var l = Local(p); return 56 * Round(l.X / 66) * Round((l.Y - 35) / 125); }
 
-    private SKPoint Ball(SKPoint p, Pose o, SKPoint middle, float size, float edge)
+    /// <summary>Where a point goes that lies z pixels in front of the middle of her head.</summary>
+    private SKPoint Spin(SKPoint p, float z, Pose o)
     {
-        var near = size * (Dome((p.X - middle.X) / size, (p.Y - middle.Y) / size) - edge);
-        return new(MathF.Sin(o.Look.X * Yaw) * near, MathF.Sin(o.Look.Y * Pitch) * near);
+        if (o.Look == default) return p;
+        var l = Local(p);
+        var (sin, cos) = MathF.SinCos(o.Look.X * Yaw);
+        var (down, flat) = MathF.SinCos(Rises(o) * Pitch);
+        z -= Axis;
+        float deep = z * cos - l.X * sin, near = 1 + (deep - z) * 0.0011f;                    // what comes nearer looks a little larger
+        var q = new SKPoint((l.X * cos + z * sin) * near, (l.Y * flat + z * down) * near);
+        return Turn(HeadMiddle + q, HeadMiddle, Leans);
     }
 
-    /// <summary>How far a point of the face goes when the head turns. Each iris goes as a whole, so that both eyes stay equally big; the nose stands out.</summary>
+    /// <summary>
+    /// Hair is a cap over the skull, and a ball looks equally wide from every side: its outline stays where it is, and what lies on it slides over
+    /// from one edge to the other. (Turned like a plate it would grow narrow and show a second head behind the first.)
+    /// </summary>
+    private SKPoint Slide(SKPoint p, float extra, Pose o)
+    {
+        if (o.Look == default) return p;
+        var l = Local(p);
+        float u = l.X / 108, v = (l.Y + 5) / 140, over = Round(u) * Round(v) - Round(1);
+        var q = new SKPoint(l.X + (78 * over + extra * Round(u)) * MathF.Sin(o.Look.X * Yaw), l.Y + (60 * over + extra) * MathF.Sin(Rises(o) * Pitch));
+        return Turn(HeadMiddle + q, HeadMiddle, Leans);
+    }
+
+    /// <summary>How far a point of the face goes when the head turns. Each iris goes as a whole, so that both eyes stay equally big.</summary>
     internal SKPoint Turned(SKPoint p, Pose o, (Point Left, Point Right)? eyes, Point mouth)
     {
-        var middle = new SKPoint(HeadMiddle.X, HeadMiddle.Y + 20);
-        var go = Ball(p, o, middle, 82, 0.34f);
+        SKPoint nose = new((float)mouth.X - 6, (float)mouth.Y - 15);
+        var go = Spin(p, Skin(p) + 11 * Ease((p - nose).Length, 15, 2), o) - p;
         if (eyes is { } e)
             foreach (var eye in (ReadOnlySpan<Point>)[e.Left, e.Right])
             {
                 var at = new SKPoint((float)eye.X, (float)eye.Y);
                 var iris = Ease((p - at).Length, 40, 23);
-                var whole = Ball(at, o, middle, 82, 0.34f);
+                var whole = Spin(at, Skin(at), o) - at;
                 go = new(go.X + (whole.X - go.X) * iris, go.Y + (whole.Y - go.Y) * iris);
             }
-        SKPoint nose = new((float)mouth.X - 6, (float)mouth.Y - 15);
-        var tip = Ease((p - nose).Length, 15, 2);
-        return new(go.X + o.Look.X * 4.5f * tip, go.Y + o.Look.Y * 3 * tip);
+        return go;
     }
 
     /// <summary>Carried by the head, once it has turned.</summary>
-    internal SKPoint Carried(SKPoint p, Pose o) => Skull(p + Aside(o), o);
+    internal SKPoint Carried(SKPoint p, Pose o) => Skull(p, o);
 
-    private SKPoint Face(SKPoint p, Pose o, float near = 0) => Carried(p + Turned(p, o, null, new Point(412, 220)) + Before(o, near), o);
-
-    /// <summary>What stands out from the face goes further when she turns, and what lies behind it stays back.</summary>
-    private static SKPoint Before(Pose o, float near) => new(MathF.Sin(o.Look.X * Yaw) * 82 * near, MathF.Sin(o.Look.Y * Pitch) * 82 * near);
+    private SKPoint Face(SKPoint p, Pose o, float near = 0) => Carried(Spin(p, Skin(p) + near * 40, o), o);
 
     /// <summary>White, iris and lashes of one eye turn as one piece, so that neither eye ever becomes smaller than the other.</summary>
     private SKPoint Eye(SKPoint p, Pose o, float near, SKPoint? slid = null)
     {
         var (at, size) = p.X < 405 ? LeftEye : RightEye;
-        if (slid is not null) size = 1;                                                      // the irises are equally big as they are
-        var place = new SKPoint(at.X + (p.X - at.X) * size, at.Y + (p.Y - at.Y) * size);
-        return Carried(place + (slid ?? default) + Turned(at, o, null, new Point(412, 260)) + Before(o, near), o);
+        if (slid is not null) size = 1;
+        // Turned aside both eyes look a little narrower, both by the same measure. And the far one stops before it reaches the edge of her cheek.
+        var narrow = size * (1 - 0.30f * (1 - MathF.Cos(o.Look.X * Yaw * 1.6f)));
+        var off = Turn(p, at, -Leans) - at + Turn(new SKPoint(at.X + (slid?.X ?? 0), at.Y + (slid?.Y ?? 0)), at, -Leans) - at;
+        var l = Local(Spin(at, Skin(at) * 0.86f + near * 40, o));
+        const float cheek = 57, half = 15;
+        var room = cheek * MathF.Cos(o.Look.X * Yaw) - 3 - half * narrow;
+        if (MathF.Abs(l.X) > room - 6) l.X = MathF.CopySign(room - 6 + 6 * MathF.Tanh((MathF.Abs(l.X) - room + 6) / 6), l.X);
+        var q = HeadMiddle + l + new SKPoint(off.X * narrow, off.Y * size);
+        return Carried(Turn(q, HeadMiddle, Leans), o);
     }
 
     /// <summary>An iris slides in the white as one piece; the light in it stays behind, because the lamp does not move with her eyes.</summary>
     private SKPoint Iris(SKPoint p, Pose o, float near, float loose)
     {
         var gaze = o.Gaze ?? o.Look;
-        return Eye(p, o, near, new(gaze.X * 2.8f * (1 + loose), gaze.Y * 1.7f * (1 + loose)));
+        return Eye(p, o, near, new(gaze.X * 4.6f * (1 + loose), gaze.Y * 2.6f * (1 + loose)));
     }
 
-    /// <summary>The fringe and the shell lie on a larger ball than the face and go a little further than it.</summary>
+    /// <summary>The fringe, the shell and the locks beside her cheek: they lie on a larger ball than the face.</summary>
     private SKPoint Fringe(SKPoint p, Pose o, float near = 0, float loose = 1)
     {
-        var q = p + Aside(o) + Ball(p, o, new(HeadMiddle.X, HeadMiddle.Y - 6), 104, 0.34f) + Before(o, near);
+        var q = Slide(p, near * 40, o);
+        // hair hangs: when she tips her head, the lock beside her cheek stays nearly upright and does not stand off like a cone
+        SKPoint grows = new(372, 104);
+        q = Turn(q, Slide(grows, 0, o), -Tipped(o) * 0.75f * Ease(p.Y, 110, 230) * Ease(p.X, 385, 335));
         // the ends of the strands swing, the crown does not
         var ends = Ease(p.Y, 120, 250) * Ease(p.X, 380, 320);
-        q.X += (Motion.Drift(o.Time * 1.6 + p.Y * 0.012, 0.4) * 3 * o.Life + o.Lag.X * 9) * ends * loose;
+        q.X += (Motion.Drift(o.Time * 1.6 + p.Y * 0.012, 0.4) * 3 * o.Life + o.Lag.X * 5.5f) * ends * loose;
         // the lock on her crown springs
         var lock_ = Ease(p.Y, 72, 30);
         q.X += (Motion.Drift(o.Time * 2.2, 2.2) * 4.5f * o.Life + o.Lag.X * 22) * lock_;
@@ -242,8 +273,8 @@ internal sealed class Rig
     {
         var (t, life) = (o.Time, o.Life);
         // at the root it is carried by the head, further down it is only pulled along
-        var free = Ease(p.Y, 150, 700);
-        var root = Skull(p + Aside(o), o) - p;
+        var free = Ease(p.Y, 140, 480);
+        var root = Skull(p - new SKPoint(MathF.Sin(o.Look.X * Yaw) * 16 * Ease(p.Y, 150, 215) * Ease(p.Y, 400, 260), 0), o) - p;       // the crown stays under the cap; at the nape it goes the other way
         var body = On(new SKPoint(400, Math.Clamp(p.Y, 300, 800)), o);
         var side = 2.1f * Ease(p.X, 300, 520);                                             // left and right do not swing in step
         var q = p + new SKPoint(root.X * (1 - free) + body.X * free, root.Y * (1 - free) + body.Y * free);

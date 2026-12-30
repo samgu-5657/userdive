@@ -169,6 +169,24 @@ def test_voice_opens_the_ball_and_presses_keep_their_meaning(desk):
     assert desk.settings.ball_at == [30, 40]
 
 
+def test_one_press_ends_reading_aloud_and_listening(desk):
+    desk.order({"do": "choose", "args": ["voice"]})
+    desk.until(lambda: desk.ball)
+    talk, hushed = desk.session.talk, []
+    desk.speaker.hush = lambda: (hushed.append(1), setattr(desk.speaker, "speaking", False))
+    talk.listening, talk.toggle = True, lambda: setattr(talk, "listening", not talk.listening)
+    desk.speaker.speaking = True
+    assert desk.order({"do": "voice_off", "args": []})
+    assert not talk.listening and hushed == [1]
+    desk.order({"do": "voice_off", "args": []})                      # pressed twice: it never switches the microphone on
+    assert not talk.listening and desk.ball
+    talk.listening = True
+    desk.order({"do": "ball", "args": []})                           # sent home, she no longer listens either
+    assert not talk.listening and desk.ball is None
+    desk.order({"do": "ball", "args": []})
+    assert desk.ball and not talk.listening
+
+
 def test_what_is_written_is_done_without_choosing_anything(desk):
     desk.order({"do": "typed", "args": ["打开浏览器"]})
     desk.until(lambda: desk.session and desk.session.said)

@@ -61,7 +61,7 @@ class RemoteDesk(main.Desk):
                          **{"server": Server(data / "logs" / "model_server.log"), "speaker": speaker, **more})
         self._ready_voice()
         self._orders: dict[str, tuple[Callable[..., Any], tuple[type, ...]]] = {
-            "choose": (self.choose, (str,)), "typed": (self.typed, (str,)), "mic": (self.mic, ()), "pause": (self.pause_or_go_on, ()),
+            "choose": (self.choose, (str,)), "typed": (self.typed, (str,)), "mic": (self.mic, ()), "voice_off": (self.voice_off, ()), "pause": (self.pause_or_go_on, ()),
             "stop": (self.stop, ()), "read_again": (self.read_again, ()), "ball": (self.ball_on_off, ()),
             "ball_pressed": (self._press_ball, (str,)), "ball_moved": (self._move_ball, (int, int)),
             "model": (self.model_on_off, ()), "refresh_models": (self.refresh_models, ()), "use_file": (self.use_file, (str,)),

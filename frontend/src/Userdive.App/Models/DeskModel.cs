@@ -48,12 +48,12 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string Fatal { get; set; } = "";
     [ObservableProperty] public partial string DataFolder { get; set; } = "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(ModelButton), nameof(IsModelReady), nameof(IsModelLoading), nameof(CanSwitchModel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(ModelButton), nameof(IsModelReady), nameof(IsModelLoading), nameof(ShowsLoading), nameof(IsLoadingUnknown), nameof(CanSwitchModel))]
     public partial string ModelState { get; set; } = "off";
     /// <summary>How much of the model is loaded, 0 to 100.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord))] public partial double Loading { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(LoadingWord), nameof(IsLoadingUnknown))] public partial double Loading { get; set; }
     /// <summary>What she is doing at this moment, and for how long already; empty while she does nothing.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDoing))] public partial string Doing { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDoing), nameof(ShowsLoading))] public partial string Doing { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DoingFor))] public partial int DoingSeconds { get; set; }
     [ObservableProperty] public partial string ModelName { get; set; } = "";
     [ObservableProperty] public partial string ModelTrouble { get; set; } = "";
@@ -100,13 +100,18 @@ public sealed partial class DeskModel : ObservableObject
     public string PageWord => Page switch { Page.Models => "模型", Page.Memory => "记忆", Page.Settings => "设置", Page.Guide => "指南", _ => "主页" };
     public string HerWord => IsBallOpen ? "收起澪汐" : "打开澪汐";
     public string HerTip => !CanAct ? "悬浮的澪汐只支持 Windows，这里可以直接打字" : IsBallOpen ? "让她从桌面上回来" : "她会来到桌面上。点她一下，就可以开始说话";
-    /// <summary>The microphone in words. While she reads something aloud, the same order only makes her stop.</summary>
-    public string VoiceWord => Look == "speaking" ? "停止朗读" : IsMicOn ? "关闭语音" : "打开语音";
-    public string VoiceTip => !CanMic ? "先点“打开澪汐”，或写一句话，就可以开语音了" : Look == "speaking" ? "她正在念，点一下就不念了" : IsMicOn ? "她正在听，点一下就不听了" : "点一下，她就开始听你说话";
+    /// <summary>The microphone in words. As long as it is on, this switches it off, also while she reads something aloud.</summary>
+    public string VoiceWord => IsMicOn ? "关闭语音" : Look == "speaking" ? "停止朗读" : "打开语音";
+    public string VoiceTip => !CanMic ? "先点“打开澪汐”，或写一句话，就可以开语音了" : IsMicOn ? "点一下，她就不听、也不念了" : Look == "speaking" ? "她正在念，点一下就不念了" : "点一下，她就开始听你说话";
     public bool CanHalt => IsBusy || CanGoOn;
     public string PauseWord => CanGoOn ? "继续" : "暂停";
     public bool IsModelReady => ModelState is "ready" or "foreign";
     public bool IsModelLoading => ModelState == "starting";
+    /// <summary>The wide bar on the home page. It stands where otherwise is written what she does.</summary>
+    public bool ShowsLoading => IsModelLoading && !IsDoing;
+    /// <summary>Nothing is measured yet, or the last bit that cannot be measured: then the bar only moves.</summary>
+    public bool IsLoadingUnknown => IsModelLoading && Loading is < 1 or >= 95;
+    public string LoadingWord => Loading >= 95 ? "马上就好" : Loading < 1 ? "准备中" : $"{Loading:0}%";
     public bool IsDoing => Doing != "";
     public string DoingFor => DoingSeconds > 0 ? $"{DoingSeconds} 秒" : "";
     public bool CanSwitchModel => ModelState != "foreign";
@@ -154,6 +159,7 @@ public sealed partial class DeskModel : ObservableObject
         WindowAsked?.Invoke("type");
     }
 
+    [RelayCommand] private void SwitchVoice() => _backend.Order(IsMicOn ? "voice_off" : "mic");
     [RelayCommand] private void Do(string order) => _backend.Order(order);
     [RelayCommand] private void UseModel(ModelRow row) => _backend.Order("use_file", row.Path);
     [RelayCommand] private void UseEar(ModelRow row) => _backend.Order("use_speech", row.Path);

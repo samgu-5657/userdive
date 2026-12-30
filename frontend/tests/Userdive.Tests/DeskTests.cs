@@ -176,7 +176,7 @@ public class DeskTests
         var (desk, _) = New();
         desk.Settings.IsCalm = true;
         (desk.Look, desk.StripLook, desk.StripBadge, desk.StripText) = ("paused", "listening", "在听", "请说话。再按 Ctrl+Alt+Shift+V 关闭麦克风");
-        desk.CanGoOn = true;
+        (desk.CanGoOn, desk.CanMic, desk.IsMicOn) = (true, true, true);
         var ball = new BallView { Width = 99 + BallView.ExtrasWidth, Height = 99 };
         var stack = new StackPanel { Children = { ball, new StripView { Width = 820 } } };
         var window = new Window
@@ -252,8 +252,13 @@ public class DeskTests
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "正在听的说明");      // the line under her name is gone
         back.Orders.Clear();
         Voice().Command!.Execute(Voice().CommandParameter);
-        Assert.Equal(["""{"do":"mic","args":[]}"""], back.Orders);
+        Assert.Equal(["""{"do":"voice_off","args":[]}"""], back.Orders);
+        back.Say("""{"event":"face","look":"speaking"}""");
+        Assert.Equal("关闭语音", desk.VoiceWord);                                            // also while she reads: that is when one looks for it
         back.Say("""{"event":"state","mode":"voice","text":"","mic":false,"can_mic":true,"ball":false}""");
+        back.Orders.Clear();
+        Voice().Command!.Execute(Voice().CommandParameter);
+        Assert.Equal(["""{"do":"mic","args":[]}"""], back.Orders);
         back.Say("""{"event":"face","look":"off"}""");
         Assert.Equal(("打开澪汐", "打开语音"), (desk.HerWord, desk.VoiceWord));
         back.Say("""{"event":"face","look":"speaking"}""");
@@ -285,6 +290,62 @@ public class DeskTests
         desk.OpenCommand.Execute(Page.Settings);
         desk.DoCommand.Execute("logs_folder");
         Assert.Contains(back.Orders, o => o.Contains("logs_folder"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Beside_her_on_the_desktop_is_a_button_that_switches_the_voice_off()
+    {
+        var (desk, back) = New();
+        var ball = new BallView { Width = 99 + BallView.ExtrasWidth, Height = 99 };
+        var window = new Window { Width = 300, Height = 200, DataContext = desk, Content = ball };
+        window.Show();
+        bool Shown(string name) { Dispatcher.UIThread.RunJobs(); return ball.FindControl<StackPanel>(name)!.Classes.Contains("shown"); }
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        Assert.False(Shown("TheVoice"));
+        back.Say("""{"event":"face","look":"speaking"}""");
+        back.Say("""{"event":"state","mode":"voice","text":"","mic":true,"can_mic":true,"ball":true}""");
+        Assert.True(Shown("TheVoice") && !Shown("TheExtras"));                               // without the mouse near her, and only this one
+        back.Orders.Clear();
+        ball.FindControl<Button>("Voice")!.Command!.Execute(null);
+        foreach (var side in (int[])[62, 79, 101])                                           // small, middle, large
+        {
+            (ball.Width, ball.Height) = (side + BallView.ExtrasWidth, side);
+            Dispatcher.UIThread.RunJobs();
+            foreach (var name in (string[])["Voice", "Task", "Home"])
+            {
+                var button = ball.FindControl<Button>(name)!;
+                var (top, end) = (button.TranslatePoint(default, ball)!.Value.Y, button.TranslatePoint(new Point(0, button.Bounds.Height), ball)!.Value.Y);
+                Assert.True(top >= -0.5 && end <= side + 0.5, $"{name} at {side}: {top} to {end}");
+            }
+        }
+        Assert.Equal(["""{"do":"voice_off","args":[]}"""], back.Orders);
+        back.Say("""{"event":"state","mode":"voice","text":"","mic":false,"can_mic":true,"ball":true}""");
+        Assert.False(Shown("TheVoice"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void While_the_model_loads_the_home_page_shows_how_much_is_there()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        ProgressBar? Bar() { Dispatcher.UIThread.RunJobs(); return window.GetVisualDescendants().OfType<ProgressBar>().SingleOrDefault(b => b.Height == 10 && b.IsEffectivelyVisible); }
+        Assert.Null(Bar());
+        back.Say("""{"event":"model","state":"starting","name":"模型","message":""}""");
+        Assert.True(Bar()!.IsIndeterminate);                                                 // nothing measured yet
+        back.Say("""{"event":"loading","part":0.42}""");
+        Assert.Equal((42.0, false, "42%"), (Math.Round(Bar()!.Value), Bar()!.IsIndeterminate, desk.LoadingWord));
+        back.Say("""{"event":"doing","text":"第 1/1 步","seconds":2}""");
+        Assert.Null(Bar());                                                                  // what she does stands in the same place
+        back.Say("""{"event":"doing","text":"","seconds":0}""");
+        Assert.NotNull(Bar());
+        back.Say("""{"event":"loading","part":0.96}""");
+        Assert.True(Bar()!.IsIndeterminate);
+        back.Say("""{"event":"model","state":"ready","name":"模型","message":""}""");
+        Assert.Null(Bar());
         window.Close();
     }
 

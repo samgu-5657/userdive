@@ -20,6 +20,13 @@
                          IsVisible="{Binding ModelTrouble, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
           </DockPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding IsModelLoading}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding LoadingWord}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource Accent}" />
+              <TextBlock Text="正在载入模型" FontSize="13" />
+            </DockPanel>
+            <ProgressBar Value="{Binding Loading}" IsIndeterminate="{Binding IsLoadingUnknown}" Height="10" MinHeight="10" CornerRadius="5" AutomationProperties.Name="模型载入进度" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBlock Text="显卡层数" FontSize="13" VerticalAlignment="Center" />
             <TextBox Classes="line" Width="74" Text="{Binding Layers}" TextAlignment="Center" AutomationProperties.Name="显卡层数" />

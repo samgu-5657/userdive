@@ -35,10 +35,26 @@
         <Setter Property="Background" Value="{DynamicResource Ink}" />
         <Setter Property="Foreground" Value="{DynamicResource Ground}" />
       </Style>
+      <Style Selector="^.on /template/ ContentPresenter#PART_ContentPresenter, ^.on:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^.on:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+      </Style>
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <StackPanel x:Name="TheExtras" Classes="extras" DockPanel.Dock="Right" Spacing="4" Width="32" VerticalAlignment="Center">
+    <!-- three buttons are higher than she is in the smaller sizes: then they shrink with her -->
+    <Viewbox x:Name="TheSide" DockPanel.Dock="Right" Width="32" StretchDirection="DownOnly" VerticalAlignment="Center">
+    <StackPanel Spacing="4" Width="32">
+    <!-- the microphone: to be seen as long as it is on, so that it can always be switched off -->
+    <StackPanel x:Name="TheVoice" Classes="extras">
+      <Button x:Name="Voice" Classes="b dot" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding SwitchVoiceCommand}" ToolTip.Tip="{Binding VoiceWord}"
+              AutomationProperties.Name="{Binding VoiceWord}">
+        <Panel>
+          <c:Icon Kind="mic" Size="14" IsVisible="{Binding IsMicOn}" /><c:Icon Kind="mic-off" Size="14" IsVisible="{Binding !IsMicOn}" />
+        </Panel>
+      </Button>
+    </StackPanel>
+    <StackPanel x:Name="TheExtras" Classes="extras" Spacing="4">
       <Button x:Name="Task" Classes="b dot" ToolTip.Tip="{Binding PauseWord}" AutomationProperties.Name="{Binding PauseWord}">
         <Panel>
           <c:Icon Kind="pause" Size="14" IsVisible="{Binding !CanGoOn}" /><c:Icon Kind="play" Size="14" IsVisible="{Binding CanGoOn}" />
@@ -46,6 +62,8 @@
       </Button>
       <Button x:Name="Home" Classes="b dot" ToolTip.Tip="回主页" AutomationProperties.Name="回主页"><c:Icon Kind="home" Size="14" /></Button>
     </StackPanel>
+    </StackPanel>
+    </Viewbox>
     <c:Figure x:Name="TheBody" Part="ball" Look="{Binding Look}" Loud="{Binding Loud}" Cursor="Hand" AutomationProperties.Name="澪汐：开关麦克风" />
   </DockPanel>
 </UserControl>

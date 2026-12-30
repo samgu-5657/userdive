@@ -451,6 +451,12 @@ class Desk:
         except Exception as e:  # noqa: BLE001 - the microphone was unplugged or is in use
             self.home.write("bad", f"麦克风打不开（{type(e).__name__}）")
 
+    def voice_off(self) -> None:
+        """One press for all of it: she stops reading aloud and no longer listens. What she is doing goes on."""
+        self.speaker.hush()
+        if self.session and self.session.talk.listening:
+            self.session.talk.toggle()
+
     def pause_or_go_on(self) -> None:
         if self.session:
             self.session.talk.go_on() if self.session.talk.can_go_on else self.session.talk.pause()
@@ -479,6 +485,7 @@ class Desk:
 
     def ball_on_off(self) -> None:
         if self.ball:
+            self.voice_off()                 # nobody should be listened to by someone who is no longer to be seen
             self.ball.close()
             self.ball = None
         elif self.session:

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from executor.safety import SafetyState
-from model_client.exceptions import ModelClientError
+from model_client.exceptions import ModelClientError, RequestCancelledError
 
 from .hands import Hands, Outcome
 from .mind import Context
@@ -24,6 +24,8 @@ class Limits:
     steps: int = MAX_STEPS
     seconds: float = 300.0
     tries: int = 2                           # per step, and only while nothing was changed
+    step_seconds: float = 25.0               # so long one step, or one move of the mind, may search and think
+    patience: float = 12.0                   # so long, if the user has already said what to do next
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,10 @@ class Agent:
         self._minding = False
         if hands is not None:
             hands.context = self.context
+        self.next_waits: Callable[[], bool] = lambda: False            # another command has been given meanwhile
+        if hands is not None:
+            hands.next_waits = lambda: self.next_waits()
+            hands.step_s, hands.patience_s = limits.step_seconds, limits.patience
         self.rest: Rest | None = None        # set when a task was paused or taken over, for resume()
         self.limits, self.on_status = limits, on_status
         self._ahead: tuple[str, Future, Callable[[], None]] | None = None      # sentence, its plan, cancel
@@ -255,7 +261,7 @@ class Agent:
         and not if a note is still to be written: looking step by step cannot do that."""
         note = any(s.intent in ("open_app", "save") or (s.intent == "type_text" and "target" not in s.slots) for s in coming)
         on_screen = step.intent in ("click", "copy_text", "press") or (step.intent == "type_text" and "target" in step.slots)
-        return self.hands.mind is not None and on_screen and not note and self._halted() is None and not out.message.startswith("已") \
+        return self.hands.mind is not None and on_screen and not note and not self.hands.gave_up and self._halted() is None and not out.message.startswith("已") \
             and "没有同意" not in out.message and "模型不可用" not in out.message
 
     def _think(self, log) -> Outcome:
@@ -267,8 +273,12 @@ class Agent:
     def _do(self, step: Step, coming) -> Outcome:
         self.hands.coming = tuple(coming)
         self._minding = step.intent in ("see", "play")
+        self.hands.minding = step.intent == "see"
+        self.hands.begin(step.intent)
         try:
             return self.hands.do(step)
+        except RequestCancelledError:
+            return Outcome("failed", self.hands.gave_up or "被你中断了")
         except ModelClientError as e:        # no second provider, no guessing: the task ends here
             return Outcome("failed", f"本地模型不可用（{type(e).__name__}）")
         finally:

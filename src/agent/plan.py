@@ -230,6 +230,9 @@ def parse_plan(raw: str) -> Plan:
     return Plan("steps", tuple(out))
 
 
+SITE = re.compile(r"(?:打开|进入?|去|上|\bopen\b|\bgo to\b).{1,40}(?:官网|官方网站|网站|主页|首页|website|web site|home ?page)[吧了一下。\s]*$", re.I)
+
+
 def review(text: str, plan: Plan) -> Plan:
     """Rules that hold whatever the model says."""
     same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
@@ -240,6 +243,8 @@ def review(text: str, plan: Plan) -> Plan:
     said = re.fullmatch(r"\W*(?:帮我|请|给我)?(?:搜索一下|搜索|搜一下|搜)\s*([^，。,]{2,40}?)[吧。\s]*", text)
     if said and [s.intent for s in plan.steps] == ["see"] and not re.match(r"框|栏|结果|按钮", said[1]):
         plan = Plan("steps", (Step("search", {"text": said[1]}),))       # they said to search, though the word is on the screen too
+    if [s.intent for s in plan.steps] == ["search"] and SITE.search(text) and not re.search(r"搜|查|search|look up", text, re.I):
+        plan = Plan("steps", (*plan.steps, Step("see")))        # "打开苹果官网": the site itself is wanted, not a page of results
     last = plan.steps[-1] if plan.steps else None
     if last and last.intent == "settings" and not re.search(r"(打开|进入?|去|看看?).{0,12}设置(页面?|界面)?[吧了，。\s]*$|^\W*(打开|进入?)设置里?面?的", text):
         plan = Plan("steps", (*plan.steps, Step("see")))        # something is to be changed or read there, not only shown

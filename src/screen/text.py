@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image
@@ -26,6 +26,8 @@ class Text:
     text: str
     x: int                                   # its middle, 0 to 1000 across and down the picture
     y: int
+    w: int = field(default=0, compare=False)           # its size, on the same scale
+    h: int = field(default=0, compare=False)
 
 
 class TextReader:
@@ -85,7 +87,8 @@ def together(words: list, width: int, height: int) -> list[Text]:
             x1, x2 = run[0][2], run[-1][2] + run[-1][4]
             y1, y2 = min(w[3] for w in run), max(w[3] + w[5] for w in run)
             if re.search(r"\w", text):
-                out.append(Text(text[:80], (x1 + x2) * 500 // width, (y1 + y2) * 500 // height))
+                out.append(Text(text[:80], (x1 + x2) * 500 // width, (y1 + y2) * 500 // height,
+                                (x2 - x1) * 1000 // width, (y2 - y1) * 1000 // height))
             run.clear()
     for w in words:
         if run and (w[0] != run[-1][0] or w[2] - (run[-1][2] + run[-1][4]) > 1.2 * max(w[5], run[-1][5])):

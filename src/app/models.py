@@ -14,6 +14,9 @@ GB = 1024 ** 3
 # Kept free on the graphics card besides the weights: the desktop, the conversation, and working space for pictures.
 # Measured 2026-12-28 with Muse on 20 GB: 50 of 53 layers is the most that keeps the vision part on the card.
 KEEP_FREE = 4.0 * GB
+# The same without the desktop: what the model needs besides its weights, whatever else is on the card. Measured 2026-12-30 with
+# 3.4 GB in use by other programs: 42 layers, a new picture takes 10 s; 46 layers, 28 s, because the vision part spills into RAM.
+OWN_NEEDS = 2.7 * GB
 ALL_LAYERS = 99
 _PART = re.compile(r"-(\d{5})-of-(\d{5})$")
 
@@ -94,12 +97,43 @@ def card_memory() -> int:
     return best
 
 
-def layers_that_fit(model: ModelFile, vision: ModelFile | None, card: int) -> int:
-    """How many layers to put on the graphics card. The rest runs on the processor, much slower."""
+def memory_in_use() -> int:
+    """How much of the graphics card's own memory all programs use at this moment, in bytes; 0 if Windows does not say."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    class Item(ctypes.Structure):
+        _fields_ = [("name", wintypes.LPWSTR), ("status", wintypes.DWORD), ("value", ctypes.c_longlong)]
+    try:
+        pdh, query, counter = ctypes.WinDLL("pdh"), ctypes.c_void_p(), ctypes.c_void_p()
+        if pdh.PdhOpenQueryW(None, None, ctypes.byref(query)):
+            return 0
+        try:
+            if pdh.PdhAddEnglishCounterW(query, r"\GPU Adapter Memory(*)\Dedicated Usage", None, ctypes.byref(counter)) or pdh.PdhCollectQueryData(query):
+                return 0
+            size, count = wintypes.DWORD(0), wintypes.DWORD(0)
+            pdh.PdhGetFormattedCounterArrayW(counter, 0x400, ctypes.byref(size), ctypes.byref(count), None)          # 0x400: as a large number
+            if not size.value:
+                return 0
+            room = (ctypes.c_byte * size.value)()
+            if pdh.PdhGetFormattedCounterArrayW(counter, 0x400, ctypes.byref(size), ctypes.byref(count), room):
+                return 0
+            return max((i.value for i in ctypes.cast(room, ctypes.POINTER(Item * count.value)).contents), default=0)
+        finally:
+            pdh.PdhCloseQuery(query)
+    except (OSError, AttributeError):
+        return 0
+
+
+def layers_that_fit(model: ModelFile, vision: ModelFile | None, card: int, in_use: int = 0) -> int:
+    """How many layers to put on the graphics card. The rest runs on the processor, much slower.
+    in_use: what other programs occupy there now; a browser and a game shop can take several GB."""
     if not card or not model.blocks:
         return ALL_LAYERS
     each = model.size / (model.blocks + 1)
-    room = (card - KEEP_FREE - (vision.size if vision else 0)) / each
+    room = (card - max(KEEP_FREE, in_use + OWN_NEEDS) - (vision.size if vision else 0)) / each
     return ALL_LAYERS if room >= model.blocks + 1 else max(0, int(room))
 
 
@@ -110,4 +144,4 @@ def looking(model: ModelFile | None) -> VisionOptions:
         return VisionOptions(check_name=True)
     if "reflex" in name:
         return VisionOptions(style="reflex", check_name=True)
-    return VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True)
+    return VisionOptions(style="point", effort="low", answer_tokens=500, check_name=True, begun=True)

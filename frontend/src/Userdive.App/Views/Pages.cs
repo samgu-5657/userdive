@@ -24,6 +24,7 @@ public partial class MainView : UserControl
     private readonly TransitioningContentControl _shown;
     private readonly Button _me;
     private readonly Border _way;
+    private readonly Control _fold;              // the small arrow beside her picture
     private IDisposable? _later;
     private bool _held;                          // opened by a click: it stays until the next one, wherever the mouse goes
 
@@ -32,6 +33,7 @@ public partial class MainView : UserControl
         AvaloniaXamlLoader.Load(this);
         _me = this.FindControl<Button>("Me")!;
         _way = this.FindControl<Border>("Way")!;
+        _fold = this.FindControl<Control>("Fold")!;
         foreach (var part in (Control[])[_me, _way])
         {
             part.PointerEntered += (_, e) => { if (e.Pointer.Type == PointerType.Mouse) Unfold(true); };
@@ -74,10 +76,12 @@ public partial class MainView : UserControl
         {
             _way.IsVisible = true;
             (_way.Opacity, _way.RenderTransform) = (1, TransformOperations.Parse("translateY(0px)"));
+            _fold.RenderTransform = TransformOperations.Parse("rotate(180deg)");
         }
         else
         {
             (_way.Opacity, _way.RenderTransform) = (0, TransformOperations.Parse("translateY(-10px)"));
+            _fold.RenderTransform = TransformOperations.Parse("rotate(0deg)");
             _later = DispatcherTimer.RunOnce(() => _way.IsVisible = false, TimeSpan.FromMilliseconds(170));
         }
     }

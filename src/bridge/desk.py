@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -15,6 +16,7 @@ from app.speaker import Speaker
 from speech import models as ears
 
 from . import PROTOCOL, ready, views
+from .views import placed
 from .wire import Wire
 
 LONGEST_COMMAND = 2000
@@ -64,7 +66,7 @@ class RemoteDesk(main.Desk):
             "ball_pressed": (self._press_ball, (str,)), "ball_moved": (self._move_ball, (int, int)),
             "model": (self.model_on_off, ()), "refresh_models": (self.refresh_models, ()), "use_file": (self.use_file, (str,)),
             "set_layers": (self.set_layers, (str,)), "try_model": (self.try_model, ()), "models_folder": (self.open_models_folder, ()),
-            "use_speech": (self.use_speech, (str,)), "speech_folder": (self.open_speech_folder, ()),
+            "use_speech": (self.use_speech, (str,)), "speech_folder": (self.open_speech_folder, ()), "logs_folder": (self.open_logs_folder, ()),
             "memory": (self.show_memory, ()), "forget": (self.forget, (str, str)), "forget_all": (self.forget_all, ()),
             "change": (self._change, (str, object)), "answer": (self._answer, (int, bool)), "guide": (self.show_guide, ()),
             "quit": (self.close, ())}
@@ -128,6 +130,11 @@ class RemoteDesk(main.Desk):
         except OSError:
             self.home.try_line.configure(text=f"打不开文件夹 {folder}")
             return
+        self.wire.send("open_folder", path=str(folder))
+
+    def open_logs_folder(self) -> None:
+        folder = self.errors.file.parent
+        folder.mkdir(parents=True, exist_ok=True)
         self.wire.send("open_folder", path=str(folder))
 
     def _change(self, name: str, value: Any) -> None:
@@ -227,6 +234,11 @@ class RemoteDesk(main.Desk):
         super()._show_state()
         self.show_speech()
         self.wire.tell("face", look=self._look(), busy=bool(self._busy))
+        self.wire.tell("loading", part=round(getattr(self.server, "progress", 0.0) * 50) / 50)
+        working = self._working()
+        # What is slow in the background is also something the user waits for: the session that opens, the model that is tried
+        self.wire.tell("doing", text=(self._step or self._command) if working else placed(self._busy) if self.server.state != "starting" else "",
+                       seconds=int(time.monotonic() - self._began) if working and self._command else 0)
 
     def _look(self) -> str:
         """off | listening | thinking | acting | paused | gone | ask | halted | speaking"""

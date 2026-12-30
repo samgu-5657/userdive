@@ -8,9 +8,10 @@ import argparse
 import io
 import os
 import sys
-import time
 import traceback
 from pathlib import Path
+
+from app.errors import ErrorLog
 
 from .elsewhere import PlanSession, stand_in
 from .wire import Wire
@@ -41,16 +42,11 @@ def main() -> int:
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     sys.stdout = sys.stderr
     wire = Wire(io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace"), sink)
-    errors = data / "logs" / "home_errors.log"
+    errors = ErrorLog(data / "logs")
 
     def failed() -> None:
-        try:
-            errors.parent.mkdir(parents=True, exist_ok=True)
-            with open(errors, "a", encoding="utf-8") as f:
-                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n{traceback.format_exc()}\n")
-        except OSError:
-            pass
-        wire.send("trouble", text=f"刚才出了点问题。详细信息在 {errors}")
+        errors.write("后台", traceback.format_exc())
+        wire.send("trouble", text=f"刚才出了点问题。详细信息在 {errors.file}")
 
     if not a.try_out and not only_one():
         wire.send("fatal", text="澪汐已经开着了。请先关掉那个窗口（旧版叫“桌面助手”），再打开这个。")
@@ -70,7 +66,7 @@ def main() -> int:
         desk = RemoteDesk(wire, can_act=can_act, data=data, **more)
     except Exception:  # noqa: BLE001 - said in the window instead of vanishing
         failed()
-        wire.send("fatal", text=f"后台没有启动成功。详细信息在 {errors}")
+        wire.send("fatal", text=f"后台没有启动成功。详细信息在 {errors.file}")
         return 1
     wire.listen()
     desk.run(failed)

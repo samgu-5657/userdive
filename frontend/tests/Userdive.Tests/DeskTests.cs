@@ -200,11 +200,16 @@ public class DeskTests
         var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = view, RequestedThemeVariant = night ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
         window.Show();
         async Task Later(int ms) { await Task.Delay(ms); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        var arrow = view.FindControl<Control>("Fold")!;
+        bool PointsUp() => arrow.RenderTransform!.Value.M22 < -0.9;
         await Later(20);
         Assert.False(view.IsWayOpen);
+        Assert.False(PointsUp());
         window.MouseMove(new Point(40, 30));                                                 // resting on her picture
         await Later(400);
         Assert.True(view.IsWayOpen);
+        await Later(400);
+        Assert.True(PointsUp());                                                             // the arrow has turned over
         Pictures.Shoot(window, night ? "Menu-night" : "Menu");
         window.MouseMove(new Point(50, 130));                                                // down into what came out
         await Later(400);
@@ -223,8 +228,63 @@ public class DeskTests
         window.MouseUp(new Point(700, 300), MouseButton.Left);
         await Later(300);
         Assert.False(view.IsWayOpen);
+        await Later(300);
+        Assert.False(PointsUp());
         desk.OpenCommand.Execute(Page.Settings);
         Assert.Equal("设置", desk.PageWord);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_voice_can_be_switched_off_beside_the_button_that_sends_her_home()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        Dispatcher.UIThread.RunJobs();
+        Button Voice() { Dispatcher.UIThread.RunJobs(); return window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Voice"); }
+        Assert.True(Voice().IsEffectivelyVisible && !Voice().IsEffectivelyEnabled);           // nobody is there yet who could listen
+        back.Say("""{"event":"face","look":"listening"}""");
+        back.Say("""{"event":"state","mode":"voice","text":"正在听的说明","mic":true,"can_mic":true,"ball":true}""");
+        Assert.True(Voice().IsEffectivelyEnabled);
+        Assert.Equal(("收起澪汐", "关闭语音"), (desk.HerWord, desk.VoiceWord));
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "正在听的说明");      // the line under her name is gone
+        back.Orders.Clear();
+        Voice().Command!.Execute(Voice().CommandParameter);
+        Assert.Equal(["""{"do":"mic","args":[]}"""], back.Orders);
+        back.Say("""{"event":"state","mode":"voice","text":"","mic":false,"can_mic":true,"ball":false}""");
+        back.Say("""{"event":"face","look":"off"}""");
+        Assert.Equal(("打开澪汐", "打开语音"), (desk.HerWord, desk.VoiceWord));
+        back.Say("""{"event":"face","look":"speaking"}""");
+        Assert.Equal("停止朗读", desk.VoiceWord);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void One_sees_how_far_the_model_is_loaded_and_that_something_is_being_done()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        bool Shown(string name) { Dispatcher.UIThread.RunJobs(); return window.GetVisualDescendants().OfType<ProgressBar>().Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.IsEffectivelyVisible); }
+        Assert.False(Shown("模型载入进度") || Shown("正在做事"));
+        back.Say("""{"event":"model","state":"starting","name":"Muse","message":""}""");
+        back.Say("""{"event":"loading","part":0.46}""");
+        Assert.True(Shown("模型载入进度"));
+        Assert.Equal("正在载入 46%", desk.ModelWord);
+        back.Say("""{"event":"loading","part":0.95}""");
+        Assert.Equal("马上就好", desk.ModelWord);                              // no number that stands still
+        back.Say("""{"event":"model","state":"ready","name":"Muse","message":""}""");
+        Assert.False(Shown("模型载入进度"));
+        back.Say("""{"event":"doing","text":"点击“库”","seconds":3}""");
+        Assert.True(Shown("正在做事"));
+        Assert.Equal("3 秒", desk.DoingFor);
+        back.Say("""{"event":"doing","text":"","seconds":0}""");
+        Assert.False(Shown("正在做事"));
+        desk.OpenCommand.Execute(Page.Settings);
+        desk.DoCommand.Execute("logs_folder");
+        Assert.Contains(back.Orders, o => o.Contains("logs_folder"));
         window.Close();
     }
 

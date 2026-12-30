@@ -16,10 +16,13 @@ from .models import ModelFile
 PORT = 8080
 START_S = 240.0
 CONTEXT = 4096
+# The largest picture anybody here sends (locator.VisionOptions). The server keeps room on the graphics card for this size;
+# with 4096 it did not fit beside the desktop, and every new picture took 28 s instead of 9 s (measured 2026-12-30).
+PICTURE = 2116
 
 
 def command(exe: Path, model: ModelFile, vision: ModelFile | None, layers: int, port: int = PORT) -> list[str]:
-    eyes = ["--mmproj", str(vision.path), "--image-max-tokens", "4096"] if vision else []
+    eyes = ["--mmproj", str(vision.path), "--image-max-tokens", str(PICTURE)] if vision else []
     return [str(exe), "-m", str(model.path), *eyes, "-ngl", str(layers), "-fa", "on", "--host", "127.0.0.1", "--port", str(port),
             "-c", str(CONTEXT), "-np", "1", "-ub", "128", "--reasoning", "off", "--fit", "off", "-lm", "none"]
 
@@ -60,6 +63,16 @@ class _Job:
             self.k.AssignProcessToJobObject(self.handle, int(process._handle))
 
 
+def bytes_read(process: subprocess.Popen) -> int:
+    """What a program has read from the disk since it began; 0 if unknown."""
+    if sys.platform != "win32" or not hasattr(process, "_handle"):
+        return 0
+    counts = (ctypes.c_uint64 * 6)()                 # IO_COUNTERS: three numbers of operations, then bytes read, written, other
+    k = ctypes.WinDLL("kernel32")
+    k.GetProcessIoCounters.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    return counts[3] if k.GetProcessIoCounters(int(process._handle), counts) else 0
+
+
 class ModelServer:
     """state: off | starting | ready | failed | foreign (one that somebody else started is answering)"""
 
@@ -82,6 +95,17 @@ class ModelServer:
 
     def _answers(self) -> bool:
         return (self._ask("/health") or {}).get("status") == "ok"
+
+    @property
+    def progress(self) -> float:
+        """How much of the model is loaded, 0 to 1. Measured, not guessed: the files are read once from the beginning to the end.
+        The last bit is the preparation after that, which nothing can be measured of."""
+        p, m = self._process, self.model
+        if self.state == "ready":
+            return 1.0
+        if self.state != "starting" or p is None or m is None:
+            return 0.0
+        return min(0.95, bytes_read(p) / max(1, m.size + (self.vision.size if self.vision else 0)))
 
     def look(self) -> str:
         """Bring the state up to date. Quick; call it now and then."""

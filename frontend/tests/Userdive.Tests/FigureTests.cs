@@ -203,6 +203,47 @@ public class FigureTests
         }
     }
 
+    /// <summary>
+    /// Her owner sat before her and thought she had stopped following the mouse: eyes and head went so little that nobody could see it.
+    /// So count it as it is seen, on a figure as tall as she is in the window: from one side of the screen to the other.
+    /// </summary>
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
+    public void That_she_follows_the_mouse_can_be_seen(string id)
+    {
+        var worn = Wardrobe.Find(id);
+        var eye = worn.Eyes["off"].Left;
+        const float seen = 640 / 1216f;                                                               // pixels of the screen for one of the picture
+        SKPoint Goes(SKPoint p, Pose o, string layer) => new Puppet(default, default, worn, "off", "off", 1, o, false).Bend(p, "off", layer);
+        Pose At(double x) { var motion = new Motion(); for (var i = 0; i < 120; i++) motion.Look(1 / 60.0, new(x, 0)); return motion.Pose(0, 0, 0, 0, 0, 0, -1); }
+        var (left, right) = (At(-0.95), At(0.95));
+        SKPoint iris = new((float)eye.X, (float)eye.Y), brow = new((float)worn.FaceAt.X, (float)worn.FaceAt.Y - 40);
+        var layered = Rig.All.ContainsKey(id);
+        var eyes = (Goes(iris, right, layered ? "iris_l" : "head") - Goes(iris, left, layered ? "iris_l" : "head")).X * seen;
+        var head = (Goes(brow, right, "head") - Goes(brow, left, "head")).X * seen;
+        TestContext.Current.TestOutputHelper?.WriteLine($"{id}: seen on the screen, the eyes go {eyes:0.0} and the head {head:0.0} pixels");
+        Assert.True(eyes > 12, $"{id}: the eyes go only {eyes:0.0} pixels");
+        Assert.InRange(head, 8, 24);                                                                  // seen, but she does not throw her head about
+        Assert.InRange(Math.Abs(right.Look.X), 0.2f, 0.45f);                                          // tipped towards it, not turned aside
+    }
+
+    /// <summary>She looks at the mouse left, before and right of her, for whoever wants to see it.</summary>
+    [AvaloniaFact]
+    public void Following_the_mouse_can_be_seen()
+    {
+        var row = new WrapPanel();
+        foreach (var id in (string[])["tide", Wardrobe.All.First(o => !Rig.All.ContainsKey(o.Id)).Id])
+        foreach (var x in (double[])[-0.95, 0, 0.95])
+        {
+            var motion = new Motion();
+            for (var i = 0; i < 120; i++) motion.Look(1 / 60.0, new(x, 0));
+            row.Children.Add(new Figure { Part = "full", Outfit = id, Look = "off", Width = 460, Height = 640, Still = motion.Pose(0, 0, 0, 0, 0, 0, -1) });
+        }
+        var window = new Window { Width = 1380, Height = 1280, Content = row, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, "Follow");
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void Standing_still_nothing_is_bent()
     {

@@ -264,8 +264,8 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
             {
                 float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y;
                 var iris = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.7f), 11, 22);
-                x += gaze.X * 2.6f * iris;
-                y += gaze.Y * 1.5f * iris;
+                x += gaze.X * 3.8f * iris;
+                y += gaze.Y * 2.2f * iris;
             }
         }
         if (pose.Talk > 0)

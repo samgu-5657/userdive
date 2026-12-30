@@ -224,7 +224,7 @@ internal sealed class Rig
     private SKPoint Iris(SKPoint p, Pose o, float near, float loose)
     {
         var gaze = o.Gaze ?? o.Look;
-        return Eye(p, o, near, new(gaze.X * 2.8f * (1 + loose), gaze.Y * 1.7f * (1 + loose)));
+        return Eye(p, o, near, new(gaze.X * 4.2f * (1 + loose), gaze.Y * 2.5f * (1 + loose)));
     }
 
     /// <summary>The fringe and the shell lie on a larger ball than the face and go a little further than it.</summary>

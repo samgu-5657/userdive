@@ -193,8 +193,11 @@ public sealed class Figure : Control
         return part * part * (3 - 2 * part);
     }
 
-    /// <summary>How much of a look the head and body follow; the eyes do the rest. A small turn is enough to feel looked at.</summary>
-    internal const float Turns = 0.35f, Leans = Turns / 2;
+    /// <summary>
+    /// How much of a look the rest of her follows; the eyes go all the way. The head turns aside only a little (her owner does not want more),
+    /// so that she is seen to follow, she tips it towards the mouse and her chest and hips go along. Tips and Sways in radians.
+    /// </summary>
+    internal const float Turns = 0.35f, Nods = 0.6f, Leans = 0.25f, Tips = 0.075f, Sways = 0.016f;
 
     private Pose Now_()
     {

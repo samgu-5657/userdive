@@ -19,8 +19,8 @@ internal sealed class Motion
     public bool IsQuiet => (_speed + _hairSpeed).Length + Math.Abs(_tiltSpeed) * 4 + Math.Abs(_bodySpeed) < 0.5;
     public void Push(Vector hair) => _hairSpeed += hair;
 
-    /// <summary>She looks at something, mostly the mouse: the eyes go there, head and body only a little.</summary>
-    public void Look(double seconds, Vector at) => Step(seconds, new Beat(0, at * Figure.Turns, 0, at.X * Figure.Leans, 0, Eyes: at));
+    /// <summary>She looks at something, mostly the mouse: the eyes go there, the head tips towards it, the body goes along a little.</summary>
+    public void Look(double seconds, Vector at) => Step(seconds, new Beat(0, new(at.X * Figure.Turns, at.Y * Figure.Nods), at.X * Figure.Tips, at.X * Figure.Leans, at.X * Figure.Sways, Eyes: at));
 
     public void Step(double seconds, Beat to)
     {

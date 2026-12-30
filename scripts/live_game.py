@@ -1,6 +1,7 @@
 """The assistant plays a real single-player game on the real desktop, put together exactly as the home window does it.
 
     .venv\\Scripts\\python.exe scripts\\live_game.py --say "打开恶魔轮盘，自己玩，直到赢为止" --title "Buckshot Roulette" [--hours 3] [--notes logs\\games]
+    .venv\\Scripts\\python.exe scripts\\live_game.py --practice liars [--seed 1]          # one of the games in practice/, judged by its own record
 
 The REAL mouse is used: ask the owner first; moving the mouse or Ctrl+Alt+Shift+S stops it. Needs the local model server. It says yes
 only to playing a window with this title. Every picture it thought about is kept in logs/ (not in git), to see afterwards what
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import subprocess
 import sys
 import tempfile
 import time
@@ -18,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src")]
+PRACTICE = {"roulette": "LCA Roulette", "liars": "LCA Liars", "lanes": "LCA Lanes", "range3d": "LCA Range"}
 AWAKE, NORMAL = 0x80000000 | 0x1 | 0x2, 0x80000000             # ES_CONTINUOUS, with system and display required
 
 
@@ -25,12 +28,21 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--say", nargs="+", required=True, help="sentences, one after the other, as the user would type them")
-    ap.add_argument("--title", required=True, help="part of the title of the only window that may be played")
+    ap.add_argument("--practice", choices=PRACTICE, help="open this game of practice/ first and close it afterwards")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--say", nargs="+", default=["你来玩这个游戏"], help="sentences, one after the other, as the user would type them")
+    ap.add_argument("--title", help="part of the title of the only window that may be played")
     ap.add_argument("--notes", type=Path, default=ROOT / "logs" / "games", help="folder with the notebooks")
     ap.add_argument("--hours", type=float, default=1.0)
     ap.add_argument("--moves", type=int, default=3000)
     a = ap.parse_args()
+    a.title = a.title or PRACTICE.get(a.practice)
+    if not a.title:
+        ap.error("--title or --practice is needed")
+    record, game = Path(tempfile.gettempdir()) / f"lca_practice_{time.time_ns()}.jsonl", None
+    if a.practice:
+        game = subprocess.Popen([sys.executable, "-m", f"practice.{a.practice}", "--seed", str(a.seed), "--log", str(record)], cwd=ROOT)
+        time.sleep(3)
     from app.models import looking
     from app.session import CannotStart, Session
     from app.settings import Settings
@@ -95,6 +107,12 @@ def main() -> int:
         ctypes.windll.kernel32.SetThreadExecutionState(NORMAL)
         note.close()
     results = [x for g in played for x in g.results]
+    if game is not None:                     # its own record is the judge, not what the player says
+        game.terminate()
+        game.wait(10)
+        lines = [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines() if line.strip()] if record.exists() else []
+        record.unlink(missing_ok=True)
+        print("the game itself says:", json.dumps(next((x for x in reversed(lines) if x.get("event") == "summary"), {"event": "no end", "last": lines[-1] if lines else None}), ensure_ascii=False)[:900])
     print({"rounds": results, "moves": sum(g.count for g in played), "seconds": round(time.monotonic() - begin), "pictures": pictures.name})
     return 0 if "won" in results else 1
 

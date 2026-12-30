@@ -58,6 +58,8 @@ class Notebook:
     recalled: bool = False                   # it has been asked what it knows of this game
     rules: list[str] = field(default_factory=list)
     lessons: list[str] = field(default_factory=list)
+    things: list[str] = field(default_factory=list)          # what the game itself says of its things when the mouse rests on them
+    surveyed: list[str] = field(default_factory=list)        # scenes (eyes.view) that were looked through for that
     ways: list[dict] = field(default_factory=list)           # what worked in which scene: view, saw, did, then
     rounds: int = 0
     family: str = ""                         # one that solvers.py can calculate: merge, line, lamps, walk
@@ -68,7 +70,7 @@ class Notebook:
 
     def text(self) -> str:
         parts = [f"Game: {self.name}", f"Goal: {self.goal}"]
-        for title, lines in (("Rules, from memory; if the screen shows otherwise, the screen is right", self.turn), ("Controls", self.controls), ("Rules found out", self.rules), ("Lessons from before", self.lessons)):
+        for title, lines in (("Rules, from memory; if the screen shows otherwise, the screen is right", self.turn), ("What things do, read in the game itself, so it is true", self.things), ("Controls", self.controls), ("Rules found out", self.rules), ("Thoughts after earlier rounds, they may be wrong", self.lessons)):
             if lines:
                 parts.append(title + ":\n" + "\n".join(f"- {t}" for t in lines))
         return "\n".join(parts)
@@ -143,11 +145,13 @@ In a menu start a game for one player. Is it the other side's turn, or is someth
 Compare "see" of your last moves: did the score or state get better or worse? What made it better, do again; a guess that made it worse is wrong.
 If the rules are unknown, test the simplest guess first (biggest, smallest, first, last, same colour), one at a time, and drop it when it fails.
 With hidden things keep count in the memo of what is left (so many of each kind), and take the move with the best odds.
-Before a risky move use what you own: first things that show something hidden, then those that heal you, hinder the other side or make the move stronger. If you do not know what a thing does, hover over it once.
+Before a risky move you may use a thing you own: one that shows something hidden, heals you, hinders the other side or makes the move stronger. If it does not work at the first try, leave it and make the move.
+Names or buttons that stand in the scene are what the game waits for: choose one of them, searching on only costs time.
 A description that appears beside a thing tells what it does: remember it in "learned".
 Never touch shops, purchases, advertisements, logins or chats.
 A thing you took that now stands large in front of everything is in your hand: click the empty place where it belongs, or whom it is for.
 What worked once often has to be done again until nothing is left: take every item, put each one down, deal every card.
+Whoever does nothing loses as well: if the game waits for your choice and nothing more can be found out, choose with the best odds.
 Trust results more than guesses. A move that changed nothing is useless: choose another.
 "over": true only if the picture says that the round is won or lost; then "do" is the move that starts a new round."""
 
@@ -164,7 +168,7 @@ AFTER = """A round of this game has ended. This is the last picture.
 %s
 The last moves:
 %s
-What decided this round, and what is to be done again or differently next time? Think of the play itself, not of menus or of how to start and end it. Answer with one JSON object only: {"result":"won" or "lost" or "unclear","lesson":"<one short, general piece of advice>"}"""
+What decided this round, and what is to be done again or differently next time? Think of the play itself, not of menus or of how to start and end it. Use only what the record shows: name no step that never worked there. Bad luck is a possible answer too. Answer with one JSON object only: {"result":"won" or "lost" or "unclear","lesson":"<one short, general piece of advice>"}"""
 
 
 STUDY = """You are learning an unknown game by trying. This is the full record, oldest first: what was seen before each move, the move, and its result.
@@ -237,6 +241,10 @@ class AnyGame:
         self.way: dict | None = None         # the entry of the last move in the notebook
         self.scene_before: Image.Image | None = None             # the picture before the last click
         self.began = 0                       # moves made before this round
+        self.flat = 0                        # moves in a row after which nothing was better
+        self.options: list[str] = []         # what it listed itself as possible
+        self.tried: list[tuple[str, str]] = []                   # (scene, name) of the last clicks
+        self.visits: list[str] = []          # the scenes one after the other
         self.idle = 0                        # moves in a row that did nothing
         self.touchy: list[tuple[int, int]] = []                  # where the picture answers to the mouse resting there
         self.held: tuple[int, int] | None = None                 # where the last click brought up something, perhaps into the hand
@@ -384,6 +392,7 @@ class AnyGame:
         """Nothing gets better: stop trying and think it through, once, over the whole record and the present picture.
         A scene that goes on by itself gets a short thought, a game that waits a long one."""
         self.poor = 0
+        self.book.lessons = self.book.lessons[:-1]
         self.say("没有起色，停下来把前面的记录对一遍")
         t0 = time.monotonic()
         picture = self.settled()
@@ -425,6 +434,9 @@ class AnyGame:
                 return how
         if self.idle >= 3 and self.book.family not in LEGENDS and self.probe(before):
             return "moved"
+        if self._worth_a_survey(before):
+            self.survey(before)
+            before = self.settled()
         for again in (False, True, True):    # until the picture it thought about is still the picture there is
             data = self._think(before)
             if self.stop():
@@ -446,6 +458,8 @@ class AnyGame:
             self.record[-1] += f" | then: {seen} | {data.get('last', '')}"
             went_on = data.get("last") != "worse" and self.book.family not in LEGENDS and not self.past[-1][2].startswith("nothing") and [p[1:] for p in self.past].count(self.past[-1][1:]) < 3
             self.poor = 0 if data.get("last") == "better" else self.poor + (not went_on)         # a story that goes on needs no study
+        self.flat = 0 if data.get("last") == "better" else self.flat + 1
+        self.options = [o for o in (re.sub(r"^(click|hover|press|the|on)\s+", "", o.strip().strip('"')) for o in re.split(r"[,;、，；]", str(data.get("can", "")))) if 0 < len(o) <= 40]
         if data.get("learned") and self.past:
             self.book.add("rules", data["learned"])
         do = data.get("do")
@@ -466,6 +480,7 @@ class AnyGame:
             return "nothing"
         known = list(self.eyes.seen)
         self.eyes.moved()
+        self.tried = [*self.tried[-29:], (view(before), re.sub(r"^the\s+", "", str(do[1]).lower()) if isinstance(do[1], str) else there or "")]
         self._do(move, str(data.get("think", "")))
         at = tuple(move[1:3]) if "click" in move[0] else None
         happened = self.eyes.happened(before, self.settled(), at)
@@ -473,6 +488,8 @@ class AnyGame:
             self.sleep(0.9)                  # some things take a moment before they begin
             happened = self.eyes.happened(before, self.settled(), at)
         self.closer = happened.startswith("nothing")
+        if move[0] in ("hover", "click") and self.eyes.present is not None:
+            self.remember_thing(news(self.eyes.texts(before), self.eyes.texts(self.eyes.present))[0])
         happened += self._put_down(before, move)
         if move[0] != "wait":                # choices stay while it waits
             self.changed = "click" in move[0] and not self.closer
@@ -496,10 +513,50 @@ class AnyGame:
         self.idle = 0 if move[0] not in ("wait", "hover") else self.idle
         return "moved"
 
+    def _worth_a_survey(self, picture: Image.Image) -> bool:
+        """A scene that comes back is part of the game, not of a film before it. Once for every such scene."""
+        if self.book.family in LEGENDS or self.held or len(self.eyes.texts(picture)) > 3:
+            return False
+        now = view(picture)
+        been = any(unlike(v, now) < 0.2 for v in self.visits[:-1])
+        if not self.visits or unlike(self.visits[-1], now) >= 0.2:
+            self.visits = [*self.visits[-19:], now]
+        return been and len(self.book.surveyed) < 8 and not any(unlike(v, now) < 0.2 for v in self.book.surveyed)
+
+    def survey(self, before: Image.Image) -> None:
+        """Lets the mouse rest here and there, without a click: many games then say what the thing below it is."""
+        self.book.surveyed.append(view(before))
+        self.say("先看看这里的东西都是做什么的")
+        known, last = self.eyes.texts(before), before
+        for x, y in PROBES + [(x, y) for y in (400, 600, 220) for x in (440, 560, 320, 680, 200, 800)]:
+            if self.stop():
+                return
+            self.world.do(["hover", x, y])
+            self.sleep(0.15)
+            now = self.eyes.look()
+            if (roughly if self.eyes.restless else difference)(last, now)[0] < MOVED:
+                continue
+            last = now
+            self.remember_thing(news(known, self.eyes.texts(now))[0])
+
+    def remember_thing(self, new: list[Text]) -> None:
+        lines = [t.text for t in sorted(new, key=lambda t: t.y)]
+        if not 2 <= len(lines) <= 5 or max(t.x for t in new) - min(t.x for t in new) > 250 or max(t.y for t in new) - min(t.y for t in new) > 200 \
+                or len(re.findall(r"[^\W\d_]", "".join(lines[1:]))) < 4:
+            return                           # a name and below it what it does; anything else is not such a description
+        entry, name = f"{lines[0]}: {' '.join(lines[1:])}"[:160], lines[0]
+        old = next((t for t in self.book.things if alike(t.split(":")[0], name)), None)
+        if old is None and len(self.book.things) < 24:
+            self.book.things.append(entry)
+            self.say(f"记下：{entry}")
+        elif old is not None and len(entry) > len(old):          # read more completely this time
+            self.book.things[self.book.things.index(old)] = entry
+
     def probe(self, before: Image.Image) -> bool:
         """Several moves in a row did nothing: feel for what reacts instead of thinking about it. First the mouse only passes over the
         picture; if nothing answers to that, it clicks from place to place until something happens."""
         self.idle = 0
+        self.book.lessons = self.book.lessons[:-1]               # following it has led nowhere
         self.say("这几步都没反应，我用鼠标探一探哪里能点")
         texts = self.eyes.texts(before)
         free = [(x, y) for x, y in PROBES if not any(HANDS_OFF.search(t.text) and abs(t.x - x) < 130 and abs(t.y - y) < 60 for t in texts)]
@@ -614,6 +671,12 @@ class AnyGame:
         if self.touchy:
             shown += "\nThe picture reacts when the mouse rests at: " + "; ".join(f"{x},{y}" for x, y in self.touchy) + ". Something there can be used now."
             self.touchy = []
+        if self.flat >= 3 and self.book.family not in LEGENDS:
+            here_now = view(picture)
+            tried = [name for scene, name in self.tried if name and unlike(scene, here_now) < 0.2]
+            never = [o for o in self.options if not any(alike(o.lower(), t) or o.lower() in t or t in o.lower() for t in tried)][:8]
+            if never:
+                shown += "\nThe last moves brought nothing better. Of what you listed yourself you have not tried here: " + ", ".join(never) + ". Take the one that the game most likely waits for, by its name."
         put = self._put_places(picture) if self.held else []
         if put:
             shown += "\nIf you hold a thing now: here you have put things down before, one of them that is still empty will do: " + "; ".join(f"{x},{y}" for x, y in put)

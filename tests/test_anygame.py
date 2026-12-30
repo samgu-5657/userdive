@@ -443,3 +443,63 @@ def test_one_failed_answer_does_not_end_the_game_but_a_dead_server_does():
     with pytest.raises(ModelClientError):
         for _ in range(3):
             p.move()
+
+
+def test_it_reads_once_what_the_things_of_a_scene_are_for():
+    said = {"glass": [Text("放大镜", 500, 780), Text("看清下一发子弹。", 500, 830)], None: []}
+
+    class Table(Counter):
+        on = None
+        other = False
+
+        def look(self):
+            img = Image.new("RGB", (640, 360), "navy" if self.other else "black")
+            ImageDraw.Draw(img).rectangle((160, 90, 180, 110), fill="white" if self.on else "gray")
+            return img
+
+        def do(self, move):
+            self.did.append(move)
+            self.on = "glass" if move[:3] == ["hover", 260, 300] else None
+    w, m = Table(), Model(*[turn(["wait", 1])] * 9)
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None, read=lambda picture: said[w.on])
+    p.move(), p.move()
+    assert not any(d[0] == "hover" for d in w.did)                     # it may be a film that never comes back
+    w.other = True
+    p.move()
+    w.other = False
+    p.move()
+    assert p.book.things == ["放大镜: 看清下一发子弹。"] and "放大镜: 看清下一发子弹。" in m.asked[3] and not any(d[0] == "click" for d in w.did)
+    w.did.clear()
+    w.other = True
+    p.move()
+    w.other = False
+    p.move()
+    assert len(p.book.surveyed) == 2 and sum(d[0] == "hover" for d in w.did) == 53      # the other scene has come back as well, the first is not looked through again
+
+
+def test_only_a_name_with_its_description_is_remembered():
+    p, _, _ = player()
+    p.remember_thing([Text("庄家", 500, 200), Text("你", 500, 800)])
+    p.remember_thing([Text("得分", 100, 100), Text("一共一百二十分", 900, 100)])
+    assert p.book.things == []
+    p.remember_thing([Text("手铐", 480, 780), Text("庄家下一回合", 485, 830)])
+    p.remember_thing([Text("手铐", 480, 780), Text("庄家下一回合无法行动", 485, 830)])
+    assert p.book.things == ["手铐: 庄家下一回合无法行动"]
+
+
+def test_a_lesson_that_leads_nowhere_is_dropped():
+    p, w, m = player(turn(["key", "down"]), *[turn(["key", "down"])] * 5, book=Notebook("G", "win", recalled=True, lessons=["corner first", "never shoot"]))
+    p.move()
+    assert "they may be wrong:\n- corner first\n- never shoot" in m.asked[0]
+    p.move(), p.move(), p.move()
+    assert p.book.lessons == ["corner first"]
+
+
+def test_what_it_has_listed_but_never_tried_is_held_out_to_it():
+    can = "click shotgun, beer can, 庄家, 你"
+    p, w, m = player(*[x for _ in range(4) for x in (turn(["click", "the shotgun"], can=can, last="same"), {"x": 500, "y": 500})], turn(["key", "up"], can=can))
+    p.probe = lambda before: False
+    for _ in range(5):
+        p.move()
+    first, last = m.asked[0], m.asked[-1]
+    assert "you have not tried here" not in first and "you have not tried here: beer can, 庄家, 你." in last

@@ -25,6 +25,7 @@ from .aim_player import AimPlayer
 HOME = Path(__file__).resolve().parents[2]                    # the project, or "backend" of the installed program
 TITLE, SIZE, START, BAR = "LCA Range", (1280, 720), (640, 444), 54
 HEAD, EDGE, PANEL = (249, 115, 22), (255, 237, 213), (30, 41, 59)
+CLOSE = (400, 260)                                            # the surroundings of the crosshair
 SENS, MARGIN = 0.08, 12                                       # degrees per step: fine enough for far heads, and 45 degrees to each side still fit into the window
 MEANT = re.compile(r"靶场|打靶|练枪|打人头|个人头|练瞄准|瞄准练习|shooting range|aim (practice|trainer)", re.I)
 THEIRS = re.compile(r"我(想|要|来)?自己(来)?(打|玩|练)|让我(来)?(打|玩|练|自己)")             # the user wants to shoot
@@ -95,9 +96,12 @@ class OwnRange:
             except subprocess.TimeoutExpired:
                 pass
             self.process = None
-        if self._tmp is not None:
-            self._tmp.cleanup()
-            self._tmp = None
+        tmp, self._tmp = self._tmp, None
+        for _ in range(20 if tmp is not None else 0):        # the record is free a moment after the window has gone
+            tmp.cleanup()
+            if not Path(tmp.name).exists():
+                break
+            self.sleep(0.1)
 
     def play(self, w: Wish) -> tuple[str, str]:
         """(done | unsure | failed, what happened). The window stays open with its result."""
@@ -138,13 +142,20 @@ class OwnRange:
             r = self.ctl.query({"action": "get_active_window", "parameters": {}})
             return r.success and (r.data.get("window") or {}).get("hwnd") == hwnd and self.ctl.safety.state is SafetyState.RUNNING
 
-        def look() -> np.ndarray | None:
-            shot = self.ctl.query({"action": "screenshot", "parameters": {"region": [left, top, *SIZE]}}) if front() else None
+        def see(x: int, y: int, wide: int, high: int) -> np.ndarray | None:
+            shot = self.ctl.query({"action": "screenshot", "parameters": {"region": [left + x, top + y, wide, high]}}) if front() else None
             if shot is None or not shot.success:
                 return None
-            picture = np.array(shot.data["capture"].image.convert("RGB"))
-            picture[:BAR] = 0                                # the line of text at the top
+            return np.array(shot.data["capture"].image.convert("RGB"))
+
+        def look() -> np.ndarray | None:
+            picture = see(0, 0, *SIZE)
+            if picture is not None:
+                picture[:BAR] = 0                            # the line of text at the top
             return picture
+
+        def close() -> np.ndarray | None:
+            return see((SIZE[0] - CLOSE[0]) // 2, (SIZE[1] - CLOSE[1]) // 2, *CLOSE)
 
         def turn(dx: int, dy: int) -> bool:
             at[0], at[1] = max(MARGIN, min(SIZE[0] - MARGIN, at[0] + dx)), max(BAR, min(SIZE[1] - MARGIN, at[1] + dy))
@@ -157,7 +168,7 @@ class OwnRange:
         if not shoot():                                      # this click is the start button
             return "点不了开始", 0
         self.sleep(0.25)
-        out = AimPlayer(look, turn, shoot, HEAD, edge=EDGE, over=ended, sleep=self.sleep, clock=self.clock).play(w.count * 4.0 + 15)
+        out = AimPlayer(look, turn, shoot, HEAD, edge=EDGE, close=close, over=ended, sleep=self.sleep, clock=self.clock).play(w.count * 4.0 + 15)
         return {"over": "打完了", "stopped": "被你中断，或者窗口不在最前面了"}.get(out.why, "时间到了"), out.shots
 
     @staticmethod

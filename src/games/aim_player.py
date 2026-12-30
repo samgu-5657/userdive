@@ -91,10 +91,11 @@ class AimPlayer:
     """look() -> picture of the inside of the window or None if the game is over or gone; turn(dx, dy) moves the mouse; shoot()."""
 
     def __init__(self, look: Callable[[], np.ndarray | None], turn: Callable[[int, int], bool], shoot: Callable[[], bool], colour: tuple[int, int, int], *,
-                 edge: tuple[int, int, int] | None = None, width: int = 1280, over: Callable[[np.ndarray], bool] = lambda picture: False, lag: float = LAG_S,
+                 edge: tuple[int, int, int] | None = None, close: Callable[[], np.ndarray | None] | None = None, width: int = 1280, over: Callable[[np.ndarray], bool] = lambda picture: False, lag: float = LAG_S,
                  sleep=time.sleep, clock=time.perf_counter):
         self.look, self.turn, self.shoot, self.colour, self.edge = look, turn, shoot, colour, edge
         self.over, self.sleep, self.clock = over, sleep, clock
+        self.close = close                                   # looks only at the surroundings of the crosshair: much faster
         self.lag, self.moving, self.speeds = lag, False, deque(maxlen=4)       # moving: the targets do not stand still
         self.gain, self.turned = Turn(width), 0              # turned: steps to the right since the start
 
@@ -103,17 +104,21 @@ class AimPlayer:
         last: tuple[int, int, Head] | None = None            # the turn just made and where the target was before it
         track: list[tuple[float, float]] = []                # (time, place in the picture) while the view stands still
         fired_at: Head | None = None
+        beside = False                                       # the target should be near the crosshair now
         chased = 0                                           # small corrections in a row
         while self.clock() - start < seconds:
-            taken, picture = self.clock(), self.look()
+            taken, near = self.clock(), self.close is not None and beside
+            picture, beside = self.close() if near else self.look(), False
             out.looks += 1
             if picture is None:
                 out.why = "stopped"
                 break
-            if self.over(picture):
+            if not near and self.over(picture):
                 out.why = "over"
                 break
             head = find_head(picture, self.colour, self.edge)
+            if head is None and near:                        # not there any more: the whole picture again
+                continue
             if head is None:
                 last, first_seen, fired_at, chased, missing = None, None, None, 0, missing + 1
                 track.clear()
@@ -124,7 +129,7 @@ class AimPlayer:
                     missing = 8
                 self.sleep(0.008)
                 continue
-            missing, now = 0, self.clock()
+            missing, now, beside = 0, self.clock(), True     # whatever comes next: it will be near the crosshair
             first_seen = first_seen or now
             if last is not None:
                 self.gain.learn(last[0], last[2].x, head.x)
@@ -164,6 +169,7 @@ class AimPlayer:
             out.shots += 1
             out.aim_ms.append((now - first_seen) * 1000)
             fired_at = head
+            beside = False
             self.sleep(0.12)                                 # the hit has to show before the next look
         out.why, out.seconds = out.why or "time is up", round(self.clock() - start, 2)
         return out

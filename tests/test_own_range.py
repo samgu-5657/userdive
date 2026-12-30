@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -45,6 +46,7 @@ class World:
         self.safety = SimpleNamespace(state=SafetyState.RUNNING, allowed_windows=None)
         self.game = self.record = self.args = None
         self.t, self.pos, self.front, self.closed, self.allowed, self.outside = 0.0, None, 7, 0, [], 0
+        self.looks = {True: 0, False: 0}
 
     def open(self, args):
         self.args = a = build_parser().parse_args(args)
@@ -65,10 +67,12 @@ class World:
             return SimpleNamespace(success=True, data={"windows": [{"hwnd": 7, "title": "LCA Range - 假人靶场"}] if self.args else []})
         if a["action"] == "get_active_window":
             return SimpleNamespace(success=True, data={"window": {"hwnd": self.front}})
-        assert a["parameters"]["region"] == [100, 50, *SIZE] and self.safety.allowed_windows == {7}
-        self.sleep(0.012)
+        whole = a["parameters"]["region"] == [100, 50, *SIZE]
+        assert self.safety.allowed_windows == {7} and (whole or a["parameters"]["region"] == [100 + 440, 50 + 230, 400, 260])
+        self.looks[whole] += 1
         img = Image.new("RGB", SIZE, (30, 41, 59)) if self.game is None or self.game.phase == "ended" else self.sim.draw(self.sim.late[0])
-        return SimpleNamespace(success=True, data={"capture": SimpleNamespace(image=img)})
+        self.sleep(0.03 if whole else 0.008)                           # the way through the pipe, measured
+        return SimpleNamespace(success=True, data={"capture": SimpleNamespace(image=img if whole else img.crop((440, 230, 840, 490)))})
 
     def _to(self, x, y):
         self.outside += not (100 <= x < 100 + SIZE[0] and 50 <= y < 50 + SIZE[1])
@@ -105,10 +109,11 @@ def test_a_whole_round(w, least):
     status, what = r.play(w)
     s = world.game.summary()
     assert status == "done" and s["headshot_knockdowns"] >= least and what == f"12 个人头打中 {s['headshot_knockdowns']} 个，开了 {s['shots_fired']} 枪"
+    assert world.looks[False] >= s["count"] and Path(world.record).parent.exists()
     assert world.args.free_cursor and world.outside == 0 and world.allowed == [{7}] and world.safety.allowed_windows is None
     assert world.closed == 0                                           # the result stays on the screen
     r.close()
-    assert world.closed == 1
+    assert world.closed == 1 and not Path(world.record).parent.exists()
 
 
 def test_it_stops_at_once_and_says_so():
@@ -135,8 +140,9 @@ def test_the_real_executor_understands_it(pair, env):  # noqa: F811
 
     def capture(region):
         looks.append(1)
-        img = Image.new("RGB", SIZE, (30, 41, 59) if len(looks) > 8 else (15, 23, 42))
-        if len(looks) <= 8:
+        size = (region.width, region.height)
+        img = Image.new("RGB", size, (30, 41, 59) if len(looks) > 8 else (15, 23, 42))
+        if len(looks) <= 8 and size == SIZE:
             img.paste((249, 115, 22), (900, 340, 920, 360))
         return Capture(img, region, 0.0)
     far.ctl._capture = capture
@@ -167,6 +173,5 @@ def test_a_sentence_opens_the_range_and_nothing_else(rig):  # noqa: F811
 
 def test_the_package_brings_the_range():
     import re
-    from pathlib import Path
     pack = (Path(__file__).resolve().parents[1] / "packaging" / "pack.py").read_text(encoding="utf-8")
     assert re.search(r'tracked\("src", "config", "practice/range3d"\)', pack)

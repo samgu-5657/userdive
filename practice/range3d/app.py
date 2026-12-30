@@ -72,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--move", action="store_true", help="打开假人左右平移移动。")
     parser.add_argument("--sens", type=float, default=DEFAULT_SENS_DEG_PER_PX, help="鼠标灵敏度（度/像素），默认 0.05。")
+    parser.add_argument("--free-cursor", action="store_true", help="不隐藏、不拉回光标，视角直接跟着光标走（给程序玩时用，灵敏度要够大，至少 0.08）。")
     parser.add_argument("--seed", type=int, default=42, help="随机种子，默认 42。")
     parser.add_argument("--log", type=str, default=None, help="JSONL 日志路径（每步追加并立即 flush）。")
     return parser
@@ -120,7 +121,7 @@ class RangeApp:
     PANEL = "#1e293b"
     BORDER = "#475569"
 
-    def __init__(self, config: RangeConfig, log_path: Path | None = None) -> None:
+    def __init__(self, config: RangeConfig, log_path: Path | None = None, free_cursor: bool = False) -> None:
         self.config = config
         self.game = RangeGame(config)
         self.logger = JsonlLogger(log_path) if log_path else None
@@ -151,6 +152,7 @@ class RangeApp:
             TkPointerAdapter(self.root, self.canvas),
             center_x=CENTER_X,
             center_y=CENTER_Y,
+            free=free_cursor,
         )
 
         self.canvas.bind("<Motion>", self._on_motion)
@@ -231,7 +233,7 @@ class RangeApp:
                 self.game.start()
                 self._last_mono = time.monotonic()
                 self._accum = 0.0
-                self.pointer.engage()
+                self.pointer.engage((event.x, event.y))
                 self._log_state("start")
                 self._draw()
                 return
@@ -240,7 +242,7 @@ class RangeApp:
                 self.game.restart()
                 self._last_mono = time.monotonic()
                 self._accum = 0.0
-                self.pointer.engage()
+                self.pointer.engage((event.x, event.y))
                 self._log_state("restart")
                 self._draw()
                 return
@@ -248,7 +250,7 @@ class RangeApp:
                 self.game.resume()
                 self._last_mono = time.monotonic()
                 self._accum = 0.0
-                self.pointer.engage()
+                self.pointer.engage((event.x, event.y))
                 self._log_state("resume")
                 self._draw()
                 return
@@ -453,7 +455,8 @@ class RangeApp:
 def main(argv: Sequence[str] | None = None) -> int:
     enable_dpi_awareness()
     config, log_path = parse_args(argv)
-    app = RangeApp(config=config, log_path=log_path)
+    free = build_parser().parse_args(argv).free_cursor
+    app = RangeApp(config=config, log_path=log_path, free_cursor=free)
     app.run()
     return 0
 

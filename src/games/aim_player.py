@@ -18,7 +18,7 @@ import numpy as np
 SMALLEST = 3                                 # points of the head's colour; fewer are noise
 WAIT_S = 0.045                               # until a turn or a new target shows in the picture
 LAG_S = 0.035                                # a picture is that old, and a shot that late, together
-SLOWEST = 40                                 # steps of the mouse per second; below that it is noise
+SLOWEST = 14                                 # points of the picture per second; below that it is noise
 STEP = 560                                   # the farthest single movement of the mouse, so that it stays inside the window
 
 
@@ -101,8 +101,9 @@ class AimPlayer:
     def play(self, seconds: float) -> Result:
         out, start, first_seen, missing = Result(), self.clock(), None, 0
         last: tuple[int, int, Head] | None = None            # the turn just made and where the target was before it
-        track: list[tuple[float, float]] = []                # (time, place in mouse steps) while the view stands still
+        track: list[tuple[float, float]] = []                # (time, place in the picture) while the view stands still
         fired_at: Head | None = None
+        chased = 0                                           # small corrections in a row
         while self.clock() - start < seconds:
             taken, picture = self.clock(), self.look()
             out.looks += 1
@@ -114,7 +115,7 @@ class AimPlayer:
                 break
             head = find_head(picture, self.colour, self.edge)
             if head is None:
-                last, first_seen, fired_at, missing = None, None, None, missing + 1
+                last, first_seen, fired_at, chased, missing = None, None, None, 0, missing + 1
                 track.clear()
                 if missing > 14 and abs(self.turned) > 60:   # nothing in view: targets may stand on the other side of the middle
                     back = max(-STEP, min(STEP, -self.turned))
@@ -131,15 +132,17 @@ class AimPlayer:
             if fired_at is not None:                         # still there after a shot that should have hit: it does not stand still
                 self.moving, fired_at = True, None
             off = math.hypot(head.x, head.y)
+            if max(1.0, 0.55 * head.r) < off <= 40 and chased >= 2:  # corrected twice and still beside it: it runs away
+                self.moving, chased = True, 0
             if self.moving and off <= max(40.0, 6 * head.r):
-                track.append((taken, self.gain.flat(head.x) * self.gain.per_px))
+                track.append((taken, self.gain.flat(head.x)))
                 if len(track) < 3 or track[-1][0] - track[0][0] < 0.03:
                     self.sleep(0.004)
                     continue
                 speed = float(np.polyfit([t for t, _ in track[-5:]], [p for _, p in track[-5:]], 1)[0])
                 self.speeds.append(abs(speed))
                 self.moving = max(self.speeds) > SLOWEST     # they stand still after all
-                ahead = speed * (self.clock() - taken + self.lag) if abs(speed) > SLOWEST else 0.0
+                ahead = speed * self.gain.per_px * (self.clock() - taken + self.lag) if abs(speed) > SLOWEST else 0.0
                 dx, dy = self.gain.steps(head.x, head.y)
                 if (round(dx + ahead) or dy) and not self._move(round(dx + ahead), dy, out):
                     break
@@ -151,7 +154,7 @@ class AimPlayer:
                     dx, dy = (int(math.copysign(1, head.x)), 0) if abs(head.x) > abs(head.y) else (0, int(math.copysign(1, head.y)))
                 if not self._move(dx, dy, out):
                     break
-                last = (dx, dy, head)
+                last, chased = (dx, dy, head), chased + 1 if off <= 40 else 0
                 track.clear()
                 self.sleep(WAIT_S)
                 continue

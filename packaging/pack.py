@@ -95,11 +95,11 @@ def back_end(target: str, to: Path) -> None:
         shutil.rmtree(lib / name, ignore_errors=True)
     for old in lib.glob("site-packages/pip*"):
         shutil.rmtree(old, ignore_errors=True)
-    for file in tracked("src", "config"):
+    for file in tracked("src", "config", "practice/range3d"):                    # the range is what the assistant opens itself
         (to / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / file, to / file)
     # Compiled now, because the installed program does not write into its own folder. The source is never compared again.
-    run(exe, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", to, "-p", "backend", to / "src", lib, env=clean)
+    run(exe, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", to, "-p", "backend", to / "src", to / "practice", lib, env=clean)
 
 
 def program(target: str, to: Path) -> None:

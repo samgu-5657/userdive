@@ -88,13 +88,22 @@ class WholeWindow:
         return self._own.uia.snapshot(self._own.uia.from_handle(hwnd), 6000, everything=True)
 
 
+def own_range(ctl):
+    """The practice range that comes with the program, if it does and this is Windows."""
+    if sys.platform != "win32":
+        return None
+    from executor import win32
+    from games.own_range import HOME, OwnRange
+    return OwnRange(ctl, win32.client_rect_screen) if (HOME / "practice" / "range3d" / "app.py").exists() else None
+
+
 class Session:
     def __init__(self, settings: Settings, *, live: bool, looking: VisionOptions, show: Callable[[str, str], None],
                  confirm: Callable[[str, str, str], bool], memory: Memory | None = None, remind: Callable | None = None, heard_itself: Callable[[float], bool] = lambda at: False):
         """Takes a second or two; raises CannotStart. live=False: only plans are shown, whatever is said or typed."""
         self.live, self.voice_problem, self.key_problem = live, "", ""
         self._show, self._acting = show, False
-        self.talk = self._keys = None
+        self.talk = self._keys = self.range = None
         self._tmp = tempfile.TemporaryDirectory()
         self.client, self.texts = LocalModelClient(), TextReader()
         approver = Approver(confirm)
@@ -115,6 +124,7 @@ class Session:
             agent.interpreter.screen = agent.typed.screen = hands.glance
             hands.remind = remind if live else None
             hands.gamer = lambda window, book, **more: AnyGame(self.client, window, book, read=self.texts, **more)
+            hands.range = self.range = own_range(self.ctl) if live else None
             hands.games = memory.file.parent / "games" if memory else None
             if memory:
                 agent.memory, agent.context.ways = memory, memory.way
@@ -179,6 +189,8 @@ class Session:
             self._keys.stop()
         if self.talk is not None:
             self.talk.close()
+        if self.range is not None:
+            self.range.close()
         self.ctl.close()
         self.client.close()
         self.texts.close()

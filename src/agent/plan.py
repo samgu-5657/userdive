@@ -83,6 +83,7 @@ Kinds of steps ("intent") and their slots:
 - screenshot (no slots): saves a picture of the screen
 - play: text (what the user says about it: rules, how many rounds). You play the game that is on the screen by yourself, until the
   round is over, only if the user wants YOU to play ("你来玩", "帮我玩这个", "自己玩一局扫雷"). If a game is named, open_app before it.
+  The practice range ("打靶场", "练枪", "打30个人头") opens by itself: only play, with all the user's words as text.
   To open a game for the user is only open_app; a single move the user names is a click or a key
 - open_folder: folder (下载, 文档, 桌面, or one inside them)
 - open_url: url (exactly the address the user gave; never invent one), app (browser, only if named)

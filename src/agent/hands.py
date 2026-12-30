@@ -105,6 +105,7 @@ class Hands:
         self.arrived = ""                    # title of the page where it ended
         self.progress: Callable[[str], None] = lambda text: None
         self.gamer = None                    # (window, notebook, **callbacks) -> games.anygame.AnyGame
+        self.range = None                    # the practice range that comes with the program (games.own_range.OwnRange)
         self.games: Path | None = None       # what was found out about games
         self.wrote_in: str | None = None     # name of the field written in last, until Enter
         self.moves: list[str] = []           # what the last work towards a goal did, if it got there
@@ -203,7 +204,30 @@ class Hands:
         self.just_opened = step.intent == "open_app"
         return out
 
+    def _own_range(self, said: str) -> Outcome:
+        """The practice range that comes with the program. It needs no permission of its own: it can be nothing else."""
+        from games.own_range import THEIRS, wish
+        if self.range is None:
+            return failed("现在没有练习靶场可以打")
+        if THEIRS.search(said):
+            return self._open_range()
+        w = wish(said)
+        self.progress(f"打开练习靶场：{w.words()}")
+        status, what = self.range.play(w)
+        return Outcome(status, what) if status != "failed" else failed(what, retry=False)
+
+    def _open_range(self) -> Outcome:
+        """For the user's own hand, with the view that locks the mouse."""
+        self.range.close()
+        self.range.process = self.range.open([])
+        return Outcome("done", "已打开练习靶场，点“开始”就能打")
+
     def _open_app(self, s) -> Outcome:
+        from games.own_range import MEANT
+        if self.range is not None and MEANT.search(s["app"]) and self._app_id(s["app"]) is None:
+            if any(c.intent == "play" for c in self.coming):
+                return Outcome("done", "练习靶场开打时会打开")
+            return self._open_range()
         app = self._app_id(s["app"])
         if app is None or len(clean(s["app"])) > 12:         # "Microsoft Edge WebView 设置" is not Edge
             other = self._open_program(s["app"])
@@ -300,6 +324,10 @@ class Hands:
         """Play the game in front until the round is over, the user stops it, or it gets nowhere."""
         from games.anygame import load, save
         from games.window import BROWSERS, ONLINE, Interrupted, WindowGame
+        from games.own_range import MEANT
+        said = f"{s.get('text', '')} {self.context.words if self.context else ''}"
+        if MEANT.search(said) and not ONLINE.search(said):
+            return self._own_range(said)
         hwnd = self._game_window() if self.gamer else None
         if hwnd is None:
             return failed("没有看到要玩的游戏，请先把它打开")

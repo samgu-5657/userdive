@@ -321,7 +321,10 @@ class PointerLockController:
         *,
         center_x: int = CENTER_X,
         center_y: int = CENTER_Y,
+        free: bool = False,
     ) -> None:
+        self.free = free  # never warps: the view follows the cursor from where the match began
+        self.last: tuple[float, float] | None = None
         self.adapter = adapter
         self.center_x = center_x
         self.center_y = center_y
@@ -329,11 +332,14 @@ class PointerLockController:
         self.locked = False
         self.expecting_warp = False
 
-    def engage(self) -> bool:
-        """Lock and hide cursor if window currently has focus."""
+    def engage(self, at: tuple[float, float] | None = None) -> bool:
+        """Lock and hide cursor if window currently has focus. ``at``: where the cursor is (free mode)."""
         if not self.focused:
             self.release()
             return False
+        if self.free:
+            self.locked, self.last = True, at
+            return True
         if not self.locked:
             self.locked = True
             self.adapter.set_cursor_hidden(True)
@@ -346,7 +352,7 @@ class PointerLockController:
         was_locked = self.locked
         self.locked = False
         self.expecting_warp = False
-        if was_locked:
+        if was_locked and not self.free:
             self.adapter.set_cursor_hidden(False)
 
     def on_focus_in(self) -> None:
@@ -361,6 +367,9 @@ class PointerLockController:
         """Return ``(dx, dy)`` player delta pixels; ignores synthetic warp events."""
         if not self.locked or not self.focused:
             return (0.0, 0.0)
+        if self.free:
+            before, self.last = self.last or (x, y), (x, y)
+            return (x - before[0], y - before[1])
         if self.expecting_warp and abs(x - self.center_x) <= 1.0 and abs(y - self.center_y) <= 1.0:
             self.expecting_warp = False
             return (0.0, 0.0)

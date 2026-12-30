@@ -1,0 +1,22 @@
+[
+ {
+  "game": "smallest",
+  "seed": 1,
+  "good": 0.22,
+  "moves": 9,
+  "seconds": 61.2,
+  "studies": 2,
+  "per_move_s": 1.9,
+  "random": 0.19
+ },
+ {
+  "game": "key",
+  "seed": 1,
+  "good": 0.0,
+  "moves": 1,
+  "seconds": 6.6,
+  "studies": 0,
+  "per_move_s": 2.2,
+  "random": 0.07
+ }
+]

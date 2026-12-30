@@ -474,7 +474,7 @@ def test_it_reads_once_what_the_things_of_a_scene_are_for():
     p.move()
     w.other = False
     p.move()
-    assert len(p.book.surveyed) == 2 and sum(d[0] == "hover" for d in w.did) == 53      # the other scene has come back as well, the first is not looked through again
+    assert len(p.book.surveyed) == 2 and sum(d[0] == "hover" for d in w.did) == 56      # the other scene has come back as well, the first is not looked through again
 
 
 def test_only_a_name_with_its_description_is_remembered():
@@ -503,3 +503,12 @@ def test_what_it_has_listed_but_never_tried_is_held_out_to_it():
         p.move()
     first, last = m.asked[0], m.asked[-1]
     assert "you have not tried here" not in first and "you have not tried here: beer can, 庄家, 你." in last
+
+
+def test_each_time_it_feels_in_the_gaps_of_the_times_before():
+    w, m = Hidden(shy=True), Model()
+    p = AnyGame(m, w, Notebook("G", "win", recalled=True), sleep=lambda s: None)
+    real = w.do
+    w.do = lambda move: real([move[0], 740, 700] if move[1:] == [770, 340] else [move[0], 1, 1])          # only this narrow place reacts
+    before = w.look()
+    assert not p.probe(before) and not p.probe(before) and p.probe(before) and p.past[-1][1] == '["click", 770, 340]' and p.in_vain == 0

@@ -1,0 +1,56 @@
+{
+ "run_id": "20261229_202142",
+ "difficulty": "beginner",
+ "games": 3,
+ "won": 2,
+ "lost_without_guess": 0,
+ "cells_read": 3969,
+ "cells_wrong": 0,
+ "rows": [
+  {
+   "seed": 1000,
+   "theme": "classic",
+   "size": "medium",
+   "outcome": "won",
+   "true_status": "won",
+   "why": "",
+   "clicks": 12,
+   "guesses": 0,
+   "lost_on_guess": false,
+   "risk_taken": 0.0,
+   "seconds": 1.02,
+   "cells_read": 1053,
+   "cells_wrong": 0
+  },
+  {
+   "seed": 1001,
+   "theme": "dark",
+   "size": "large",
+   "outcome": "won",
+   "true_status": "won",
+   "why": "",
+   "clicks": 14,
+   "guesses": 0,
+   "lost_on_guess": false,
+   "risk_taken": 0.0,
+   "seconds": 1.14,
+   "cells_read": 1215,
+   "cells_wrong": 0
+  },
+  {
+   "seed": 1002,
+   "theme": "color",
+   "size": "small",
+   "outcome": "lost",
+   "true_status": "lost",
+   "why": "",
+   "clicks": 20,
+   "guesses": 1,
+   "lost_on_guess": true,
+   "risk_taken": 0.5,
+   "seconds": 1.47,
+   "cells_read": 1701,
+   "cells_wrong": 0
+  }
+ ]
+}

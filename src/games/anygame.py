@@ -30,6 +30,7 @@ from .eyes import MOVED, Eyes, difference, new_things, roughly, unlike, view
 KEYS = {"up", "down", "left", "right", "space", "enter", "escape", "tab", "backspace", *"abcdefghijklmnopqrstuvwxyz0123456789"}
 MOVES = ("click", "right_click", "drag", "key", "wait", "hover")
 PROBES = [(x, y) for y in (500, 300, 700, 130, 870) for x in (500, 380, 620, 260, 740, 140, 860)]
+GRIDS = [[(x + dx, y + dy) for x, y in PROBES] for dx, dy in ((0, 0), (60, -100), (30, 40), (-30, -50))]      # each time in the gaps of the times before
 HANDS_OFF = re.compile(r"退出|离开|删除|重置|商店|购买|充值|联机|多人|quit|exit|delete|reset|shop|store|buy|purchase|online|multiplayer", re.I)
 PICTURE, SMALL = 850, 320                    # what a FINE and a COARSE picture cost at the server, measured
 COARSE, FINE = 256, 700                      # picture tokens. Measured 2026-12-29: a 2048 board is read without a mistake at 256 (3.6 s; 13.5 s at 2116)
@@ -241,6 +242,7 @@ class AnyGame:
         self.way: dict | None = None         # the entry of the last move in the notebook
         self.scene_before: Image.Image | None = None             # the picture before the last click
         self.began = 0                       # moves made before this round
+        self.in_vain = 0                     # how often in a row feeling around has found nothing
         self.flat = 0                        # moves in a row after which nothing was better
         self.options: list[str] = []         # what it listed itself as possible
         self.tried: list[tuple[str, str]] = []                   # (scene, name) of the last clicks
@@ -528,7 +530,7 @@ class AnyGame:
         self.book.surveyed.append(view(before))
         self.say("先看看这里的东西都是做什么的")
         known, last = self.eyes.texts(before), before
-        for x, y in PROBES + [(x, y) for y in (400, 600, 220) for x in (440, 560, 320, 680, 200, 800)]:
+        for x, y in PROBES + GRIDS[1][:21]:
             if self.stop():
                 return
             self.world.do(["hover", x, y])
@@ -559,7 +561,9 @@ class AnyGame:
         self.book.lessons = self.book.lessons[:-1]               # following it has led nowhere
         self.say("这几步都没反应，我用鼠标探一探哪里能点")
         texts = self.eyes.texts(before)
-        free = [(x, y) for x, y in PROBES if not any(HANDS_OFF.search(t.text) and abs(t.x - x) < 130 and abs(t.y - y) < 60 for t in texts)]
+        grid = GRIDS[self.in_vain % len(GRIDS)]
+        self.in_vain += 1
+        free = [(x, y) for x, y in grid if not any(HANDS_OFF.search(t.text) and abs(t.x - x) < 130 and abs(t.y - y) < 60 for t in texts)]
         if any(HANDS_OFF.search(t.text) for t in texts):
             free = free if len(texts) < 4 else []                # a menu: it has names, there is nothing to feel for
         found = []
@@ -577,6 +581,7 @@ class AnyGame:
                     found.append((x, y))
                     continue
                 self.count += 1
+                self.in_vain = 0
                 now = self.settled()
                 happened = self.eyes.happened(before, now, (x, y) if kind == "click" else None)
                 if happened.startswith("nothing"):

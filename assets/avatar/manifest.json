@@ -1,40 +1,96 @@
 {
   "license": "MIT",
+  "base": "VRoid sample HairSample_Female (CC0)",
   "variants": {
     "full": {
       "vrm": "full.vrm",
       "glb": "full.glb",
-      "vertices": 9280,
-      "triangles": 16496,
+      "vertices": 105887,
+      "triangles": 193367,
+      "joints": 207,
+      "baked": true,
       "parts": [
         "HeadSkin",
-        "Eyes",
-        "Mouth",
-        "Hair",
-        "AccentShellRibbon",
-        "OutfitUpper",
-        "OutfitSkirt",
+        "BodySkin",
         "Legs",
-        "AccentBoots"
+        "Shoes",
+        "OutfitUpper",
+        "Collar",
+        "Ribbon",
+        "Pearl",
+        "SleeveL",
+        "SleeveR",
+        "Sash",
+        "OutfitSkirt",
+        "Frill",
+        "SkirtPale",
+        "SkirtNavy",
+        "HairCap",
+        "HairBack",
+        "HairShort",
+        "HairSide",
+        "HairFront",
+        "HairFringe",
+        "HairAhoge",
+        "Shell",
+        "ShellPearl",
+        "HairRibbon",
+        "HairRibbonPearl"
       ],
-      "vrm_bytes": 503820,
-      "glb_bytes": 503208
+      "slots": {
+        "hair": [
+          "long",
+          "short"
+        ],
+        "accessory": [
+          "shell",
+          "ribbon"
+        ]
+      },
+      "vrm_bytes": 14386120,
+      "glb_bytes": 14363916
     },
     "bust": {
       "vrm": "bust.vrm",
       "glb": "bust.glb",
-      "vertices": 8199,
-      "triangles": 14688,
+      "vertices": 72073,
+      "triangles": 129023,
+      "joints": 147,
+      "baked": true,
       "parts": [
         "HeadSkin",
-        "Eyes",
-        "Mouth",
-        "Hair",
-        "AccentShellRibbon",
-        "OutfitUpper"
+        "BodySkin",
+        "OutfitUpper",
+        "Collar",
+        "Ribbon",
+        "Pearl",
+        "SleeveL",
+        "SleeveR",
+        "Sash",
+        "HairCap",
+        "HairBack",
+        "HairShort",
+        "HairSide",
+        "HairFront",
+        "HairFringe",
+        "HairAhoge",
+        "Shell",
+        "ShellPearl",
+        "HairRibbon",
+        "HairRibbonPearl"
       ],
-      "vrm_bytes": 444868,
-      "glb_bytes": 444252
+      "slots": {
+        "hair": [
+          "long",
+          "short"
+        ],
+        "accessory": [
+          "shell",
+          "ribbon"
+        ]
+      },
+      "vrm_bytes": 10030300,
+      "glb_bytes": 10015068
     }
   }
 }

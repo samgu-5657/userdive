@@ -82,5 +82,18 @@ public sealed record LoadedAvatarModel(string SourcePath, VrmMetadata Metadata, 
     public Vector3 Size => BoundsMax - BoundsMin;
     public int VertexCount => Primitives.Sum(p => p.Positions.Length);
     public int TriangleCount => Primitives.Sum(p => p.Indices.Length / 3);
+    /// <summary>
+    /// Whether a piece belongs to what she wears now. Of the parts for one place only the chosen one shows; nothing chosen, or a name this
+    /// model does not have, means the first hair there is, and no ornaments.
+    /// </summary>
+    public bool Shows(LoadedPrimitive piece, AvatarConfig config)
+    {
+        if (piece.Slot.Length == 0) return true;
+        var there = Primitives.Where(p => p.Slot == piece.Slot).Select(p => p.Part).Distinct().ToArray();
+        var wanted = config.Parts.GetValueOrDefault(piece.Slot, "");
+        if (!there.Contains(wanted, StringComparer.OrdinalIgnoreCase)) wanted = piece.Slot == "hair" && wanted != "none" ? there[0] : "";
+        return piece.Part.Equals(wanted, StringComparison.OrdinalIgnoreCase);
+    }
+
     public Vector3? BoneAt(string bone) => Bones.TryGetValue(bone, out var n) ? Nodes[n].World.Translation : null;
 }

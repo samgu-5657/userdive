@@ -15,7 +15,7 @@ float3 Rim;
 float3 LineColor;
 float3 Glow;
 float LineWidth;
-float Shift, Toony, Cutoff, Occluded, Opacity, Ring, Warmth, Night, ShadowStep, Shadowed, HairMiddle;
+float Shift, Toony, Cutoff, Occluded, Opacity, Ring, Warmth, Night, ShadowStep, Shadowed, HairMiddle, OwnShade;
 
 texture Picture;   sampler PictureOf   = sampler_state { Texture = <Picture>;   MinFilter = Anisotropic; MagFilter = Linear; MipFilter = Linear; MaxAnisotropy = 8; AddressU = Wrap; AddressV = Wrap; };
 texture ShadeOf;   sampler ShadeOfOf   = sampler_state { Texture = <ShadeOf>;   MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Wrap; };
@@ -77,7 +77,7 @@ float InShadow(float4 p)
     float lit = 0;
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++)
-            lit += step(p.z - 0.0022, tex2Dlod(ShadowsOf, float4(uv + float2(x, y) * ShadowStep, 0, 0)).r);
+            lit += step(p.z - 0.0035, tex2Dlod(ShadowsOf, float4(uv + float2(x, y) * ShadowStep, 0, 0)).r);
     return lit / 9;
 }
 
@@ -104,7 +104,8 @@ float4 FigureColour(Seen i) : COLOR0
     float soft = max(1 - Toony, 0.03);
     float lit = smoothstep(-soft, soft, d);
     float deep = smoothstep(-0.95 - soft, -0.95 + soft * 2, d);            // a second, darker step in folds and under the hair
-    float3 shade = base * Shade * tex2D(ShadeOfOf, i.Uv).rgb;
+    // MToon: the colour in the shade is a picture of its own times a factor; without one it is the picture itself
+    float3 shade = Shade * lerp(base, tex2D(ShadeOfOf, i.Uv).rgb * base / max(tex2D(PictureOf, i.Uv).rgb, 0.02), OwnShade);
     float3 c = lerp(shade * lerp(Shade, 1, 0.55), shade, deep);
     c = lerp(c, base, lit);
     c += base * float3(0.16, 0.02, 0.03) * Warmth * lit * (1 - lit) * 4;   // skin glows where light turns to shade

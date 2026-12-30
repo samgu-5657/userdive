@@ -7,7 +7,7 @@
   "full_model": "assets/avatar/full.vrm",
   "bust_model": "assets/avatar/bust.vrm",
   "parts": {
-    "hair": "long_wave_01",
-    "accessory": "shell_pearl_pin"
+    "hair": "long",
+    "accessory": "none"
   }
 }

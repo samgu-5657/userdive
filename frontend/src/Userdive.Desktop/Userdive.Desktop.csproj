@@ -21,6 +21,6 @@
     <ProjectReference Include="../Userdive.Avatar3D/Userdive.Avatar3D.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="../../../assets/avatar/**/*.vrm;../../../assets/avatar/**/*.glb;../../../assets/avatar/*.json" CopyToOutputDirectory="PreserveNewest" Link="assets/avatar/%(Filename)%(Extension)" />
+    <Content Include="../../../assets/avatar/*.vrm;../../../assets/avatar/avatar_config.json" CopyToOutputDirectory="PreserveNewest" Link="assets/avatar/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

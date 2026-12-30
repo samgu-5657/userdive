@@ -42,7 +42,7 @@ internal sealed class AvatarPainter : IDisposable
     public void Paint(AvatarScene scene, AvatarMotion motion, AvatarFrameRequest r, byte[] into)
     {
         var (view, projection, eye) = AvatarStage.Build(scene.Model, r.Variant, r.FaceCrop, r.Width, r.Height);
-        var pieces = scene.Pieces.Where(p => scene.Shows(p.Is, r.Config)).ToArray();
+        var pieces = scene.Pieces.Where(p => scene.Model.Shows(p.Is, r.Config)).ToArray();
         foreach (var p in pieces) Shape(p, motion);
         var (big, small) = Targets(r.Width, r.Height);
 
@@ -136,6 +136,7 @@ internal sealed class AvatarPainter : IDisposable
         _effect.Parameters["Color"].SetValue((X.Vector4)m.Color);
         T("Picture", m.Texture, _white);
         T("ShadeOf", m.ShadeTexture, _white);
+        F("OwnShade", m.ShadeTexture >= 0 && m.ShadeTexture != m.Texture ? 1 : 0);
         T("Occlusion", m.Occlusion, _white);
 
         // the outfit: a mask says where which colour goes; without one hair, eyes and skin are dyed as a whole
@@ -160,7 +161,7 @@ internal sealed class AvatarPainter : IDisposable
         F("Ring", p.Role == "hair" ? 0.85f : 0);
         F("Warmth", p.Role == "skin" ? 1 : 0);
         var flat = p.Role is "lines" or "glint" or "eyewhite" or "eyes" or "mouth";
-        F("Shadowed", flat ? 0.35f : 1);
+        F("Shadowed", flat ? 0.2f : p.Role == "skin" ? 0.62f : 1);
         V("Rim", flat ? Vector3.Zero : p.Role == "skin" ? new(0.05f, 0.04f, 0.08f) : new(0.13f, 0.13f, 0.24f));
         if (flat) { F("Shift", 0.9f); F("Occluded", 0); }
     }

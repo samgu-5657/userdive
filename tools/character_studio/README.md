@@ -1,30 +1,37 @@
-# CharacterStudio 集成说明（MIT）
+# 用 CharacterStudio 拼搭澪汐
 
-本目录用于对接 [M3-org/CharacterStudio](https://github.com/M3-org/CharacterStudio)（MIT 许可）——浏览器端 Three.js/WebGL 的 VRM 形象编辑器，支持模块化部件拼搭、拖拽自定义网格/贴图、draw call 合批优化与 `.vrm` / `.glb` 导出。
-
-## 本地启动（完全离线，无付费 API）
+[M3-org/CharacterStudio](https://github.com/M3-org/CharacterStudio)（MIT）是在浏览器里运行的形象编辑器，全在本机，不需要账号。下面每一步都实际走通过（提交 `293182b`，2026-12-29）。
 
 ```powershell
 git clone https://github.com/M3-org/CharacterStudio.git .local/CharacterStudio
+git -C .local/CharacterStudio apply ../../tools/character_studio/export_fixes.patch
 cd .local/CharacterStudio
-npm install
-npm run dev
+npm install --ignore-scripts
+cd ../..
+python tools/character_studio/prepare.py --studio .local/CharacterStudio
+npm --prefix .local/CharacterStudio run dev
 ```
 
-## 部件拼搭、自定义导入与导出流程
+`export_fixes.patch` 修了它的三个错，不打补丁就导不出来：几块网格共用材质时崩溃（`siblings` 拼错）、导出 GLB 少传一个参数、VRM 1 的部件导出成 VRM 0 时只转了骨骼没转网格。
 
-1. 参考本目录 `manifest.json` 的 `modularTraits` 与 `colorPresets`，在 CharacterStudio 中拖入自产/MIT/CC 的自定义网格（`.glb`/`.vrm`）或贴图（`.png`）。
-2. 导出时填写 VRM `meta` 使用条款（模板见 `manifest.json` 的 `defaultMeta`，统一为 **MIT** 许可）。
-3. 导出两份变体文件：
-   - **全身模型**：包含完整头、发、上身、裙摆、腿部与鞋 → 保存为 `full.vrm` / `full.glb`
-   - **上半身模型**：仅保留头、发、颈肩、上身与披肩（剔除下半身网格） → 保存为 `bust.vrm` / `bust.glb`
-4. 校验并导入到仓库：
+## 拼搭
+“Create Character” → “澪汐 Lingxi”。左边选身体、衣装、发型（长 / 短）、发饰（贝壳 / 蝴蝶结 / 不戴）。
+
+## 加自己的东西
+- **带骨骼的 `.vrm` 部件**：选好左边的类别，把文件拖进窗口，或点 Upload。
+- **普通网格 `.glb`**（帽子、眼镜、发夹）：先挂到她的骨头上，再拖进去：
+
+  ```powershell
+  python tools/character_studio/attach_mesh.py --mesh star.glb --bone head --at 0.10 0.215 0.115 --size 0.075 --out star.vrm
+  ```
+- **贴图 `.png` / `.jpg`**：选好类别，拖进窗口，就换掉那一类的贴图。
+
+## 导出并用起来
+点“下一步”，材质选 “Merge to MToon”，再点 VRM 0 或 GLB。它写的使用条款总是“禁止再分发”，所以要用下面的命令拿回来；`--ours` 表示里面全是你自己的或 MIT / CC0 的东西，**不是就别写**。上半身从同一个文件切出来。
 
 ```powershell
-.\.venv\Scripts\python.exe tools\character_studio\export_to_userdive.py --input path\to\lingxi_full.vrm --variant full --require-vrm-meta
-.\.venv\Scripts\python.exe tools\character_studio\export_to_userdive.py --input path\to\lingxi_bust.vrm --variant bust --require-vrm-meta
+python tools/character_studio/export_to_userdive.py --input lingxi.vrm --variant full --ours
+python tools/character_studio/export_to_userdive.py --input lingxi.vrm --variant bust --ours
 ```
 
-## 许可检查
-
-只允许导入自产（MIT）或明确标注为 MIT / CC0 / CC-BY 的第三方部件，并在 `assets/avatar/LICENSES.md` 中登记来源与许可。不确定的资产不要使用。
+合并以后，换衣装的颜色只能整体染色，烘焙的深浅也不再单独保留；日常用的成品仍由 `tools/avatar/` 生成。

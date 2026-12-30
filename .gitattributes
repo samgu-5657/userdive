@@ -1,0 +1,4 @@
+*.vrm binary
+*.glb binary
+*.mgfx binary
+*.patch -text

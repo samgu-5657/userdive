@@ -49,14 +49,6 @@ internal sealed class AvatarScene : IDisposable
     public Piece[] Pieces { get; }
     public Texture2D? Picture(int i) => i >= 0 && i < _pictures.Length ? _pictures[i] : null;
 
-    /// <summary>The names in every slot, for whoever wants to offer a choice.</summary>
-    public bool Shows(LoadedPrimitive p, AvatarConfig config)
-    {
-        if (p.Slot.Length == 0) return true;
-        var wanted = config.Parts.GetValueOrDefault(p.Slot, "");
-        var names = Model.Primitives.Where(o => o.Slot == p.Slot).Select(o => o.Part);
-        return wanted == "none" ? false : names.Contains(wanted, StringComparer.OrdinalIgnoreCase) ? p.Part.Equals(wanted, StringComparison.OrdinalIgnoreCase) : p.Part == names.First();
-    }
 
     private static Piece Upload(GraphicsDevice device, LoadedPrimitive p)
     {

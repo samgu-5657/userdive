@@ -260,6 +260,7 @@ public static class VrmModelLoader
             var key = $"{mesh} {material}".ToLowerInvariant();
             bool Has(params ReadOnlySpan<string> words) { foreach (var w in words) if (key.Contains(w)) return true; return false; }
             if (Has("brow", "lash", "eyeline")) return "lines";
+            if (Has("ribbon", "pearl", "shell", "accent", "bow", "collar")) return "accent";
             if (Has("eyewhite")) return "eyewhite";
             if (Has("highlight", "eyeextra")) return "glint";
             if (Has("eye", "iris", "pupil")) return "eyes";
@@ -268,7 +269,6 @@ public static class VrmModelLoader
             if (Has("shoe", "boot", "tops", "cloth", "outfit", "skirt")) return "outfit";
             if (Has("face", "head")) return "skin";
             if (Has("skin", "neck", "hand", "body")) return "skin";
-            if (Has("ribbon", "pearl", "shell", "accent", "bow", "collar")) return "accent";
             return "outfit";
         }
 

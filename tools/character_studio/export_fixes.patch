@@ -1,0 +1,70 @@
+diff --git a/src/library/characterManager.js b/src/library/characterManager.js
+index 10386e3..0a7bb8d 100644
+--- a/src/library/characterManager.js
++++ b/src/library/characterManager.js
+@@ -365,7 +365,7 @@ export class CharacterManager {
+       if (this.canDownload()){
+         exportOptions = exportOptions || {}
+         const finalOptions = {...this.manifestDataManager.getExportOptions(), ...exportOptions};
+-        downloadGLB(this.characterModel, name, finalOptions);
++        downloadGLB(this.characterModel, this.avatar, name, finalOptions);
+       }
+       else{
+         console.error("Download not supported");
+diff --git a/src/library/create-texture-atlas.js b/src/library/create-texture-atlas.js
+index d2cfd54..a43a593 100644
+--- a/src/library/create-texture-atlas.js
++++ b/src/library/create-texture-atlas.js
+@@ -189,7 +189,7 @@ export const createTextureAtlasBrowser = async ({ backColor, includeNonTexturedM
+     // check if bakeObjects objects that contain the material property with value of mesh.material
+     let bakeObject = bakeObjects.find((bakeObject) => bakeObject.material === material);
+     if (!bakeObject) {
+-      bakeObjects.push({ material, mesh, sibligs:[] });
++      bakeObjects.push({ material, mesh, siblings:[] });
+     }
+     else {
+         // @IMPROVEMENT: Merge meshes with the same material instead of keeping them separate; BUT make sure you merge morph targets and handle VRM expression bind changes!!!
+diff --git a/src/library/download-utils.js b/src/library/download-utils.js
+index 34f724b..7b84208 100644
+--- a/src/library/download-utils.js
++++ b/src/library/download-utils.js
+@@ -153,7 +153,7 @@ function getOptimizedGLB(model, avatar, options){
+ }
+ 
+ 
+-export async function downloadGLB(model, fileName = "", options){
++export async function downloadGLB(model, avatar, fileName = "", options = {}){
+   const downloadFileName = `${
+     fileName && fileName !== "" ? fileName : "AvatarCreatorModel"
+   }`
+@@ -161,7 +161,7 @@ export async function downloadGLB(model, fileName = "", options){
+   const {optimized = true} = options;
+ 
+   const finalModel = optimized ?
+-    await getOptimizedGLB(model, options):
++    await getOptimizedGLB(model, avatar, options):
+     getUnopotimizedGLB(model)
+ 
+   parseGLB(finalModel)
+@@ -402,6 +402,21 @@ function parseVRM (glbModel, avatar, options){
+       skinnedMesh.skeleton.update();
+     }
+     reverseBonesXZ();
++    // Parts that were VRM 1 look along +Z and have not been turned yet; the bones just were. Turn the points as well.
++    if (isOutputVRM0 && !options.isVrm0) {
++      const arrays = new Set();
++      glbModel.traverse((child) => {
++        if (!child.isSkinnedMesh) return;
++        const { attributes, morphAttributes } = child.geometry;
++        [attributes.position, attributes.normal, ...(morphAttributes.position || []), ...(morphAttributes.normal || [])].forEach((a) => a && arrays.add(a.array));
++      });
++      arrays.forEach((array) => {
++        for (let i = 0; i < array.length; i += 3) {
++          array[i] *= -1;
++          array[i + 2] *= -1;
++        }
++      });
++    }
+     
+ 
+ 

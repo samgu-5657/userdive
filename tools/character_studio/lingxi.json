@@ -1,0 +1,74 @@
+{
+  "name": "Lingxi (Userdive)",
+  "license": "MIT",
+  "sourceEditor": "https://github.com/M3-org/CharacterStudio",
+  "editorLicense": "MIT",
+  "vrmSpecVersion": "1.0",
+  "defaultMeta": {
+    "name": "澪汐 Lingxi",
+    "version": "1.0",
+    "authors": [
+      "Userdive Contributors"
+    ],
+    "copyrightInformation": "Copyright (c) 2026 Userdive Contributors",
+    "references": [
+      "Body, bones and face shapes: VRoid sample HairSample_Female, CC0"
+    ],
+    "thirdPartyLicenses": "VRoid sample HairSample_Female: CC0 1.0",
+    "licenseUrl": "https://vrm.dev/licenses/1.0/",
+    "otherLicenseUrl": "https://opensource.org/licenses/MIT",
+    "avatarPermission": "everyone",
+    "allowExcessivelyViolentUsage": false,
+    "allowExcessivelySexualUsage": false,
+    "commercialUsage": "corporation",
+    "allowPoliticalOrReligiousUsage": false,
+    "allowAntisocialOrHateUsage": false,
+    "creditNotation": "unnecessary",
+    "allowRedistribution": true,
+    "modification": "allowModificationRedistribution"
+  },
+  "colorPresets": {
+    "tide": {
+      "label": "初汐",
+      "hair": "#7B78D8",
+      "accent": "#5B4BFF",
+      "eye": "#5C68E2"
+    },
+    "spray": {
+      "label": "浪花",
+      "hair": "#6E8EE6",
+      "accent": "#4F6BFF",
+      "eye": "#477AE6"
+    },
+    "cloud": {
+      "label": "云海",
+      "hair": "#8AA7EE",
+      "accent": "#5B6DFF",
+      "eye": "#5A89E8"
+    },
+    "star": {
+      "label": "星澜",
+      "hair": "#6C5BD8",
+      "accent": "#5B4BFF",
+      "eye": "#6855E8"
+    },
+    "blossom": {
+      "label": "落樱",
+      "hair": "#C5A7E8",
+      "accent": "#7A62F5",
+      "eye": "#7B6BE0"
+    },
+    "shell": {
+      "label": "晴贝",
+      "hair": "#9889DF",
+      "accent": "#6254F0",
+      "eye": "#6971DF"
+    },
+    "snow": {
+      "label": "暮雪",
+      "hair": "#B3BAE8",
+      "accent": "#5E6CE0",
+      "eye": "#6E7CE0"
+    }
+  }
+}

@@ -1,16 +1,14 @@
-# 3D 虚拟形象资产来源与许可证登记
+# 3D 形象：来源与许可
 
-所有自产 3D 模型、贴图、脚本与烘焙产物均以 **MIT License** 发布。引入的第三方组件与资产如下：
+| 内容 | 来源 | 许可 |
+|---|---|---|
+| 衣服、头发、发饰、眼睛、贴图、烘焙光影 | 自产：`tools/avatar/build_lingxi.py`、`tools/blender/bake_avatar.py` | MIT |
+| 身体、骨骼、表情形状，脸和皮肤贴图的底稿（改过形状和颜色） | pixiv，VRoid 样例 `HairSample_Female`（VRoid Studio 0.11.2 导出） | CC0 1.0（写在文件自己的 `VRM.meta.licenseName` 里） |
+| `full.vrm`、`full.glb`、`bust.vrm`、`bust.glb` 整体 | 上面两项合成 | MIT，可商用、可改、可再分发，不必署名 |
+| MonoGame.Framework.DesktopGL 3.8.6.1（渲染用的程序库，不是素材） | <https://github.com/MonoGame/MonoGame> | MS-PL |
+| SDL 2（随 MonoGame 一起） | <https://libsdl.org> | zlib |
+| CharacterStudio（外部编辑器，不随软件分发；仓库里只有一个小补丁） | <https://github.com/M3-org/CharacterStudio> | MIT |
 
-| 资产 / 工具 | 用途 | 来源 | 许可证 |
-|---|---|---|---|
-| `assets/avatar/full.vrm`, `full.glb` | 澪汐全身 3D 模型变体（主页/官网大图） | 自产（`tools/avatar_gen/generate_vrm.py` 生成） | **MIT** |
-| `assets/avatar/bust.vrm`, `bust.glb` | 澪汐上半身 3D 模型变体（悬浮球/确认框/头像/缩略图） | 自产（`tools/avatar_gen/generate_vrm.py` 生成） | **MIT** |
-| `assets/avatar/avatar_config.json` | 全身/上半身/Live2D 共享默认形象配置 | 自产 | **MIT** |
-| `tools/blender/bake_avatar.py` | Blender Cycles（ROCm HIP RT / Vulkan / CPU）离线烘焙脚本 | 自产 | **MIT** |
-| `tools/character_studio/*` | CharacterStudio 集成清单与导入校验工具 | 自产 | **MIT** |
-| `M3-org/CharacterStudio` | 外部浏览器端 VRM 模块化编辑器（不随本仓库内嵌源码） | https://github.com/M3-org/CharacterStudio | **MIT** |
-| `MonoGame.Framework.DesktopGL` `3.8.6.1` | .NET 10 跨平台 3D 渲染运行库 | https://www.nuget.org/packages/MonoGame.Framework.DesktopGL | **MS-PL / MIT**（见官方 NuGet 包） |
-| 现有 2D/Live2D 立绘 (`Assets/Portrait/*`) | 无显卡加速时的自动回退资产 | 本仓库既有资产，详情见 `docs/CHARACTER.md` | 见 `docs/CHARACTER.md`（AI 生成原创形象） |
+VRM 文件的使用条款字段：任何人可用、可商用、可改可再分发；不允许用于色情、过度暴力、政治宗教宣传和仇恨内容。
 
-> 注：VRM 文件内置 `extensions.VRMC_vrm.meta`（VRM 1.0），明确写入 `licenseUrl: https://opensource.org/licenses/MIT`、`authors: ["Userdive Contributors"]` 与再分发/修改权限。
+没有放进来的：用户定稿的高精度头模，按用户的意思只留在本机。

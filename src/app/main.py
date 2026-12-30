@@ -11,6 +11,7 @@ import queue
 import threading
 import time
 import tkinter as tk
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
@@ -26,7 +27,8 @@ from agent.memory import Memory
 
 from . import settings as store
 from .check import try_out
-from .models import GB, ModelFile, card_memory, find_models, layers_that_fit, look_at, looking, vision_for
+from .errors import ErrorLog
+from .models import GB, ModelFile, card_memory, find_models, layers_that_fit, look_at, looking, memory_in_use, vision_for
 from .server import ModelServer
 from .session import CannotStart, Session
 from .speaker import Speaker
@@ -41,16 +43,23 @@ HOW = """换模型只要三步：
 3. 点“刷新”，再点那个模型后面的“使用”。视觉文件和显卡层数会自动配好。换完建议点一次“试一试这个模型”。"""
 
 
+FAILED = ("卡在", "没有", "超过", "出错")          # how the results begin that tell of a failure
+
+
 class Desk:
     def __init__(self, root: tk.Tk, *, file: Path = store.FILE, server: ModelServer | None = None, make_session=Session,
                  speaker: Speaker | None = None, card: int | None = None, diary: Path = store.ROOT / "logs" / "voice_diary.jsonl",
                  memory_file: Path = store.ROOT / "config" / "memory.json"):
         self.root, self._file, self._make_session, self._diary = root, file, make_session, diary
+        self.errors = ErrorLog(diary.parent)
+        self._began = 0.0
+        self._command, self._step = "", ""            # what is being done, and which part of it
         self.settings = store.load(file)
         self.server = server or ModelServer(store.ROOT / "logs" / "model_server.log")
         self.speaker = speaker or Speaker()
         self.card = card_memory() if card is None else card
         self.memory = Memory(memory_file, self.settings.remember)
+        self._card_used = 0                  # by other programs, when the model was started last
         self.files: list[ModelFile] = []
         self.session: Session | None = None
         self.mode = ""
@@ -97,8 +106,10 @@ class Desk:
             try:
                 result = fn()
             except CannotStart as e:
+                self.errors.write(what, str(e))
                 result = e
             except Exception as e:  # noqa: BLE001 - shown to the user, the window stays usable
+                self.errors.write(what, traceback.format_exc())
                 result = CannotStart(f"出错了：{type(e).__name__}")
 
             def done():
@@ -142,7 +153,7 @@ class Desk:
         """Vision file, layers on the graphics card, and whether the number was chosen by hand."""
         eyes = vision_for(model, self.files, self.settings.vision.get(model.path.name, ""))
         own = self.settings.layers.get(model.path.name)
-        return eyes, layers_that_fit(model, eyes, self.card) if own is None else own, own is not None
+        return eyes, layers_that_fit(model, eyes, self.card, self._card_used) if own is None else own, own is not None
 
     def refresh_models(self, then=lambda: None) -> None:
         folders, chosen = self.settings.model_folders(), self.settings.model
@@ -203,6 +214,7 @@ class Desk:
         if model is None:
             self.home.write("bad", "还没有找到模型文件，请到“模型”页看看怎么放")
             return
+        self._card_used = memory_in_use() if self.card else 0
         eyes, layers, _ = self._parts(model)
         exe = Path(self.settings.server_folder) / "llama-server.exe"
 
@@ -211,6 +223,7 @@ class Desk:
                 self.home.write("hint", f"模型准备好了：{model.title}")
                 then()
             elif self.server.state == "failed":
+                self.errors.write("启动模型", f"{model.path.name}，{layers} 层：{self.server.message}（详细信息在 model_server.log）")
                 self.home.write("bad", f"模型没有启动：{self.server.message}")
         self._slow(f"正在启动模型 {model.title}，约需十几秒到一分钟", lambda: self.server.start(exe, model, eyes, layers), after)
 
@@ -338,6 +351,18 @@ class Desk:
 
     def _heard(self, kind: str, text: str) -> None:
         """Something the conversation reports."""
+        if kind == "crash":
+            self.errors.write(f"做“{self._command}”时程序出错", text)
+            return
+        if kind == "doing":
+            if not self._command:
+                self._command, self._step, self._began = text, "", time.monotonic()
+            else:
+                self._step = text
+        elif kind == "result":
+            if text.startswith(FAILED):
+                self.errors.write(f"没做成“{self._command}”", text[:300])
+            self._command = self._step = ""
         self._note(kind, text)
         if self.strip and kind not in ("told", "again"):
             self.strip.show(kind, text)
@@ -366,7 +391,7 @@ class Desk:
         if kind in ("hearing", "told", "again"):
             return
         s = self.session
-        line = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "text": (text[:90] if text.startswith(("卡在", "没有", "超过", "出错")) else text[:4]) if kind == "result" else text[:200],
+        line = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "text": (text[:90] if text.startswith(FAILED) else text[:4]) if kind == "result" else text[:200],
                 "level": round(s.talk.loudest, 3) if s and s.talk.listening else None}
         try:
             self._diary.parent.mkdir(parents=True, exist_ok=True)

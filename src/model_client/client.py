@@ -7,7 +7,9 @@ This module only sends requests and parses responses. It never executes model ou
 from __future__ import annotations
 
 import json
+import queue
 import re
+import socket
 import threading
 import time
 from dataclasses import asdict
@@ -19,7 +21,7 @@ import httpx
 
 from .config import ModelClientConfig
 from .exceptions import (CapabilityError, ConfigError, ModelClientError, ModelHTTPError, ModelResponseError,
-                         ModelTimeoutError, ModelUnavailableError)
+                         ModelTimeoutError, ModelUnavailableError, RequestCancelledError)
 from .images import describe_data_url
 from .schemas import ChatResult, EndpointCheck, JsonResult, ModelInfo, ServerHealth, Timings, Usage
 from .streaming import ChatStream
@@ -149,11 +151,13 @@ class LocalModelClient:
         self.config = config or ModelClientConfig.load()
         c = self.config
         headers = {"Authorization": f"Bearer {c.api_key}"} if c.api_key else {}
-        self._http = httpx.Client(
+        self._new_http = lambda: httpx.Client(
             timeout=httpx.Timeout(connect=c.connect_timeout, read=c.read_timeout, write=c.write_timeout,
                                   pool=c.connect_timeout),
             headers=headers, transport=transport,
             trust_env=False)  # ignore system proxy settings: requests must go straight to the local server
+        self._http = self._new_http()
+        self.stop_when: Callable[[], bool] | None = None     # asked again and again while chat() waits: give up now?
         self._status_callback = status_callback
         self._model: str | None = c.model
         self._health: tuple[float, ServerHealth] | None = None
@@ -333,8 +337,9 @@ class LocalModelClient:
         self._emit("request_sent", {"stream": False, "images": len(images)})
         t0 = time.perf_counter()
         try:
-            r = self._send("POST", self.config.base_url + "/chat/completions", json_body=body,
-                           timeout=self._timeout(timeout))
+            send = self._send_watched if self.stop_when else self._send
+            r = send("POST", self.config.base_url + "/chat/completions", json_body=body,
+                     timeout=self._timeout(timeout))
             latency = time.perf_counter() - t0
             if r.status_code != 200:
                 raise self._http_error(r.status_code, r.text)
@@ -403,16 +408,54 @@ class LocalModelClient:
         if self.config.retry_backoff:
             time.sleep(self.config.retry_backoff * (2 ** attempt))
 
-    def _send(self, method: str, url: str, *, json_body: dict | None = None,
-              timeout: httpx.Timeout | None = None) -> httpx.Response:
+    def _send_watched(self, method: str, url: str, **kw) -> httpx.Response:
+        """The same, but given up as soon as stop_when() says so. Reading a picture takes seconds and a "stop" must not wait
+        for it. The connection is this request's own: closing it tells the server to stop as well."""
+        if self.stop_when():
+            raise RequestCancelledError("request cancelled")
+        done: queue.SimpleQueue = queue.SimpleQueue()
+        sockets: list[socket.socket] = []
+
+        def trace(event: str, info: dict) -> None:
+            if event == "connection.connect_tcp.complete":
+                sockets.append(info["return_value"].get_extra_info("socket"))
+
+        def work() -> None:
+            try:
+                with self._new_http() as own:
+                    done.put((self._send(method, url, http=own, extensions={"trace": trace}, **kw), None))
+            except BaseException as e:  # noqa: BLE001 - raised again by whoever waits
+                done.put((None, e))
+        threading.Thread(target=work, daemon=True, name="model-call").start()
+        while True:
+            try:
+                r, error = done.get(timeout=0.05)
+            except queue.Empty:
+                if self.stop_when():
+                    for s in list(sockets):
+                        try:
+                            s.shutdown(socket.SHUT_RDWR)     # wakes the waiting thread and tells the server
+                        except OSError:
+                            pass
+                    raise RequestCancelledError("request cancelled") from None
+                continue
+            if error is not None:
+                raise error
+            return r
+
+    def _send(self, method: str, url: str, *, json_body: dict | None = None, timeout: httpx.Timeout | None = None,
+              http: httpx.Client | None = None, extensions: dict | None = None) -> httpx.Response:
         """One request with retries for connect failures and HTTP 503 only (nothing was generated yet)."""
         attempt = 0
         kw: dict[str, Any] = {"timeout": timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT}
         if json_body is not None:
             kw["json"] = json_body
+        if extensions:
+            # what is given here replaces the client's own: the timeout has to be named again
+            kw["extensions"] = {**extensions, "timeout": (timeout or self._http.timeout).as_dict()}
         while True:
             try:
-                r = self._http.request(method, url, **kw)
+                r = (http or self._http).request(method, url, **kw)
             except (httpx.ConnectError, httpx.ConnectTimeout) as e:
                 if attempt >= self.config.max_retries:
                     raise ModelUnavailableError(

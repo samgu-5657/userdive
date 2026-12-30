@@ -262,6 +262,33 @@ public class DeskTests
     }
 
     [AvaloniaFact]
+    public void One_sees_how_far_the_model_is_loaded_and_that_something_is_being_done()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        bool Shown(string name) { Dispatcher.UIThread.RunJobs(); return window.GetVisualDescendants().OfType<ProgressBar>().Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.IsEffectivelyVisible); }
+        Assert.False(Shown("模型载入进度") || Shown("正在做事"));
+        back.Say("""{"event":"model","state":"starting","name":"Muse","message":""}""");
+        back.Say("""{"event":"loading","part":0.46}""");
+        Assert.True(Shown("模型载入进度"));
+        Assert.Equal("正在载入 46%", desk.ModelWord);
+        back.Say("""{"event":"loading","part":0.95}""");
+        Assert.Equal("马上就好", desk.ModelWord);                              // no number that stands still
+        back.Say("""{"event":"model","state":"ready","name":"Muse","message":""}""");
+        Assert.False(Shown("模型载入进度"));
+        back.Say("""{"event":"doing","text":"点击“库”","seconds":3}""");
+        Assert.True(Shown("正在做事"));
+        Assert.Equal("3 秒", desk.DoingFor);
+        back.Say("""{"event":"doing","text":"","seconds":0}""");
+        Assert.False(Shown("正在做事"));
+        desk.OpenCommand.Execute(Page.Settings);
+        desk.DoCommand.Execute("logs_folder");
+        Assert.Contains(back.Orders, o => o.Contains("logs_folder"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_switches_on_the_home_page_turn_on_and_off()
     {
         var (desk, back) = New();

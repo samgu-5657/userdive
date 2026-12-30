@@ -85,8 +85,10 @@ public class Pictures
         var window = Frame(desk, false, 860, 600);
         window.Show();
         (desk.IsBallOpen, desk.CanMic, desk.IsMicOn, desk.IsBusy) = (true, true, true, true);
+        (desk.Doing, desk.DoingSeconds) = ("第 1/1 步（点击“进一步了解”）", 4);
+        (desk.ModelState, desk.Loading) = ("starting", 46);
         Shoot(window, "Voice-on");
-        (desk.IsBallOpen, desk.IsMicOn, desk.IsBusy) = (false, false, false);
+        (desk.IsBallOpen, desk.IsMicOn, desk.IsBusy, desk.Doing) = (false, false, false, "");
         Shoot(window, "Voice-off");
         window.Close();
     }

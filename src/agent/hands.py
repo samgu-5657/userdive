@@ -16,9 +16,10 @@ from urllib.parse import quote_plus, urlsplit
 from executor.own_tab import OwnTab, OwnTabError
 from executor.safety import SafetyState
 
-from locator import Location
+from locator import Location, written
 from locator.match import clean
 
+from .mind import MONEY
 from .plan import COPIED, SOUNDS, WINDOWS, Step, quoted, web_address
 from .project import asks_for_trust, describe, editor_says, look_through, report
 from .reading import browser_tabs, inside, page_area
@@ -85,6 +86,9 @@ class Approver:
         self.needed = self._approved = None
 
 
+TIMED = {"click", "type_text", "copy_text", "press", "see", "scroll", "switch_window", "close"}          # steps that search the screen
+
+
 class Hands:
     ask_again_s = 0.8                        # how long to doubt what Windows says is at a point
 
@@ -99,6 +103,7 @@ class Hands:
         self.remind: Callable | None = None  # (when, text): the home window rings
         self.programs: dict[str, dict] = {}  # other programs that may be opened (app.programs)
         self.mind = None                     # goes on by looking at the screen (agent.mind.Mind)
+        self.minding = False                 # the mind is working: what the user says goes to it at once
         self.context = None                  # what it knows besides the screen (agent.mind.Context)
         self.whole: Callable[[int], list[dict]] | None = None        # reads a window with what is scrolled out of sight
         self.just_opened = False             # the step before this one opened a program
@@ -113,7 +118,29 @@ class Hands:
         self.window: int | None = None       # the window the task works in
         self.used: dict[str, int] = {}       # the window last worked with, per application
         self.note: OwnTab | None = None
+        self.next_waits: Callable[[], bool] = lambda: False           # the user has given another command meanwhile
+        self.step_s, self.patience_s = 25.0, 12.0                     # agent.loop.Limits
+        self._since, self._timed = time.monotonic(), False
+        self.gave_up = ""                    # why the step was given up, for the user
         self.coming: tuple[Step, ...] = ()   # later steps of the plan: a note needs its name when it is created
+
+    # ------------------------------------------------------------ not for ever
+    def begin(self, intent: str) -> None:
+        """A step begins, or the mind's next move. Playing a game or looking through a project takes as long as it takes."""
+        self._since, self._timed, self.gave_up = time.monotonic(), intent in TIMED, ""
+
+    def give_up(self) -> bool:
+        """Asked again and again while the model thinks or looks: is it time to leave it? After a stop, or if the user has taken
+        the mouse; if it takes too long; sooner if the user already waits with the next command; or if what they have just
+        said makes this thought useless."""
+        if self.ctl.safety.state is not SafetyState.RUNNING:
+            return True
+        spent = time.monotonic() - self._since
+        if self._timed and spent > self.step_s:
+            self.gave_up = f"找了 {self.step_s:.0f} 秒还没有结果，先不做这件了"
+        elif self._timed and spent > self.patience_s and self.next_waits():
+            self.gave_up = "这件一时做不成，先做你后面说的"
+        return bool(self.gave_up) or bool(self.context is not None and self.minding and self.context.news)
 
     # ------------------------------------------------------------ helpers
     def _read(self, action: str, **p):
@@ -918,6 +945,7 @@ class Hands:
         safety = self.ctl.safety
         if safety.state is SafetyState.TAKEOVER and (safety.reason or "").startswith("physical"):
             safety.resume()
+        self._since = time.monotonic()       # the time the user needed for the answer does not count
 
     def _tabs(self, hwnd: int | None) -> int:
         """Open tabs of a browser window, 0 for any other window. Tabs drawn inside a page do not count."""
@@ -1010,10 +1038,13 @@ class Hands:
             if only:
                 els = [e for e in els if e["control_type"] in only]
             shot = self._read("screenshot")
-            loc = self.locator.locate(target, els, shot["capture"] if shot else None)
+            if getattr(self.locator, "reader", None):
+                loc = self.locator.locate(target, els, shot["capture"] if shot else None, area=self._bounds(hwnd))
+            else:
+                loc = self.locator.locate(target, els, shot["capture"] if shot else None)
             if loc.found:
                 # The model looks for seconds. If the window has changed meanwhile, its answer is about an old picture.
-                changed = loc.method != "uia" and self._state(hwnd) != state
+                changed = loc.method not in ("uia", "text") and self._state(hwnd) != state
                 if not changed or time.monotonic() >= end + self.wait_s:
                     kind = next((e["control_type"] for e in els if e["name"] == loc.name and tuple(e["rect"]) == tuple(loc.rect or ())), "")
                     if kind == "TabItem" and "按钮" in target:       # the tab carries the page's title: not a button
@@ -1023,9 +1054,35 @@ class Hands:
                 continue
             if self.ctl.safety.state is not SafetyState.RUNNING:
                 return None, "已被你中断"
+            if self.give_up():
+                return None, self.gave_up or "你又说了别的"
             if not self._wait(lambda: self._state(hwnd) != state, max(0.0, end - time.monotonic()), 0.3):
                 return None, "没有找到它"
             time.sleep(self.settle_s / 2)
+
+    def _bounds(self, hwnd: int) -> tuple[int, int, int, int] | None:
+        b = self._read("get_window_bounds", hwnd=hwnd) or {}
+        r = b.get("frame") or b.get("rect")
+        return tuple(r) if r else None
+
+    def written(self, hwnd: int) -> list[dict]:
+        """The words that can be seen in a window, for programs that draw their own buttons."""
+        shot = self._read("screenshot") if getattr(self.locator, "reader", None) else None
+        return written(self.locator.reader, shot["capture"], self._bounds(hwnd)) if shot else []
+
+    def _nameless(self, loc, words: str) -> str | None:
+        """Buttons are judged by their names (executor.safety). One that has none, only words painted on it, is judged by these
+        words here: what gives a permission stays untouched, what sends, deletes or pays needs a yes. None: go on."""
+        if loc.name and loc.method != "text":
+            return None
+        config = self.ctl.config
+        if any(re.search(p, words, re.I) for p in config.permission_patterns):
+            return "这会给出权限，请你自己来点"
+        if any(re.search(p, words, re.I) for p in config.destructive_patterns) or MONEY.search(words):
+            if not self.approver.ask_user(f"点击{quoted(words[:40])}", self._title(self.window), "这个按钮可能删除、发送或付款"):
+                return "你没有同意，所以没有执行"
+            self._after_question()
+        return None
 
     def _where_now(self, hwnd: int, loc):
         """Looking can take seconds. A control that has moved meanwhile is taken where it is now."""
@@ -1062,6 +1119,15 @@ class Hands:
         now = min(same, key=lambda e: abs(e["rect"][0] - was[0]) + abs(e["rect"][1] - was[1]))
         left, top, right, bottom = now["rect"]
         return Location(True, "uia", "picked from the list", ((left + right) // 2, (top + bottom) // 2), (left, top, right, bottom), now["name"])
+
+    def _painted(self, hwnd: int, element: dict):
+        """The same for words that are only painted there: they are read once more."""
+        same = [e for e in self.written(hwnd) if clean(e["name"]) == clean(element["name"])]
+        if not same:
+            return None
+        was = element["rect"]
+        left, top, right, bottom = min(same, key=lambda e: abs(e["rect"][0] - was[0]) + abs(e["rect"][1] - was[1]))["rect"]
+        return Location(True, "text", "picked from the list", ((left + right) // 2, (top + bottom) // 2), (left, top, right, bottom), None)
 
     def settled(self, quiet_s: float = 0.5, at_most_s: float = 4.0) -> None:
         """Wait until the window has stopped changing, e.g. a page that is still loading."""
@@ -1147,7 +1213,7 @@ class Hands:
 
         def build() -> dict | None:
             if "control" in s:               # exactly this one, picked from the window's own list
-                loc, why = self._this(hwnd, s["control"]) if self._focus(hwnd) else None, "它不在了"
+                loc, why = (self._painted if s["control"].get("seen") else self._this)(hwnd, s["control"]) if self._focus(hwnd) else None, "它不在了"
             elif "instead" in found:         # the user has already agreed to another button
                 loc, why = self._named(hwnd, found["instead"]) if self._focus(hwnd) else None, "画面变了"
             else:
@@ -1161,6 +1227,12 @@ class Hands:
             if loc is None:
                 found["why"] = why
                 return None
+            if "asked" not in found:
+                refused = self._nameless(loc, target)
+                if refused:
+                    found["why"] = refused
+                    return None
+                found["asked"] = True
             cover = self._cover(loc)
             if cover:
                 closed = self._dismiss(hwnd) if "closed" not in found else None

@@ -122,8 +122,10 @@
         </Grid>
         </StackPanel>
       </Border>
-      <TextBlock Classes="soft" Text="{Binding DataFolder, StringFormat='设置、记忆和日志都在：{0}'}"
-                 IsVisible="{Binding DataFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding DataFolder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <Button Classes="b small" Content="打开错误记录" Command="{Binding DoCommand}" CommandParameter="logs_folder" ToolTip.Tip="出错的时间和原因都写在 errors.log 里，只存在这台电脑上" />
+        <TextBlock Classes="soft" VerticalAlignment="Center" Text="{Binding DataFolder, StringFormat='设置、记忆和日志都在：{0}'}" />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
   <c:Glass VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" Padding="16,9" CornerRadius="19"

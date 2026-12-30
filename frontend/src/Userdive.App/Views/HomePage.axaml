@@ -253,6 +253,16 @@
             </StackPanel>
           </Button>
         </StackPanel>
+        <!-- only while something is being done: what, and for how long already -->
+        <c:Glass x:Name="Now" IsVisible="{Binding IsDoing}" CornerRadius="17" Padding="13,6" VerticalAlignment="Center">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{Binding Doing}" FontSize="12.5" MaxWidth="190" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Doing}" />
+              <TextBlock Text="{Binding DoingFor}" FontSize="12.5" Foreground="{DynamicResource InkSoft}" />
+            </StackPanel>
+            <ProgressBar IsIndeterminate="{Binding IsDoing}" Height="3" MinHeight="3" MinWidth="60" CornerRadius="1.5" AutomationProperties.Name="正在做事" />
+          </StackPanel>
+        </c:Glass>
       </StackPanel>
 
       <Button x:Name="Her" Classes="her" Classes.open="{Binding IsBallOpen}" Classes.calls="{Binding !Settings.IsCalm}" IsEnabled="{Binding CanAct}" Command="{Binding OpenHerCommand}"

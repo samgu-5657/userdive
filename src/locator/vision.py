@@ -19,6 +19,12 @@ POINT = """Find this element in the screenshot: {phrase}
 Answer with the center of the element as [x,y], where x and y go from 0 to 1000 (0,0 = top left corner, 1000,1000 = \
 bottom right corner of the image). Output only the coordinates.{refuse}"""
 POINT_REFUSE = " If the element is not visible in the screenshot, output [-1,-1]."
+# The same, but the answer is begun for the model, so it does not think aloud first. It has to say whether the thing is there
+# at all before it may point: begun with "[" it always pointed somewhere, also at things that were not on the screen.
+SEEN = """Find this element in the screenshot: {phrase}
+Answer with JSON only. If the element is visible: {{"visible":true,"point":[x,y]}} with its center, where x and y go from 0 to 1000 \
+(0,0 = top left corner, 1000,1000 = bottom right corner of the image). If it is not visible in the screenshot: {{"visible":false}}"""
+SEEN_START = '{"visible":'
 # Input format of Open-Skydive-Reflex-4B v5.0 (Apache-2.0, reflex/grammar.py): the goal stands in the system message,
 # the picture follows alone, 1920x1088 with black bars; answers are CLICK(x,y) in 0..999 or a refusal.
 REFLEX = """You are a safety-aware desktop GUI locator looking at a full desktop screenshot.
@@ -60,6 +66,7 @@ class VisionOptions:
     image_first: bool = False           # picture before the question: the server can reuse it for the next question
     # uitars: its native action prompt | point: "[x,y]" in 0..1000, any model | reflex: Open-Skydive-Reflex-4B
     style: str = "uitars"
+    begun: bool = False                 # style "point": the answer is begun for the model, so it does not think aloud first
     may_refuse: bool = True             # tell the model that "not found" is a valid answer
 
 
@@ -140,10 +147,15 @@ class VisionGrounder:
 
     def _ask_point(self, cap: Capture, phrase: str, img) -> tuple[tuple[int, int] | None, str]:
         text = POINT.format(phrase=phrase, refuse=POINT_REFUSE if self.options.may_refuse else "")
-        r = self.client.chat([user_message(text, [img])], max_tokens=self.options.answer_tokens, extra=self._effort())
+        begun = [{"role": "assistant", "content": SEEN_START}] if self.options.begun else []
+        text = SEEN.format(phrase=phrase) if begun else text
+        r = self.client.chat([user_message(text, [img]), *begun], max_tokens=self.options.answer_tokens, extra=self._effort())
+        answer = r.content
+        if begun and re.match(r"\s*(?:\{\s*\"visible\"\s*:)?\s*false", answer):
+            return None, "model does not see it"
         number = r"(-?\d+(?:\.\d+)?)"
-        found = (re.findall(rf"\[\s*{number}\s*,\s*{number}\s*\]", r.content)
-                 or re.findall(rf'"x"\s*:\s*{number}\s*,\s*"y"\s*:\s*{number}', r.content))
+        found = (re.findall(rf"\[\s*{number}\s*,\s*{number}\s*\]", answer)
+                 or re.findall(rf'"x"\s*:\s*{number}\s*,\s*"y"\s*:\s*{number}', answer))
         if not found:
             return None, "unreadable answer"
         x, y = (float(v) for v in found[-1])

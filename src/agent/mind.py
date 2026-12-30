@@ -19,6 +19,7 @@ from typing import Callable
 
 from executor.safety import SafetyState
 from model_client import user_message
+from model_client.exceptions import RequestCancelledError
 
 from .persona import CONTEXT, PERSONA, size
 from .plan import SECRET, quoted
@@ -120,7 +121,7 @@ def controls(elements: list[dict], window: list[int] | None = None) -> list[Cont
     for e in elements:
         kind, name = e["control_type"], " ".join(e["name"].split())
         left, top, right, bottom = e["rect"]
-        usable = kind in KINDS and kind not in ("Text", "Image") and e.get("enabled", True)
+        usable = kind in KINDS and (kind not in ("Text", "Image") or e.get("seen", False)) and e.get("enabled", True)
         if kind not in KINDS or not (name or (kind in FIELDS and e.get("automation_id"))) or right <= left or bottom <= top \
                 or (e.get("visible", True) and not inside(e["rect"], area)) or (not usable and not name):
             continue
@@ -269,8 +270,12 @@ class Mind:
             hands.window = hands.window or hands._in_view()
             if hands.window is None:
                 return failed("没有看到可以操作的窗口，请先打开它")
+            hands.begin("see")                                   # every move has its own time
             hands.settled()
             title, els = hands._title(hands.window), hands.everything()
+            if not browser_tabs(els):                            # a program: much of it may be painted, with no control behind it
+                known_names = {" ".join(e["name"].split()).lower() for e in els if e["control_type"] in KINDS}
+                els = els + [e for e in hands.written(hands.window) if e["name"].lower() not in known_names]
             items, area = controls(els), page_area([e for e in els if e.get("visible", True)])
             page = trail.page(title, items)
             if page != before:
@@ -298,7 +303,11 @@ class Mind:
                 if size(ASK + prompt) <= CONTEXT - 500:          # room for the answer
                     break
             items = fits
-            move = self._next(prompt)
+            try:
+                move = self._next(prompt)
+            except RequestCancelledError:
+                if not ctx.news or hands.gave_up or hands.ctl.safety.state is not SafetyState.RUNNING:
+                    raise
             if ctx.news:                                         # said while it was thinking: that thought is out of date
                 continue
             if move is None:
@@ -323,7 +332,12 @@ class Mind:
             by = {c.number: c for c in [*items, *tabs] if c.number is not None}
             says, act = self._move(hands, wanted, name, args, by)
             hands.progress(f"第 {i} 步：{says}")
-            r = act()
+            try:
+                r = act()
+            except RequestCancelledError:                        # said while it was looking for the place
+                if not ctx.news or hands.gave_up or hands.ctl.safety.state is not SafetyState.RUNNING:
+                    raise
+                continue
             if r.status == "refused":
                 return failed(r.message)
             if name == "close_tab" and r.status == "done":

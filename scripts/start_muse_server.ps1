@@ -14,4 +14,4 @@ param(
 )
 Set-Location $RocmDir
 .\llama-server -m $Model --mmproj $MmProj -ngl $Layers -fa on --host 127.0.0.1 --port $Port -c $Ctx -np 1 `
-    -ub 128 --reasoning off --image-max-tokens 4096 --fit off -lm none
+    -ub 128 --reasoning off --image-max-tokens 2116 --fit off -lm none

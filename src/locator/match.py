@@ -78,6 +78,16 @@ def _similar(core: str, name: str) -> float:
     return 0.7 * SequenceMatcher(None, a, b).ratio()
 
 
+def nearly(core: str, name: str) -> bool:
+    """The same words, but for a letter or two that were misheard or misread. Short ones must be equal, numbers always, and
+    a word more is another name ("subscribe", "unsubscribe")."""
+    a, b = core.replace(" ", ""), clean(name).replace(" ", "")
+    if a == b:
+        return bool(a)
+    return min(len(a), len(b)) >= 8 and a not in b and b not in a and re.sub(r"\D", "", a) == re.sub(r"\D", "", b) \
+        and SequenceMatcher(None, a, b).ratio() >= 0.9
+
+
 def rank(phrase: str, elements: list[dict]) -> list[Match]:
     """Interactive elements, best first. 1.0 = same label and a control type the phrase asks for."""
     p = parse_phrase(phrase)

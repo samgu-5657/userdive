@@ -36,6 +36,9 @@
     <!-- the bar of capsules -->
     <DockPanel x:Name="Bar" Margin="150,14,18,0" LastChildFill="False" Height="34">
       <Border Classes="capsule" DockPanel.Dock="Left">
+        <Panel>
+        <ProgressBar Value="{Binding Loading}" IsVisible="{Binding IsModelLoading}" Height="3" MinHeight="3" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,0,-5"
+                     AutomationProperties.Name="模型载入进度" />
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Ellipse Width="9" Height="9" VerticalAlignment="Center" Stroke="{DynamicResource Accent}" StrokeThickness="2"
                    Fill="{DynamicResource Accent}" IsVisible="{Binding IsModelReady}" />
@@ -44,6 +47,7 @@
           <TextBlock Text="{Binding ModelName}" FontSize="13" VerticalAlignment="Center" MaxWidth="250" TextTrimming="CharacterEllipsis" />
           <TextBlock Text="{Binding ModelWord}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" />
         </StackPanel>
+        </Panel>
       </Border>
       <Button Classes="b small" DockPanel.Dock="Left" Margin="8,0,0,0" Command="{Binding DoCommand}" CommandParameter="model"
               IsEnabled="{Binding CanSwitchModel}" Content="{Binding ModelButton}" />

@@ -2,7 +2,9 @@
 next press.
 
 - Stop words work the whole time and never wait for the model or for the task.
-- One task at a time. A sentence said meanwhile waits its turn; a stop also drops everything that waits.
+- One task at a time. A command said meanwhile waits its turn, but never for a task that is stuck: the agent asks
+  waits_for_its_turn() and gives up a step that gets nowhere. A stop also drops everything that waits.
+- What is only talk is not kept while a task runs: it would take the place of a command and be answered much too late.
 - Using the mouse or the keyboard ends the running task. A new sentence is a new command then, begun once the hands are
   off again; "继续" goes on with the old task. After a stop or pause hotkey nothing is carried out until "继续".
 """
@@ -12,6 +14,7 @@ import queue
 import re
 import threading
 import time
+import traceback
 from dataclasses import dataclass
 from typing import Callable
 
@@ -20,6 +23,7 @@ import numpy as np
 from agent import quick_command
 from executor.safety import SafetyState
 
+from .chatter import only_talk
 from .normalize import normalize
 from .recorder import DEFAULT_SAMPLE_RATE_OUT, StreamingResampler
 
@@ -49,7 +53,7 @@ class Conversation:
     def __init__(self, agent, ctl, ears, source, sample_rate: int, *, show: Callable[[str, str], None] = lambda kind, text: None,
                  hands_off: Callable[[], None] = lambda: None,
                  heard_itself: Callable[[float], bool] = lambda at: False):
-        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted
+        """show(kind, text): kind is mic | hearing | said | doing | result | waiting | halted | crash (for the log, not for the user)
         hands_off: waits until the user has let go of mouse and keyboard, after a button or a typed command.
         heard_itself(time): the computer was reading something aloud then; that sound is thrown away."""
         self._heard_itself, self._deaf = heard_itself, False
@@ -72,6 +76,9 @@ class Conversation:
         self._halted_at = self._came_at = 0.0
         self._question: str | None = None                  # the command the agent asked back about
         self._closing = False
+        self._now = ""                                     # the command that is being carried out
+        if hasattr(agent, "next_waits"):
+            agent.next_waits = self.waits_for_its_turn
         self._threads = [threading.Thread(target=t, daemon=True, name=n)
                          for t, n in ((self._hear, "voice-hear"), (self._work, "voice-work"))]
         for t in self._threads:
@@ -102,6 +109,10 @@ class Conversation:
     @property
     def busy(self) -> bool:
         return self._busy.is_set()
+
+    def waits_for_its_turn(self) -> bool:
+        """Another command has been given while this one is still being carried out."""
+        return not self._todo.empty()
 
     @property
     def stopped(self) -> bool:
@@ -158,6 +169,14 @@ class Conversation:
         return True
 
     def _put(self, text: str, typed: bool) -> None:
+        if self.busy and not typed and only_talk(text):
+            self.show("waiting", f"我还在做“{self._now[:20]}”，做完再聊")
+            return
+        with self._todo.mutex:
+            again = (text, typed) in self._todo.queue
+        if again:                                          # said once more because nothing happened yet: once is enough
+            self.show("waiting", f"记着呢，“{text}”马上就做")
+            return
         tell = getattr(self.agent, "interject", None)
         if self.busy and text != RESUME and not self._stopped and tell and tell(text):
             self.show("waiting", f"听到了“{text}”，马上照你说的来")
@@ -348,11 +367,13 @@ class Conversation:
                 self._need_go_on = True
                 self.show("waiting", f"没有执行“{text}”。你按过停止或暂停键，说“继续”我再接着听指令")
                 continue
+            self._now = text
             self._busy.set()
             self.show("doing", text)
             try:
                 r = self.agent.resume() if again else self.agent.run(text, typed=True) if typed else self.agent.run(text)
             except Exception as e:  # noqa: BLE001 - one failed task must not end the conversation
+                self.show("crash", traceback.format_exc())
                 self.show("result", f"出错了，已停下：{type(e).__name__}")
                 self.ctl.emergency_stop("task crashed")
                 self._need_go_on = True

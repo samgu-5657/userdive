@@ -48,8 +48,13 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string Fatal { get; set; } = "";
     [ObservableProperty] public partial string DataFolder { get; set; } = "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(ModelButton), nameof(IsModelReady), nameof(CanSwitchModel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord), nameof(ModelButton), nameof(IsModelReady), nameof(IsModelLoading), nameof(CanSwitchModel))]
     public partial string ModelState { get; set; } = "off";
+    /// <summary>How much of the model is loaded, 0 to 100.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelWord))] public partial double Loading { get; set; }
+    /// <summary>What she is doing at this moment, and for how long already; empty while she does nothing.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDoing))] public partial string Doing { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DoingFor))] public partial int DoingSeconds { get; set; }
     [ObservableProperty] public partial string ModelName { get; set; } = "";
     [ObservableProperty] public partial string ModelTrouble { get; set; } = "";
     [ObservableProperty] public partial string UsingTitle { get; set; } = "还没有选模型";
@@ -101,11 +106,14 @@ public sealed partial class DeskModel : ObservableObject
     public bool CanHalt => IsBusy || CanGoOn;
     public string PauseWord => CanGoOn ? "继续" : "暂停";
     public bool IsModelReady => ModelState is "ready" or "foreign";
+    public bool IsModelLoading => ModelState == "starting";
+    public bool IsDoing => Doing != "";
+    public string DoingFor => DoingSeconds > 0 ? $"{DoingSeconds} 秒" : "";
     public bool CanSwitchModel => ModelState != "foreign";
     public string ModelButton => ModelState switch { "ready" => "关闭模型", "starting" => "取消", _ => "启动模型" };
     public string ModelWord => ModelState switch
     {
-        "ready" => "已就绪", "starting" => "正在启动", "failed" => "启动失败", "foreign" => "由别的窗口启动", _ => "没有启动",
+        "ready" => "已就绪", "starting" => Loading >= 95 ? "马上就好" : $"正在载入 {Loading:0}%", "failed" => "启动失败", "foreign" => "由别的窗口启动", _ => "没有启动",
     };
     public bool IsGuideDone => Guide.Count > 0 && Guide.All(s => s.IsDone || !s.IsNeeded);
     public double GuidePart => Guide.Count == 0 ? 0 : 100.0 * GuideDone / Guide.Count;
@@ -200,6 +208,12 @@ public sealed partial class DeskModel : ObservableObject
                 ModelState = e.Text("state");
                 ModelName = e.Text("name");
                 ModelTrouble = ModelState == "foreign" ? "" : e.Text("message");
+                break;
+            case "loading":
+                Loading = e.TryGetProperty("part", out var part) && part.TryGetDouble(out var loaded) ? Math.Clamp(loaded, 0, 1) * 100 : 0;
+                break;
+            case "doing":
+                (Doing, DoingSeconds) = (e.Text("text"), e.Number("seconds"));
                 break;
             case "models":
                 TakeModels(e);

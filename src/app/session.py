@@ -105,7 +105,9 @@ class Session:
         self._show, self._acting = show, False
         self.talk = self._keys = self.range = None
         self._tmp = tempfile.TemporaryDirectory()
-        self.client, self.texts = LocalModelClient(), TextReader()
+        # Two connections to the same model: what looks and searches is given up at a stop (Hands.give_up); understanding a
+        # sentence is not, there the user may use the mouse as they like.
+        self.client, self.eyes, self.texts = LocalModelClient(), LocalModelClient(), TextReader()
         approver = Approver(confirm)
         try:
             programs = {**installed(), **pages()}
@@ -114,10 +116,11 @@ class Session:
             raise CannotStart("操作电脑的程序没有启动成功") from e
         try:
             notes = Path(settings.notes_folder)
-            hands = Hands(self.ctl, Locator(VisionGrounder(self.client, looking), repicker=Chooser(self.client, max_tokens=500, effort="low")),
-                          approver, notes, reader=Reader(self.client), spare=DESKTOP / "LCA",
+            hands = Hands(self.ctl, Locator(VisionGrounder(self.eyes, looking), repicker=Chooser(self.eyes, max_tokens=500, effort="low"), reader=self.texts),
+                          approver, notes, reader=Reader(self.eyes), spare=DESKTOP / "LCA",
                           search_page=ENGINES[settings.engine])
-            hands.mind, hands.programs, hands.whole = Mind(self.client), programs, WholeWindow()
+            self.eyes.stop_when = hands.give_up
+            hands.mind, hands.programs, hands.whole = Mind(self.eyes), programs, WholeWindow()
             agent = Agent(self.ctl, Interpreter(self.client, spoken=True, quick=True, sees=True), hands,
                           typed=Interpreter(self.client, quick=True, sees=True),
                           on_status=self._status)
@@ -193,5 +196,6 @@ class Session:
             self.range.close()
         self.ctl.close()
         self.client.close()
+        self.eyes.close()
         self.texts.close()
         self._tmp.cleanup()

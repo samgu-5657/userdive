@@ -20,6 +20,33 @@ public sealed class AvatarPictures
     }
 
     [Fact]
+    public void Outfits()
+    {
+        if (Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is not { Length: > 0 } folder) return;
+        using var card = Card();
+        if (card is null) return;
+        using var sheet = new SKBitmap(Wardrobe.All.Length * 330, 480 + 330);
+        using var canvas = new SKCanvas(sheet);
+        canvas.Clear(SKColor.Parse("#F7F8FC"));
+        foreach (var (o, n) in Wardrobe.All.Select((o, n) => (o, n)))
+        {
+            var (hair, accent, eye) = AvatarConfig.PaletteForOutfit(o.Id);
+            var config = new AvatarConfig { OutfitId = o.Id, HairColorHex = hair, AccentColorHex = accent, EyeColorHex = eye };
+            if (n % 2 == 1) config.Parts["hair"] = "short";
+            config.Parts["accessory"] = (n % 3) switch { 0 => "none", 1 => "ribbon", _ => "shell" };
+            foreach (var (variant, w, h, y) in new[] { (AvatarVariant.Full, 328, 480, 0), (AvatarVariant.Bust, 330, 330, 480) })
+            {
+                Assert.True(card.TryRender(new(config, variant, false, "off", At(x: n % 2 == 0 ? 0 : -0.8f), w, h, 0, false) { Slot = (n, y) }, out var f));
+                using var data = SKData.CreateCopy(f.RgbaPixels);
+                using var image = SKImage.FromPixels(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul), data, w * 4);
+                canvas.DrawImage(image, n * 330, y);
+            }
+        }
+        using var file = File.Create(Path.Combine(folder, "Outfits.png"));
+        sheet.Encode(file, SKEncodedImageFormat.Png, 90);
+    }
+
+    [Fact]
     public void Sheet()
     {
         if (Environment.GetEnvironmentVariable("USERDIVE_PICTURES") is not { Length: > 0 } folder) return;

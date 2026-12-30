@@ -71,6 +71,41 @@ public sealed class AvatarConfig
         _ => (DefaultHairColor, DefaultAccentColor, DefaultEyeColor),
     };
 
+    /// <summary>
+    /// What the painted colour is multiplied with to turn one colour into another; `from` is what the pictures were painted for. With `hue`
+    /// both are first made equally bright and only so much of the difference counts: hair is painted light and has shades of its own, and
+    /// would turn white or grey if it were simply multiplied.
+    /// </summary>
+    public static System.Numerics.Vector3 Dye(string to, string from, float hue = 0)
+    {
+        System.Numerics.Vector3 a = Hex(to), b = Hex(from);
+        if (hue <= 0) return System.Numerics.Vector3.Clamp(a / System.Numerics.Vector3.Max(b, new(0.04f)), new(0.2f), new(3f));
+        static System.Numerics.Vector3 Bright(System.Numerics.Vector3 c) => c / Math.Max(0.01f, Math.Max(c.X, Math.Max(c.Y, c.Z)));
+        return System.Numerics.Vector3.Lerp(System.Numerics.Vector3.One, Bright(a) / System.Numerics.Vector3.Max(Bright(b), new(0.04f)), hue);
+    }
+
+    private static System.Numerics.Vector3 Hex(string hex)
+    {
+        var s = hex.Trim().TrimStart('#');
+        return s.Length == 6 && int.TryParse(s, System.Globalization.NumberStyles.HexNumber, null, out var n) ? new System.Numerics.Vector3(n >> 16, n >> 8 & 255, n & 255) / 255 : System.Numerics.Vector3.One;
+    }
+
+    /// <summary>What an outfit makes of the three kinds of colour of one piece (AvatarMaterial.Mask; without a mask the first is for all of it).</summary>
+    public (System.Numerics.Vector3 Main, System.Numerics.Vector3 Second, System.Numerics.Vector3 Third) Dyes(LoadedPrimitive piece)
+    {
+        var one = System.Numerics.Vector3.One;
+        if (piece.Material.Mask >= 0)
+        {
+            var ((main, second), (mainWas, secondWas)) = (ClothForOutfit(OutfitId), ClothForOutfit(DefaultOutfitId));
+            return (Dye(main, mainWas), Dye(second, secondWas, 0.7f), Dye(AccentColorHex, DefaultAccentColor, 0.7f));
+        }
+        return (piece.Role switch
+        {
+            "hair" => Dye(HairColorHex, DefaultHairColor, 0.42f), "eyes" => Dye(EyeColorHex, DefaultEyeColor, 0.8f), "skin" => Dye(SkinColorHex, DefaultSkinColor),
+            "accent" => Dye(AccentColorHex, DefaultAccentColor, 0.7f), _ => one,
+        }, one, one);
+    }
+
     /// <summary>The two colours of the cloth. They follow from the outfit and are not written down: both ways of drawing know the outfit.</summary>
     public static (string Main, string Second) ClothForOutfit(string outfitId) => outfitId switch
     {

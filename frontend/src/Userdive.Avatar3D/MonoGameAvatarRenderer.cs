@@ -62,6 +62,8 @@ public sealed class MonoGameAvatarRenderer : IAvatar3DRenderer
     public bool Waits { get; set; }
     /// <summary>How long the last picture took on the drawing thread.</summary>
     public double LastMilliseconds { get; private set; }
+    /// <summary>How many pictures were drawn so far.</summary>
+    public int Drawn { get; private set; }
 
     public bool TryRender(AvatarFrameRequest request, out AvatarFrame frame)
     {
@@ -141,6 +143,7 @@ public sealed class MonoGameAvatarRenderer : IAvatar3DRenderer
             painter.Paint(scene, f.Motion, r, pixels);
             lock (_gate) (f.Frame, f.Drawn, f.Failures) = (new AvatarFrame(r.Width, r.Height, pixels), Key(r), 0);
             _failures = 0;
+            Drawn++;
         }
         catch (Exception e)
         {

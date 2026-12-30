@@ -87,11 +87,11 @@ public sealed class AvatarMotion
         ["off"] = [("relaxed", 0.22f)],
         ["listening"] = [("happy", 0.16f), ("surprised", 0.14f)],
         ["thinking"] = [("relaxed", 0.12f), ("ou", 0.22f), ("surprised", 0.10f)],
-        ["acting"] = [("happy", 0.42f), ("angry", 0.14f)],
+        ["acting"] = [("relaxed", 0.55f), ("surprised", 0.12f)],
         ["paused"] = [("relaxed", 0.35f), ("blink", 0.42f)],
         ["ask"] = [("surprised", 0.22f), ("sad", 0.26f), ("oh", 0.10f)],
         ["halted"] = [("surprised", 0.78f), ("oh", 0.34f)],
-        ["speaking"] = [("happy", 0.55f)],
+        ["speaking"] = [("happy", 1f)],
         ["gone"] = [("relaxed", 0.30f), ("blink", 1f)],
     };
 
@@ -112,8 +112,9 @@ public sealed class AvatarMotion
         // a blink closes what the mood left open, and no more
         var shut = Math.Max(_face.GetValueOrDefault("blink"), _face.GetValueOrDefault("happy") * 0.0f);
         Add("blink", Math.Max(0, pose.Blink - shut) * (1 - 0.6f * _face.GetValueOrDefault("happy")));
-        Add("aa", pose.Talk * 0.62f);
-        Add("ih", pose.Talk * 0.18f * (0.5f + 0.5f * MathF.Sin(pose.Time * 5.1f)));
+        var room = 1 - 0.7f * _face.GetValueOrDefault("happy");          // a laughing mouth is open already
+        Add("aa", pose.Talk * 0.62f * room);
+        Add("ih", pose.Talk * 0.18f * room * (0.5f + 0.5f * MathF.Sin(pose.Time * 5.1f)));
 
         void Add(string expression, float much)
         {

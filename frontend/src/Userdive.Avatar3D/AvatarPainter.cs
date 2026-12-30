@@ -14,7 +14,7 @@ internal sealed class AvatarPainter : IDisposable
     private static readonly Vector3 Light = Vector3.Normalize(new(-0.42f, 0.66f, 0.80f));
     private readonly Effect _effect;
     private readonly RenderTarget2D _shadows;
-    private readonly Texture2D _white, _black;
+    private readonly Texture2D _white, _red;
     private readonly SpriteBatch _batch;
     private readonly Vector4[] _joints = new Vector4[VrmModelLoader.MostJoints * 3];
     private readonly X.Vector4[] _rows = new X.Vector4[VrmModelLoader.MostJoints * 3];
@@ -33,8 +33,8 @@ internal sealed class AvatarPainter : IDisposable
         _batch = new SpriteBatch(device);
         _white = new Texture2D(device, 1, 1);
         _white.SetData([Color.White]);
-        _black = new Texture2D(device, 1, 1);
-        _black.SetData([new Color(0, 0, 0, 0)]);
+        _red = new Texture2D(device, 1, 1);
+        _red.SetData([new Color(255, 0, 0, 255)]);
     }
 
     public GraphicsDevice Device { get; }
@@ -140,19 +140,11 @@ internal sealed class AvatarPainter : IDisposable
         T("Occlusion", m.Occlusion, _white);
 
         // the outfit: a mask says where which colour goes; without one hair, eyes and skin are dyed as a whole
-        var c = r.Config;
-        static Vector3 Dye(string hex, string from) => Vector3.Clamp(AvatarCamera.Hex(hex, X.Vector3.One).ToNumerics() / Vector3.Max(AvatarCamera.Hex(from, X.Vector3.One).ToNumerics(), new(0.04f)), new(0.2f), new(3f));
-        var (main, second) = AvatarConfig.ClothForOutfit(c.OutfitId);
-        var (mainWas, secondWas) = AvatarConfig.ClothForOutfit(AvatarConfig.DefaultOutfitId);
-        var whole = p.Role switch
-        {
-            "hair" => Dye(c.HairColorHex, AvatarConfig.DefaultHairColor), "eyes" => Dye(c.EyeColorHex, AvatarConfig.DefaultEyeColor), "skin" => Dye(c.SkinColorHex, AvatarConfig.DefaultSkinColor),
-            "accent" when m.Mask < 0 => Dye(c.AccentColorHex, AvatarConfig.DefaultAccentColor), _ => Vector3.One,
-        };
-        T("Mask", m.Mask, _white);
-        V("TintMain", m.Mask >= 0 ? Dye(main, mainWas) : whole);
-        V("TintSecond", m.Mask >= 0 ? Dye(second, secondWas) : Vector3.One);
-        V("TintThird", m.Mask >= 0 ? Dye(c.AccentColorHex, AvatarConfig.DefaultAccentColor) : Vector3.One);
+        T("Mask", m.Mask, m.Mask >= 0 ? _white : _red);
+        var (main, second, third) = r.Config.Dyes(p);
+        V("TintMain", main);
+        V("TintSecond", second);
+        V("TintThird", third);
 
         V("Shade", m.Shade); F("Shift", m.Shift); F("Toony", m.Toony);
         F("Cutoff", m.Alpha == "MASK" ? m.Cutoff : m.Alpha == "BLEND" ? 0.004f : -1);
@@ -193,6 +185,6 @@ internal sealed class AvatarPainter : IDisposable
     public void Dispose()
     {
         foreach (var (a, b) in _targets.Values) { a.Dispose(); b.Dispose(); }
-        foreach (var d in (IDisposable[])[_effect, _shadows, _white, _black, _batch]) d.Dispose();
+        foreach (var d in (IDisposable[])[_effect, _shadows, _white, _red, _batch]) d.Dispose();
     }
 }

@@ -200,11 +200,16 @@ public class DeskTests
         var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = view, RequestedThemeVariant = night ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
         window.Show();
         async Task Later(int ms) { await Task.Delay(ms); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        var arrow = view.FindControl<Control>("Fold")!;
+        bool PointsUp() => arrow.RenderTransform!.Value.M22 < -0.9;
         await Later(20);
         Assert.False(view.IsWayOpen);
+        Assert.False(PointsUp());
         window.MouseMove(new Point(40, 30));                                                 // resting on her picture
         await Later(400);
         Assert.True(view.IsWayOpen);
+        await Later(400);
+        Assert.True(PointsUp());                                                             // the arrow has turned over
         Pictures.Shoot(window, night ? "Menu-night" : "Menu");
         window.MouseMove(new Point(50, 130));                                                // down into what came out
         await Later(400);
@@ -223,6 +228,8 @@ public class DeskTests
         window.MouseUp(new Point(700, 300), MouseButton.Left);
         await Later(300);
         Assert.False(view.IsWayOpen);
+        await Later(300);
+        Assert.False(PointsUp());
         desk.OpenCommand.Execute(Page.Settings);
         Assert.Equal("设置", desk.PageWord);
         window.Close();

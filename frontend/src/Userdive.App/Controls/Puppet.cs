@@ -10,7 +10,7 @@ namespace Userdive.App.Controls;
 /// <summary>How she holds herself in one moment. Everything is 0 when she stands still.</summary>
 /// <param name="Time">Seconds, for whatever swings by itself.</param>
 /// <param name="Life">How much swings by itself: 0 nothing, 1 as usual, more when she is busy.</param>
-/// <param name="Look">Where eyes and head turn, -1 to 1.</param>
+/// <param name="Look">Where the head turns, -1 to 1; the eyes too, unless <see cref="Gaze"/> says otherwise.</param>
 /// <param name="Lag">How far hair and cloth are behind the movement of the body.</param>
 /// <param name="Tilt">The head to the side, in radians.</param>
 /// <param name="Hop">Height above the ground, as a part of her size; below 0 she bends her knees.</param>
@@ -18,6 +18,8 @@ namespace Userdive.App.Controls;
 /// <param name="Talk">How far the mouth is stretched, 0 to 1.</param>
 public readonly record struct Pose(float Time, float Life, SKPoint Look, SKPoint Lag, float Tilt, float Hop, float Blink, float Talk)
 {
+    /// <summary>Where the eyes look, when they go further than the head does.</summary>
+    public SKPoint? Gaze { get; init; }
     /// <summary>Where the body has turned to; it comes after the head.</summary>
     public SKPoint Body { get; init; }
     /// <summary>The raised forearm at the elbow, and the hand at the wrist, in radians.</summary>
@@ -197,12 +199,13 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
         // eyes: each iris slides as a whole and keeps its size, so that both stay equally big
         if (worn.Eyes.TryGetValue(face, out var eyes))
         {
+            var gaze = pose.Gaze ?? pose.Look;
             foreach (var eye in (ReadOnlySpan<Point>)[eyes.Left, eyes.Right])
             {
                 float ex = p.X - (float)eye.X, ey = p.Y - (float)eye.Y;
                 var iris = Soft(MathF.Sqrt(ex * ex + ey * ey * 0.7f), 11, 22);
-                x += pose.Look.X * 2.6f * iris;
-                y += pose.Look.Y * 1.5f * iris;
+                x += gaze.X * 2.6f * iris;
+                y += gaze.Y * 1.5f * iris;
             }
         }
         if (pose.Talk > 0)

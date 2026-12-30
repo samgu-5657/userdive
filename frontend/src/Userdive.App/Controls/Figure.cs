@@ -196,6 +196,9 @@ public sealed class Figure : Control
         return (much * 0.15 * Math.Sin(t * 9.2), much * 0.24 * Math.Sin(t * 9.2 - 0.9));
     }
 
+    /// <summary>How much of a look the head and body follow; the eyes do the rest. A small turn is enough to feel looked at.</summary>
+    internal const float Turns = 0.35f, Leans = Turns / 2;
+
     private Pose Now_()
     {
         var now = Now;
@@ -207,10 +210,10 @@ public sealed class Figure : Control
         var blink = open && now > _blinkAt ? Lid(now - _blinkAt) : 0;
         var talk = _shown == "speaking" ? Math.Max(0, Math.Sin(now * 11) * 0.6 + Math.Sin(now * 7.3) * 0.5) : 0;
         var tilt = _shown switch { "ask" => 0.075, "thinking" => -0.04, "speaking" => Math.Sin(now * 3.4) * 0.028, "gone" => 0.06, _ => 0 };
-        return new Pose((float)now, life, new((float)_look.X, (float)_look.Y), new((float)Math.Clamp(_hair.X, -1.4, 1.4), (float)Math.Clamp(_hair.Y, -1.4, 1.4)),
-                        (float)tilt, (float)hop, (float)blink, (float)Math.Min(1, talk))
+        return new Pose((float)now, life, new((float)_look.X * Turns, (float)_look.Y * Turns), new((float)Math.Clamp(_hair.X * 0.6, -0.9, 0.9), (float)Math.Clamp(_hair.Y * 0.6, -0.9, 0.9)),
+                        (float)tilt * 0.6f, (float)hop, (float)blink, (float)Math.Min(1, talk))
         {
-            Body = new((float)_body.X, (float)_body.Y), Arm = (float)Waving(now - _waveAt).Arm, Hand = (float)Waving(now - _waveAt).Hand,
+            Gaze = new((float)_look.X, (float)_look.Y), Body = new((float)_body.X * Leans, (float)_body.Y * Leans), Arm = (float)Waving(now - _waveAt).Arm, Hand = (float)Waving(now - _waveAt).Hand,
         };
     }
 

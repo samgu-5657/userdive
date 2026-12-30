@@ -185,6 +185,24 @@ public class FigureTests
         }
     }
 
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
+    public void The_eyes_follow_and_the_head_only_a_little(string id)
+    {
+        var worn = Wardrobe.Find(id);
+        var eyes = worn.Eyes["off"];
+        foreach (var side in (float[])[-1, 1])
+        {
+            var far = new SKPoint(side, 0);
+            SKPoint At(SKPoint p, Pose pose) => new Puppet(default, default, worn, "off", "off", 1, pose, false).Bend(p, "off");
+            SKPoint face = new((float)worn.FaceAt.X, (float)worn.FaceAt.Y), eye = new((float)eyes.Left.X, (float)eyes.Left.Y);
+            var turned = Quiet with { Look = new(side * Figure.Turns, 0), Gaze = far, Body = new(side * Figure.Leans, 0) };
+            var head = (At(face, turned) - At(face, Quiet)).X * side;
+            Assert.InRange(head, 0.5f, 12f);                                                          // she turns, but not much
+            Assert.True(head < (At(face, Quiet with { Look = far, Body = far }) - At(face, Quiet)).X * side * 0.6f, $"{id}: the head still goes {head}");
+            Assert.True((At(eye, Quiet with { Gaze = far }) - At(eye, Quiet)).X * side > 2, $"{id}: the eyes do not follow");
+        }
+    }
+
     [AvaloniaFact]
     public void Standing_still_nothing_is_bent()
     {

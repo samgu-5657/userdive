@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 from games.aim_player import AimPlayer, Turn, find_head
 from practice.range3d.core import FIXED_DT, FOCAL_PX, HEAD_RADIUS, RangeConfig, RangeGame, SpeedPreset, project_point
 
-ORANGE = (249, 115, 22)
+ORANGE, EDGE = (249, 115, 22), (255, 237, 213)
 
 
 class Range:
@@ -47,7 +47,7 @@ class Range:
             h = project_point(g.target.head_center(), g.yaw_deg, g.pitch_deg)
             if h:
                 r = max(2.0, HEAD_RADIUS / h[2] * FOCAL_PX)
-                d.ellipse((h[0] - r, h[1] - r, h[0] + r, h[1] + r), fill="#facc15" if g.last_hit_flash_s > 0 else ORANGE, outline="#ffedd5")
+                d.ellipse((h[0] - r, h[1] - r, h[0] + r, h[1] + r), fill="#facc15" if g.last_hit_flash_s > 0 else ORANGE, outline=EDGE, width=2)
         for a in ((630, 360, 637, 360), (643, 360, 650, 360), (640, 350, 640, 357), (640, 363, 640, 370)):
             d.line(a, fill="#22c55e", width=2)
         d.rectangle((0, 0, 1280, 54), fill="#0b1220")
@@ -68,7 +68,7 @@ class Range:
         return True
 
     def play(self, seconds=200):
-        p = AimPlayer(self.look, self.turn, self.shoot, ORANGE, over=lambda picture: self.game.phase == "ended", sleep=self.sleep, clock=lambda: self.t)
+        p = AimPlayer(self.look, self.turn, self.shoot, ORANGE, edge=EDGE, over=lambda picture: self.game.phase == "ended", sleep=self.sleep, clock=lambda: self.t)
         return p, p.play(seconds)
 
 
@@ -80,6 +80,16 @@ def test_a_head_is_found_and_other_things_are_not():
     d.ellipse((900, 200, 930, 230), fill=ORANGE)
     h = find_head(np.asarray(img), ORANGE)
     assert abs(h.x - 275) <= 2 and abs(h.y + 145) <= 2 and 14 <= h.r <= 17
+
+
+def test_a_head_far_away_is_mostly_outline():
+    """As Windows draws it at 28 m: on the real screen all six heads beyond 25 m were missed because of this."""
+    img = np.zeros((720, 1280, 3), dtype=np.uint8)
+    img[300:306, 700:706] = EDGE
+    assert find_head(img, ORANGE, EDGE) is None                        # an outline without a head
+    img[302:304, 702] = ORANGE
+    h = find_head(img, ORANGE, EDGE)
+    assert find_head(img, ORANGE) is None and abs(h.x - 63) <= 0.5 and abs(h.y + 57) <= 0.5
 
 
 def test_the_turn_is_measured_not_known():
@@ -107,3 +117,19 @@ def test_it_stops_when_the_window_is_gone():
     r = Range(count=30, speed=SpeedPreset.MEDIUM, seed=1)
     r.gone = True
     assert r.play()[1].why == "stopped"
+
+
+def test_only_the_middle_of_the_range_is_known_to_the_safety_check():
+    import sys
+    from pathlib import Path
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from play_range import put_back_by_the_game
+
+    from executor import SafetyState
+    noted = []
+    safety = SimpleNamespace(state=SafetyState.RUNNING, note_cursor=noted.append)
+    assert put_back_by_the_game(safety, (700, 401), (700, 400)) and noted == [(700, 401)]
+    for pos in ((702, 400), (700, 390), (0, 0)):
+        assert not put_back_by_the_game(safety, pos, (700, 400))
+    safety.state = SafetyState.TAKEOVER                                # once the user has taken over, nothing brings it back
+    assert not put_back_by_the_game(safety, (700, 400), (700, 400)) and len(noted) == 1

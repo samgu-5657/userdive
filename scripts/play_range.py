@@ -27,12 +27,23 @@ from games.aim_player import AimPlayer  # noqa: E402
 from screen.text import TextReader  # noqa: E402
 
 SIZE = (1280, 720)                       # inside of the window
-HEAD, PANEL = (249, 115, 22), (30, 41, 59)
+HEAD, EDGE, PANEL = (249, 115, 22), (255, 237, 213), (30, 41, 59)
+BAR = 54                                 # the line of text at the top
 
 
 def ended(picture: np.ndarray) -> bool:
     """A panel covers the middle: start, pause or the end."""
     return all(np.abs(picture[y:y + 8, x:x + 8].astype(int) - PANEL).max() <= 4 for x, y in ((380, 200), (890, 200), (380, 500), (890, 500)))
+
+
+def put_back_by_the_game(safety, pos: tuple[int, int], centre: tuple[int, int]) -> bool:
+    """The range puts the cursor back into the middle of its window after every movement, as games with a free view do. Only this one
+    place is told to the safety check as known; the owner has agreed to that for this script (2026-12-29). Any other place is
+    still taken for the user's hand, and the hooks that watch the real mouse and keyboard are not touched."""
+    if safety.state is not SafetyState.RUNNING or max(abs(pos[0] - centre[0]), abs(pos[1] - centre[1])) > 1:
+        return False
+    safety.note_cursor(pos)
+    return True
 
 
 def play_one(ctl, read, speed: str, seed: int, a, folder: Path) -> dict:
@@ -59,12 +70,18 @@ def play_one(ctl, read, speed: str, seed: int, a, folder: Path) -> dict:
             if win32.foreground() != hwnd or ctl.safety.state is not SafetyState.RUNNING:
                 return None
             shot = ctl.query({"action": "screenshot", "parameters": {"region": [left, top, *SIZE]}})
-            return np.asarray(shot.data["capture"].image.convert("RGB")) if shot.success else None
+            if not shot.success:
+                return None
+            picture = np.array(shot.data["capture"].image.convert("RGB"))
+            picture[:BAR] = 0
+            return picture
 
         def turn(dx: int, dy: int) -> bool:
+            put_back_by_the_game(ctl.safety, win32.cursor_pos(), (cx, cy))
             return ctl.move_to(cx + dx, cy + dy, allow_repeat=True).success
 
         def shoot() -> bool:
+            put_back_by_the_game(ctl.safety, win32.cursor_pos(), (cx, cy))
             return ctl.click(cx, cy, allow_repeat=True).success
         first = look()
         start = next((t for t in read(Image.fromarray(first)) if t.text.strip() == "开始"), None) if first is not None else None
@@ -74,7 +91,7 @@ def play_one(ctl, read, speed: str, seed: int, a, folder: Path) -> dict:
         if not r.success:
             return {**row, "outcome": "stopped", "why": f"click refused: {r.error_code}"}
         time.sleep(0.25)
-        p = AimPlayer(look, turn, shoot, HEAD, over=ended)
+        p = AimPlayer(look, turn, shoot, HEAD, edge=EDGE, over=ended)
         out = p.play(a.count * 4.5 + 20)
         time.sleep(0.4)
         row |= {"outcome": "finished" if out.why == "over" else "stopped", "why": f"{out.why} {ctl.safety.state.value} {ctl.safety.reason or ''}".strip(), "seconds": out.seconds,

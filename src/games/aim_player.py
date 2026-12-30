@@ -27,14 +27,18 @@ class Head:
     r: float
 
 
-def find_head(picture: np.ndarray, colour: tuple[int, int, int], near: int = 45) -> Head | None:
-    """The largest spot of this colour. picture: height x width x RGB; the crosshair is in the middle."""
-    small = picture[::2, ::2].astype(np.int16)
-    mask = (np.abs(small - np.array(colour, dtype=np.int16)).max(2) <= near)
-    if int(mask.sum()) < SMALLEST:
-        mask, step = (np.abs(picture.astype(np.int16) - np.array(colour, dtype=np.int16)).max(2) <= near), 1
-    else:
-        step = 2
+def find_head(picture: np.ndarray, colour: tuple[int, int, int], edge: tuple[int, int, int] | None = None, near: int = 45) -> Head | None:
+    """The largest spot of this colour. picture: height x width x RGB; the crosshair is in the middle.
+    edge: the colour of its outline. Of a head far away little more than that is left: from 25 m on two to four points of the head itself."""
+    def spot(p: np.ndarray) -> np.ndarray:
+        p = p.astype(np.int16)
+        mask = np.abs(p - np.array(colour, dtype=np.int16)).max(2) <= near
+        if edge is not None and mask.any():                  # an outline alone is no head
+            mask |= np.abs(p - np.array(edge, dtype=np.int16)).max(2) <= 12
+        return mask
+    mask, step = spot(picture[::2, ::2]), 2
+    if int(mask.sum()) < 12:
+        mask, step = spot(picture), 1
     ys, xs = np.nonzero(mask)
     if len(xs) < SMALLEST:
         return None
@@ -85,8 +89,9 @@ class AimPlayer:
     """look() -> picture of the inside of the window or None if the game is over or gone; turn(dx, dy) moves the mouse; shoot()."""
 
     def __init__(self, look: Callable[[], np.ndarray | None], turn: Callable[[int, int], bool], shoot: Callable[[], bool], colour: tuple[int, int, int], *,
-                 width: int = 1280, over: Callable[[np.ndarray], bool] = lambda picture: False, sleep=time.sleep, clock=time.perf_counter):
-        self.look, self.turn, self.shoot, self.colour, self.over, self.sleep, self.clock = look, turn, shoot, colour, over, sleep, clock
+                 edge: tuple[int, int, int] | None = None, width: int = 1280, over: Callable[[np.ndarray], bool] = lambda picture: False, sleep=time.sleep, clock=time.perf_counter):
+        self.look, self.turn, self.shoot, self.colour, self.edge = look, turn, shoot, colour, edge
+        self.over, self.sleep, self.clock = over, sleep, clock
         self.gain, self.turned = Turn(width), 0              # turned: steps to the right since the start
 
     def play(self, seconds: float) -> Result:
@@ -101,7 +106,7 @@ class AimPlayer:
             if self.over(picture):
                 out.why = "over"
                 break
-            head = find_head(picture, self.colour)
+            head = find_head(picture, self.colour, self.edge)
             if head is None:
                 last, first_seen, missing = None, None, missing + 1
                 if missing > 14 and abs(self.turned) > 60:   # nothing in view: targets may stand on the other side of the middle

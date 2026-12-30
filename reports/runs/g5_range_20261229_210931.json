@@ -1,0 +1,33 @@
+{
+ "rows": [
+  {
+   "speed": "medium",
+   "seed": 1000,
+   "count": 30,
+   "move": false,
+   "outcome": "finished",
+   "why": "over running",
+   "seconds": 28.06,
+   "looks_per_s": 21.1,
+   "turns": 67,
+   "shots": 24,
+   "aim_ms": 78,
+   "mouse_steps_per_point": 2.236,
+   "judge": {
+    "seed": 1000,
+    "speed": "medium",
+    "move": false,
+    "count": 30,
+    "knockdowns": 24,
+    "headshot_knockdowns": 24,
+    "timeouts": 6,
+    "shots_fired": 24,
+    "shots_hit": 24,
+    "knockdown_rate": 0.8,
+    "headshot_rate": 1.0,
+    "accuracy": 1.0,
+    "avg_ttk_s": 0.1931
+   }
+  }
+ ]
+}

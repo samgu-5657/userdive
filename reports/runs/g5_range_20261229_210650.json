@@ -1,0 +1,18 @@
+{
+ "rows": [
+  {
+   "speed": "medium",
+   "seed": 1000,
+   "count": 30,
+   "move": false,
+   "outcome": "stopped",
+   "why": "stopped takeover mouse moved by the user from (778, 605) to (778, 521)",
+   "seconds": 0.02,
+   "looks_per_s": 10.0,
+   "turns": 0,
+   "shots": 0,
+   "aim_ms": null,
+   "mouse_steps_per_point": 1.0
+  }
+ ]
+}

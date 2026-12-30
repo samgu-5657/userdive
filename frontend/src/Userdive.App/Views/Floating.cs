@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Userdive.App.Controls;
@@ -34,10 +35,10 @@ public partial class BallView : UserControl
         };
     }
 
-    public const double ExtrasWidth = 38;
+    public const double ExtrasWidth = 32;
     public Control Body => _body;
 
-    /// <summary>The buttons are on the side with more room.</summary>
+    /// <summary>The buttons are on the side of the near edge; on the other one, with more room, is what she says.</summary>
     public bool ButtonsLeft
     {
         get => DockPanel.GetDock(_extras) == Dock.Left;
@@ -61,7 +62,49 @@ public partial class BallView : UserControl
     private void Extras() => _extras.Classes.Set("shown", IsPointerOver || _desk?.Look is "thinking" or "acting" or "paused");
 }
 
-/// <summary>What was heard and what is being done, at the bottom of the screen.</summary>
+/// <summary>What was heard and what is being done, beside her head.</summary>
+public partial class BubbleView : UserControl
+{
+    public BubbleView() => AvaloniaXamlLoader.Load(this);
+
+    /// <summary>The corner that points at her is nearly sharp; the shell sits on the corner farthest from her.</summary>
+    public bool IsLeftOfHer
+    {
+        set
+        {
+            CornerRadius Round(double r) => value ? new CornerRadius(r, r, 3, r) : new CornerRadius(r, r, r, 3);
+            this.FindControl<Border>("Skin")!.CornerRadius = Round(15);
+            this.FindControl<Border>("Line")!.CornerRadius = Round(11);
+            this.FindControl<Trim>("Shell")!.HorizontalAlignment = value ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        }
+    }
+
+    /// <summary>
+    /// How long the words stay: null, until something else happens, while she works or waits for an answer; else long enough
+    /// to read them, and then nothing is in the way. With the microphone off there is nothing to say at all.
+    /// </summary>
+    public static TimeSpan? Stays(string look, string text) => look switch
+    {
+        "off" => TimeSpan.Zero,
+        "listening" or "halted" or "speaking" => TimeSpan.FromSeconds(Math.Clamp(3 + text.Length / 6.0, 4, 12)),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Where the bubble belongs, all in pixels of the screen: beside her, on the side with more room, its lower corner at her cheek.
+    /// If it is higher than the room above, it slides down; it never leaves the screen.
+    /// </summary>
+    public static (PixelPoint At, bool Left) Beside(PixelRect her, PixelSize bubble, PixelRect screen)
+    {
+        var left = her.X + her.Width / 2 > screen.X + screen.Width / 2;
+        var x = left ? her.X - bubble.Width : her.Right;
+        var y = her.Y + her.Height * 7 / 10 - bubble.Height;
+        return (new PixelPoint(Math.Clamp(x, screen.X, Math.Max(screen.X, screen.Right - bubble.Width)),
+                               Math.Clamp(y, screen.Y, Math.Max(screen.Y, screen.Bottom - bubble.Height))), left);
+    }
+}
+
+/// <summary>The same at the bottom of the screen, for when she is not on the desktop.</summary>
 public partial class StripView : UserControl
 {
     public StripView() => AvaloniaXamlLoader.Load(this);

@@ -20,6 +20,7 @@
           <Color x:Key="GroundColor">#F7F8FC</Color>
           <Color x:Key="InkColor">#161B33</Color>
           <SolidColorBrush x:Key="Ground" Color="#F7F8FC" />
+          <SolidColorBrush x:Key="PearlLit" Color="#E3E1FD" />
           <SolidColorBrush x:Key="Glass" Color="#F7F8FC" Opacity="0.78" />
           <SolidColorBrush x:Key="Ink" Color="#161B33" />
           <SolidColorBrush x:Key="InkSoft" Color="#161B33" Opacity="0.66" />
@@ -32,6 +33,7 @@
           <Color x:Key="GroundColor">#161B33</Color>
           <Color x:Key="InkColor">#F7F8FC</Color>
           <SolidColorBrush x:Key="Ground" Color="#161B33" />
+          <SolidColorBrush x:Key="PearlLit" Color="#262759" />
           <SolidColorBrush x:Key="Glass" Color="#161B33" Opacity="0.78" />
           <SolidColorBrush x:Key="Ink" Color="#F7F8FC" />
           <SolidColorBrush x:Key="InkSoft" Color="#F7F8FC" Opacity="0.70" />

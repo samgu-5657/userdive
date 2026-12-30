@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -137,6 +138,21 @@ public class DeskTests
         window.Close();
     }
 
+    [Fact]
+    public void One_button_calls_her_to_the_desktop_and_sends_her_home()
+    {
+        var (desk, back) = New();
+        back.Say("""{"event":"hello","can_act":true,"platform":"win32"}""");
+        Assert.Equal("打开澪汐", desk.HerWord);
+        desk.OpenHerCommand.Execute(null);
+        back.Say("""{"event":"state","mode":"voice","text":"","can_mic":true,"ball":true}""");
+        Assert.Equal("收起澪汐", desk.HerWord);
+        desk.OpenHerCommand.Execute(null);
+        Assert.Equal(["""{"do":"choose","args":["voice"]}""", """{"do":"ball","args":[]}"""], back.Orders);
+        back.Say("""{"event":"state","mode":"voice","text":"","can_mic":true,"ball":false}""");
+        Assert.Equal("打开澪汐", desk.HerWord);                                  // and she comes again
+    }
+
     [AvaloniaFact]
     public void Typing_and_enter_sends_and_empties_the_line()
     {
@@ -171,6 +187,174 @@ public class DeskTests
         window.Show();
         for (var i = 0; i < 30; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
         Pictures.Shoot(window, night ? "Floating-night" : "Floating");
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public async Task The_way_around_comes_out_from_under_her_picture(bool night)
+    {
+        var (desk, _) = New();
+        desk.Settings.IsCalm = true;
+        var view = new MainView();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = view, RequestedThemeVariant = night ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
+        window.Show();
+        async Task Later(int ms) { await Task.Delay(ms); Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        await Later(20);
+        Assert.False(view.IsWayOpen);
+        window.MouseMove(new Point(40, 30));                                                 // resting on her picture
+        await Later(400);
+        Assert.True(view.IsWayOpen);
+        Pictures.Shoot(window, night ? "Menu-night" : "Menu");
+        window.MouseMove(new Point(50, 130));                                                // down into what came out
+        await Later(400);
+        Assert.True(view.IsWayOpen);
+        window.MouseMove(new Point(700, 400));
+        await Later(600);
+        Assert.False(view.IsWayOpen);
+
+        window.MouseMove(new Point(40, 30));
+        window.MouseDown(new Point(40, 30), MouseButton.Left);
+        window.MouseUp(new Point(40, 30), MouseButton.Left);
+        window.MouseMove(new Point(700, 400));
+        await Later(600);
+        Assert.True(view.IsWayOpen);                                                         // a click holds it
+        window.MouseDown(new Point(700, 300), MouseButton.Left);
+        window.MouseUp(new Point(700, 300), MouseButton.Left);
+        await Later(300);
+        Assert.False(view.IsWayOpen);
+        desk.OpenCommand.Execute(Page.Settings);
+        Assert.Equal("设置", desk.PageWord);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_switches_on_the_home_page_turn_on_and_off()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1080, Height = 720, DataContext = desk, Content = new MainView() };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        void Press(string name)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == name && b.Classes.Contains("bead"));
+            button.Command!.Execute(button.CommandParameter);
+        }
+        back.Orders.Clear();
+        var (speak, strip) = (desk.Settings.Speak, desk.Settings.Strip);
+        Press("语音播报");
+        Press("悬浮气泡的文字");
+        Assert.Equal((!speak, !strip), (desk.Settings.Speak, desk.Settings.Strip));
+        Press("语音播报");
+        Press("悬浮气泡的文字");
+        Assert.Equal((speak, strip), (desk.Settings.Speak, desk.Settings.Strip));
+        Assert.Equal(4, back.Orders.Count);
+        Assert.All(back.Orders, o => Assert.Contains("\"do\":\"change\"", o));
+
+        Assert.True(desk.Settings.IsOnTop);                                                  // as it always was
+        Press("头像和气泡置顶");
+        Assert.False(desk.Settings.IsOnTop);
+        Assert.Contains("会被别的窗口盖住", desk.Settings.OnTopTip);
+        Press("头像和气泡置顶");
+        Assert.True(desk.Settings.IsOnTop);
+        Assert.Equal(4, back.Orders.Count);                                                  // the back end has nothing to do with it
+        window.Close();
+    }
+
+    [Fact]
+    public void What_was_said_stays_until_the_answer_was_read()
+    {
+        var (desk, _) = New();
+        void Tell(string json) { using var read = System.Text.Json.JsonDocument.Parse(json); desk.Take(read.RootElement.Clone()); }
+        void Strip(string look, string badge, string text) => Tell($$"""{"event":"strip","open":true,"badge":"{{badge}}","look":"{{look}}","text":"{{text}}"}""");
+        Strip("listening", "在听", "请说话");
+        Assert.False(desk.HasHeard);
+        Strip("acting", "听到了", "打开记事本");
+        Tell("""{"event":"write","kind":"you","text":"你：打开记事本"}""");
+        Assert.Equal(("打开记事本", false), (desk.Heard, desk.HasHeard));                 // the line says it already
+        Strip("acting", "在做", "启动记事本");
+        Assert.True(desk.HasHeard);
+        Strip("listening", "在听", "已经打开记事本");                                        // the result still belongs to it
+        Assert.True(desk.HasHeard);
+        Strip("listening", "在听", "写上");                                                  // a new sentence begins
+        Assert.False(desk.HasHeard);
+        Tell("""{"event":"write","kind":"you","text":"你：写上测试"}""");
+        Tell("""{"event":"strip","open":false,"badge":"","look":"off","text":""}""");
+        Assert.Equal("", desk.Heard);
+    }
+
+    [Fact]
+    public void Her_words_are_beside_her_on_every_screen_and_never_on_her()
+    {
+        var screen = new PixelRect(1920, 0, 1920, 1040);                                     // the second of two screens
+        var size = new PixelSize(260, 90);
+        foreach (var x in (int[])[1920, 2300, 2900, 3400, 3840 - 79])
+        foreach (var y in (int[])[0, 40, 500, 1040 - 79])
+        {
+            var her = new PixelRect(x, y, 79, 79);
+            var (at, left) = BubbleView.Beside(her, size, screen);
+            var bubble = new PixelRect(at, size);
+            Assert.True(screen.Contains(bubble.TopLeft) && bubble.Right <= screen.Right && bubble.Bottom <= screen.Bottom, $"{bubble} is off the screen");
+            Assert.False(bubble.Intersects(her));
+            Assert.Equal(x > 2880, left);
+        }
+    }
+
+    [Fact]
+    public void Words_go_away_when_there_is_nothing_to_say()
+    {
+        Assert.Equal(TimeSpan.Zero, BubbleView.Stays("off", "按 Ctrl+Alt+Shift+V 开始说话"));
+        Assert.Null(BubbleView.Stays("acting", "启动记事本"));                               // while she works or waits for an answer
+        Assert.Null(BubbleView.Stays("paused", "请用鼠标确认"));
+        Assert.InRange(BubbleView.Stays("listening", "好")!.Value.TotalSeconds, 4, 12);
+        Assert.True(BubbleView.Stays("listening", new string('长', 60)) > BubbleView.Stays("listening", "好"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false), InlineData(true)]
+    public void She_and_her_words_can_be_drawn_on_the_desktop(bool night)
+    {
+        // on a desktop with a dark and a light half, as large as they really are
+        var back = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        back.Children.Add(new Border { Background = Avalonia.Media.Brush.Parse("#20303C") });
+        var light = new Border { Background = Avalonia.Media.Brush.Parse("#E9E4D8") };
+        Grid.SetColumn(light, 1);
+        back.Children.Add(light);
+        var on = new Canvas();
+        Grid.SetColumnSpan(on, 2);
+        back.Children.Add(on);
+        var states = new (string Look, int Loud, string Badge, string Text, string Heard)[]
+        {
+            ("off", 0, "麦克风关", "按 Ctrl+Alt+Shift+V 开始说话", ""), ("listening", 1, "在听", "请说话。再按 Ctrl+Alt+Shift+V 关闭麦克风", ""), ("listening", 4, "在听", "打开记事本，写上", ""),
+            ("thinking", 0, "听到了", "打开记事本，写上测试，然后保存", ""), ("acting", 0, "在做", "启动记事本", "打开记事本，写上测试，然后保存"),
+            ("paused", 0, "等你", "已经停下。要接着做，再点一下 ▶", "打开记事本，写上测试，然后保存"), ("ask", 0, "请确认", "请用鼠标确认：覆盖已有的文件", "保存到桌面"),
+            ("halted", 0, "已停下", "听到“停”，可以接着说", "打开记事本"), ("speaking", 0, "在听", "已经写好并保存到桌面，文件名是“测试.txt”，里面有一行字", "打开记事本，写上测试，然后保存"), ("gone", 0, "", "", ""),
+        };
+        var side = 66 * 1.2;
+        for (var i = 0; i < states.Length * 2; i++)
+        {
+            var (look, loud, badge, text, heard) = states[i % states.Length];
+            var right = i >= states.Length;                                                  // she is on the right, her words on the left
+            var (desk, _) = New();
+            desk.Settings.IsCalm = true;
+            (desk.Look, desk.Loud, desk.StripBadge, desk.StripText, desk.Heard) = (look, loud, badge, text, heard);
+            var her = new Figure { Part = "ball", Look = look, Loud = loud, Width = side, Height = side, IsCalm = true, Outfit = Wardrobe.All[i % 7].Id };
+            var bubble = new BubbleView { DataContext = desk, IsLeftOfHer = right };
+            on.Children.Add(her);
+            on.Children.Add(bubble);
+            var (x, y) = (right ? 960 - side - 20 : 20.0, 20 + i % states.Length * 100);
+            Canvas.SetLeft(her, x);
+            Canvas.SetTop(her, y);
+            bubble.SizeChanged += (_, e) =>
+            {
+                Canvas.SetLeft(bubble, right ? x - e.NewSize.Width : x + side);
+                Canvas.SetTop(bubble, y + side * 0.7 - e.NewSize.Height);
+            };
+            if (text == "") bubble.Opacity = 0;
+        }
+        var window = new Window { Width = 960, Height = 1030, Content = back, RequestedThemeVariant = night ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, night ? "Desktop-night" : "Desktop");
         window.Close();
     }
 

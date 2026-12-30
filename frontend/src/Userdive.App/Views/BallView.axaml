@@ -23,10 +23,10 @@
       </Style>
     </Style>
     <Style Selector="Button.dot">
-      <Setter Property="Width" Value="34" />
-      <Setter Property="Height" Value="34" />
-      <Setter Property="MinHeight" Value="34" />
-      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="CornerRadius" Value="14" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="Background" Value="{DynamicResource Ink}" />
       <Setter Property="Foreground" Value="{DynamicResource Ground}" />
@@ -38,14 +38,14 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <StackPanel x:Name="TheExtras" Classes="extras" DockPanel.Dock="Right" Spacing="6" Width="38" VerticalAlignment="Center">
+    <StackPanel x:Name="TheExtras" Classes="extras" DockPanel.Dock="Right" Spacing="4" Width="32" VerticalAlignment="Center">
       <Button x:Name="Task" Classes="b dot" ToolTip.Tip="{Binding PauseWord}" AutomationProperties.Name="{Binding PauseWord}">
         <Panel>
-          <c:Icon Kind="pause" Size="17" IsVisible="{Binding !CanGoOn}" /><c:Icon Kind="play" Size="17" IsVisible="{Binding CanGoOn}" />
+          <c:Icon Kind="pause" Size="14" IsVisible="{Binding !CanGoOn}" /><c:Icon Kind="play" Size="14" IsVisible="{Binding CanGoOn}" />
         </Panel>
       </Button>
-      <Button x:Name="Home" Classes="b dot" ToolTip.Tip="回主页" AutomationProperties.Name="回主页"><c:Icon Kind="home" Size="17" /></Button>
+      <Button x:Name="Home" Classes="b dot" ToolTip.Tip="回主页" AutomationProperties.Name="回主页"><c:Icon Kind="home" Size="14" /></Button>
     </StackPanel>
-    <c:Figure x:Name="TheBody" Look="{Binding Look}" Loud="{Binding Loud}" Cursor="Hand" AutomationProperties.Name="澪汐：开关麦克风" />
+    <c:Figure x:Name="TheBody" Part="ball" Look="{Binding Look}" Loud="{Binding Loud}" Cursor="Hand" AutomationProperties.Name="澪汐：开关麦克风" />
   </DockPanel>
 </UserControl>

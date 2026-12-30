@@ -5,7 +5,7 @@
 ```text
 frontend/
 ├── src/Userdive.App/       所有看得见的东西：主题、澪汐、页面、状态。没有窗口，桌面和网页共用
-├── src/Userdive.Desktop/   桌面程序：主窗口、悬浮澪汐、文字条、确认框，启动并看管 Python
+├── src/Userdive.Desktop/   桌面程序：主窗口、悬浮澪汐、她旁边的气泡、确认框，启动并看管 Python
 ├── src/Userdive.Landing/   官网的页面，里面嵌着真正的主窗口和一个演示后台
 ├── src/Userdive.Site/      把官网放进浏览器（WebAssembly）
 └── tests/Userdive.Tests/   不用屏幕的测试，会把每一页真的画出来
@@ -36,6 +36,7 @@ src/bridge/                 Python 这一侧的桥
 | `Desk` 的按钮方法和构造参数 | `src/bridge/desk.py` 里的 `_orders` |
 | `Settings` 里能在设置页改的项 | `CHANGEABLE` 和 `SettingsModel.cs` |
 | `Agent`、`Interpreter`、`Conversation`、`PlanOnly` 的构造 | `src/bridge/elsewhere.py` 的 `PlanSession`（macOS、Linux） |
+| `Speaker` 的声音 | `src/app/own_voice.py`：澪汐的声音由 `backend/voice/tts-server.exe` 生成，只听 `127.0.0.1`；没有引擎或模型时用 Windows 的语音 |
 | `hands.OWN_PROCESSES` | 前端的进程号会加进去，免得助手操作自己的窗口 |
 
 `tests/test_bridge.py` 会在三个系统上检查这些。
@@ -53,7 +54,7 @@ src/bridge/                 Python 这一侧的桥
 | `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |
 | `guide` | 还缺哪些文件：`steps[]` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
-| `ball`、`ball_state`、`strip` | 悬浮澪汐和文字条；`through` 为真时鼠标点击要穿过她 |
+| `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，是屏幕底部的文字条）；`through` 为真时鼠标点击要穿过她和气泡 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
 | `window`、`open_folder` | 请窗口缩小、出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |
@@ -80,4 +81,4 @@ dotnet run --project frontend/tests/Userdive.Tests
 dotnet run --project frontend/src/Userdive.Desktop
 ```
 
-> 上面这条会打开真正的助手，选“用说的”或“用打字的”后能操作电脑。编程助手不要运行它；要看界面请用测试画的图片，或加 `-- --check`，它只打开窗口自检，不启动模型，也没有执行器。
+> 上面这条会打开真正的助手，点“打开澪汐”或直接写一句，就能操作电脑。编程助手不要运行它；要看界面请用测试画的图片，或加 `-- --check`，它只打开窗口自检，不启动模型，也没有执行器。

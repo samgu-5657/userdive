@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Userdive.App.Controls"
+             xmlns:m="using:Userdive.App.Models"
+             x:Class="Userdive.App.Views.BubbleView"
+             x:DataType="m:DeskModel" Background="Transparent" FontFamily="{StaticResource TextFont}">
+  <UserControl.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" /></Transitions></UserControl.Transitions>
+  <Panel>
+    <!-- her collar: a dark edge with a fine line inside -->
+    <Border x:Name="Skin" Background="{DynamicResource Ground}" BorderBrush="{DynamicResource Ink}" BorderThickness="2" CornerRadius="15" Padding="2" Margin="7,8,7,0" Cursor="SizeAll">
+      <Border x:Name="Line" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="11" Padding="9,7,10,7">
+        <StackPanel Spacing="4">
+          <StackPanel Spacing="3" IsVisible="{Binding HasHeard}">
+            <TextBlock Classes="soft" Text="{Binding Heard, StringFormat='你：{0}'}" FontSize="12" MaxWidth="230" MaxLines="1"
+                       TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
+            <c:Trim Kind="wave" Height="5" Ink="{DynamicResource Accent}" Opacity="0.55" />
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="7">
+            <Border Background="{DynamicResource Accent}" CornerRadius="9" Height="18" Padding="7,0" VerticalAlignment="Top">
+              <TextBlock Text="{Binding StripBadge}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Grid.Column="1" Text="{Binding StripText}" FontSize="13" LineHeight="18" Foreground="{DynamicResource Ink}" MaxWidth="190" MaxLines="3"
+                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
+    <!-- the shell from her hair -->
+    <c:Trim x:Name="Shell" Width="24" Height="20" Ink="{DynamicResource Accent}" Ground="{DynamicResource Ground}" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False" />
+  </Panel>
+</UserControl>

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FILE = ROOT / "config" / "local.json"
 DESKTOP = Path.home() / "Desktop"
 RESERVED = {"ctrl+alt+shift+s", "ctrl+alt+shift+p"}      # emergency stop and pause: fixed
+VOICES = ("澪汐", "慧慧")
 BALLS = {"小": 52, "中": 66, "大": 84}
 
 
@@ -30,6 +31,7 @@ class Settings:
     ball: str = "中"
     speak: bool = False                      # read results aloud
     speak_rate: str = "正常"
+    voice: str = "澪汐"                      # who reads: her own voice (if its model is there), or the one of Windows
     remember: bool = True                    # learn words, sites and ways from what worked
     engine: str = "谷歌"                     # where "search" looks
     ball_at: list[int] = field(default_factory=list)
@@ -79,6 +81,8 @@ def load(path: Path = FILE) -> Settings:
     s = Settings(**out)
     if s.ball not in BALLS:
         s.ball = usual.ball
+    if s.voice not in VOICES:
+        s.voice = usual.voice
     if s.engine not in ENGINES:
         s.engine = usual.engine
     for name in s.problems():

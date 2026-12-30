@@ -8,6 +8,7 @@
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT |
 | [CPython](https://www.python.org/) from [python-build-standalone](https://github.com/astral-sh/python-build-standalone) | PSF-2.0; the libraries in it have their own, see `backend/python` |
 | Python packages in `packaging/requirements.lock` | see the `*.dist-info` folders in `backend/python` |
+| [qwentts.cpp](https://github.com/ServeurpersoCom/qwentts.cpp) with [ggml](https://github.com/ggml-org/ggml), Windows only | MIT, see `backend/voice` |
 | [Smiley Sans](https://github.com/atelier-anchor/smiley-sans) | SIL OFL 1.1, unchanged |
 | [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) | SIL OFL 1.1, reduced to the characters of GB 2312 and the name 澪汐 |
 

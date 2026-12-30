@@ -31,11 +31,11 @@ public sealed partial class DeskModel : ObservableObject
     public string[] Ideas { get; } = ["打开记事本，写上明天下午三点开会，然后保存", "把网页上的会议时间抄到记事本里", "改成深色模式"];
 
     // ---------------------------------------------------------------- what is shown
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHome), nameof(IsModels), nameof(IsMemory), nameof(IsSettings), nameof(IsGuide))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsHome), nameof(IsModels), nameof(IsMemory), nameof(IsSettings), nameof(IsGuide), nameof(PageWord))]
     public partial Page Page { get; set; }
 
     [ObservableProperty] public partial string Draft { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsVoice), nameof(IsType), nameof(IsPlan))]
+    [ObservableProperty]
     public partial string Mode { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "正在叫醒后台…";
     [ObservableProperty] public partial string Look { get; set; } = "thinking";
@@ -44,7 +44,7 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanHalt), nameof(PauseWord))] public partial bool IsBusy { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanHalt), nameof(PauseWord))] public partial bool CanGoOn { get; set; }
     [ObservableProperty] public partial bool HasTalk { get; set; }
-    [ObservableProperty] public partial bool CanAct { get; set; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HerTip))] public partial bool CanAct { get; set; } = true;
     [ObservableProperty] public partial string Fatal { get; set; } = "";
     [ObservableProperty] public partial string DataFolder { get; set; } = "";
 
@@ -68,16 +68,22 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string EarHow { get; set; } = "";
     [ObservableProperty] public partial bool HasMemories { get; set; }
 
-    [ObservableProperty] public partial bool IsBallOpen { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HerWord), nameof(HerTip))] public partial bool IsBallOpen { get; set; }
     [ObservableProperty] public partial int BallSize { get; set; } = 66;
     [ObservableProperty] public partial int Loud { get; set; }
     [ObservableProperty] public partial bool BallLetsThrough { get; set; }
     [ObservableProperty] public partial bool IsStripOpen { get; set; }
     [ObservableProperty] public partial string StripBadge { get; set; } = "";
-    [ObservableProperty] public partial string StripText { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeard))] public partial string StripText { get; set; } = "";
+    /// <summary>The last thing the user said, until its answer has been read and something new is said.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHeard))] public partial string Heard { get; set; } = "";
     [ObservableProperty] public partial string StripLook { get; set; } = "off";
     [ObservableProperty] public partial Question? Question { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(GuideWord), nameof(GuidePart), nameof(IsGuideDone))] public partial int GuideDone { get; set; }
+
+    /// <summary>Not while the line below says the very same.</summary>
+    public bool HasHeard => Heard != "" && !(StripText != "" && Heard.StartsWith(StripText.TrimEnd('…'), StringComparison.Ordinal));
+    private bool _answered;
 
     public int[] BallAt { get; private set; } = [];
 
@@ -86,9 +92,9 @@ public sealed partial class DeskModel : ObservableObject
     public bool IsMemory => Page == Page.Memory;
     public bool IsSettings => Page == Page.Settings;
     public bool IsGuide => Page == Page.Guide;
-    public bool IsVoice => Mode == "voice";
-    public bool IsType => Mode == "type";
-    public bool IsPlan => Mode == "plan";
+    public string PageWord => Page switch { Page.Models => "模型", Page.Memory => "记忆", Page.Settings => "设置", Page.Guide => "指南", _ => "主页" };
+    public string HerWord => IsBallOpen ? "收起澪汐" : "打开澪汐";
+    public string HerTip => !CanAct ? "悬浮的澪汐只支持 Windows，这里可以直接打字" : IsBallOpen ? "让她从桌面上回来" : "她会来到桌面上。点她一下，就可以开始说话";
     public bool CanHalt => IsBusy || CanGoOn;
     public string PauseWord => CanGoOn ? "继续" : "暂停";
     public bool IsModelReady => ModelState is "ready" or "foreign";
@@ -117,7 +123,11 @@ public sealed partial class DeskModel : ObservableObject
         if (page == Page.Guide) _backend.Order("refresh_models");
     }
 
-    [RelayCommand] private void Choose(string mode) => _backend.Order("choose", mode);
+    /// <summary>The large pearl. She comes to the desktop ready to be spoken to, or goes home again.</summary>
+    [RelayCommand] private void OpenHer()
+    {
+        if (IsBallOpen) _backend.Order("ball"); else _backend.Order("choose", "voice");
+    }
 
     [RelayCommand] private void Send()
     {
@@ -221,7 +231,12 @@ public sealed partial class DeskModel : ObservableObject
                 break;
             case "strip":
                 (StripBadge, StripText, StripLook) = (e.Text("badge"), e.Text("text"), e.Text("look"));
+                // After the work comes one line with the result, and it still belongs to what was said; the next one is a new sentence.
+                if (StripLook != "listening") _answered = false;
+                else if (_answered) Heard = "";
+                else _answered = true;
                 IsStripOpen = e.Yes("open");
+                if (!IsStripOpen) Heard = "";
                 break;
             case "confirm":
                 Question = new Question(e.Number("id"), e.Text("action"), e.Text("window"), e.Text("reason"), e.Number("seconds", 30));
@@ -247,6 +262,7 @@ public sealed partial class DeskModel : ObservableObject
     private void Write(string kind, string text)
     {
         if (kind == "you" && text.StartsWith("你：", StringComparison.Ordinal)) text = text[2..];
+        if (kind == "you") (Heard, _answered) = (text, false);
         Talk.Add(new Bubble(kind, text));
         while (Talk.Count > LongestTalk) Talk.RemoveAt(0);
         HasTalk = HasTalk || kind is "you" or "result" or "bad";

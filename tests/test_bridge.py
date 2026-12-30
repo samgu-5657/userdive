@@ -64,7 +64,7 @@ def test_a_front_end_is_greeted_changes_a_setting_and_leaves(front, tmp_path):
     hello = front.until("hello")
     assert hello["can_act"] is False and hello["platform"] == sys.platform and hello["settings"]["ball"] == "中"
     guide = front.until("guide")
-    assert "上面" not in front.seen[1]["text"]
+    assert "上面" not in front.seen[1]["text"] and "只看计划" not in front.seen[1]["text"]
     assert [s["id"] for s in guide["steps"]][:3] == ["server", "model", "eyes"] and not any(s["done"] for s in guide["steps"])
     front.order("change", "ball", "大")
     assert front.until("setting")["value"] == "大"
@@ -169,10 +169,24 @@ def test_voice_opens_the_ball_and_presses_keep_their_meaning(desk):
     assert desk.settings.ball_at == [30, 40]
 
 
-def test_typing_without_a_choice_only_plans(desk):
+def test_what_is_written_is_done_without_choosing_anything(desk):
+    desk.order({"do": "typed", "args": ["打开浏览器"]})
+    desk.until(lambda: desk.session and desk.session.said)
+    assert desk.mode == "type" and desk.session.live is True and desk.session.said == ["打开浏览器"] and desk.ball is None
+
+
+def test_where_nothing_can_be_done_writing_only_plans(desk):
+    desk.can_act = False
     desk.order({"do": "typed", "args": ["打开浏览器"]})
     desk.until(lambda: desk.session and desk.session.said)
     assert desk.mode == "plan" and desk.session.live is False and desk.session.said == ["打开浏览器"]
+
+
+def test_no_word_speaks_of_buttons_that_are_not_there(desk, bridge):
+    from app.check import Check
+    good = Check(understood=7, commands=7, found=4, looked=4, plan_s=1, look_s=1)
+    for words in ("选上面一种方式开始。第一次用，可以先点“只看计划”试试。", "先在上面选一种方式", "可以打字了。它做事时请别碰鼠标键盘。", good.summary()):
+        assert not any(old in bridge.views.placed(words) for old in ("只看计划", "选", "用打字", "上面")), words
 
 
 def test_a_confirmation_needs_a_yes_in_time(desk, bridge):
@@ -245,7 +259,7 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
     for f in ALL:
         (tmp_path / "speech" / "sherpa-x-asr" / f).write_bytes(b"")
     done = {x["id"]: x["done"] for x in bridge.ready.steps(s, [], None, windows=True)}
-    assert done == {"server": True, "model": False, "eyes": False, "speech": True, "stop": False}
+    assert done == {"server": True, "model": False, "eyes": False, "speech": True, "stop": False, "voice": False}
     assert [x["id"] for x in bridge.ready.steps(s, [], None, windows=False)] == ["server", "model", "eyes"]
 
 
@@ -319,3 +333,28 @@ def test_another_speech_model_is_tried_first_and_used_at_once(desk, monkeypatch,
     d.order({"do": "use_speech", "args": [old.name]})
     d.until(lambda: "载入失败" in sink.of("speech")[-1]["line"])
     assert d.settings.speech_model == new.name and len(Talk.made) == 2                   # it stays as it was
+
+
+def test_reading_aloud_stops_at_once_when_it_is_switched_off(desk):
+    hushed = []
+    desk.speaker.hush = lambda: hushed.append(1)
+    assert desk.order({"do": "change", "args": ["speak", True]})
+    desk.until(lambda: desk.settings.speak)
+    assert not hushed
+    assert desk.order({"do": "change", "args": ["speak", False]})
+    desk.until(lambda: not desk.settings.speak)
+    assert hushed
+
+
+def test_her_own_voice_is_in_memory_only_while_it_is_wanted(desk):
+    wishes = []
+    desk.voice.want = lambda on: wishes.append(on)
+    for name, value, wanted in (("speak", True, True), ("voice", "慧慧", False), ("voice", "澪汐", True), ("speak", False, False)):
+        assert desk.order({"do": "change", "args": [name, value]})
+        desk.until(lambda: getattr(desk.settings, name) == value)
+        assert wishes[-1] is wanted
+    desk.order({"do": "change", "args": ["voice", "somebody"]})
+    assert desk.settings.voice == "澪汐"
+    desk.speaker.close = lambda: None
+    desk.close()
+    assert wishes[-1] is False

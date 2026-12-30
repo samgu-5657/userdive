@@ -1,6 +1,7 @@
 """Builds one installer, with the .NET runtime, a whole Python and the back end inside. The same on a build machine and at home.
 
     python packaging/pack.py win-x64        # needs the .NET SDK and WiX 5:  dotnet tool install -g wix --version 5.0.2
+                                            # and what voice_engine.py needs
     python packaging/pack.py linux-x64      # needs appimagetool (APPIMAGETOOL) and an icon (APPIMAGE_ICON)
     python packaging/pack.py osx-arm64      # on a Mac; also osx-x64
     ... --only-folder                       # stop before the installer
@@ -22,6 +23,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import voice_engine
 from changelog import ROOT, version_of_the_program
 
 HERE, OUT = ROOT / "packaging", ROOT / "frontend" / "artifacts"
@@ -98,6 +100,8 @@ def back_end(target: str, to: Path) -> None:
     for file in tracked("src", "config", "practice/range3d"):                    # the range is what the assistant opens itself
         (to / file).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / file, to / file)
+    if target == "win-x64":
+        shutil.copytree(voice_engine.engine(), to / "voice")                     # what app/own_voice.py looks for
     # Compiled now, because the installed program does not write into its own folder. The source is never compared again.
     run(exe, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", to, "-p", "backend", to / "src", to / "practice", lib, env=clean)
 

@@ -29,43 +29,12 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="92,*" RowDefinitions="52,*">
+  <Grid RowDefinitions="58,*">
     <!-- the window is moved by the empty part of its top -->
-    <Border Grid.ColumnSpan="2" Background="Transparent" w:WindowDecorationProperties.ElementRole="TitleBar" />
-
-    <!-- the way around -->
-    <Grid Grid.RowSpan="2" RowDefinitions="Auto,*,Auto" Margin="14,16,0,18">
-      <c:Figure Part="face" Width="50" Height="50" Look="off" IsCalm="True" />
-      <StackPanel Grid.Row="1" Spacing="6" Margin="0,20,0,0" HorizontalAlignment="Center">
-        <Button Classes="b nav" Classes.on="{Binding IsHome}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Home}">
-          <StackPanel><c:Icon Kind="chat" /><TextBlock Text="主页" /></StackPanel>
-        </Button>
-        <Button Classes="b nav" Classes.on="{Binding IsModels}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Models}">
-          <StackPanel><c:Icon Kind="cube" /><TextBlock Text="模型" /></StackPanel>
-        </Button>
-        <Button Classes="b nav" Classes.on="{Binding IsMemory}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Memory}">
-          <StackPanel><c:Icon Kind="heart" /><TextBlock Text="记忆" /></StackPanel>
-        </Button>
-        <Button Classes="b nav" Classes.on="{Binding IsSettings}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Settings}">
-          <StackPanel><c:Icon Kind="sliders" /><TextBlock Text="设置" /></StackPanel>
-        </Button>
-        <Button Classes="b nav" Classes.on="{Binding IsGuide}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}">
-          <StackPanel><c:Icon Kind="compass" /><TextBlock Text="指南" /></StackPanel>
-        </Button>
-      </StackPanel>
-      <ToggleButton Grid.Row="2" x:Name="Night" Classes="night" IsChecked="{Binding Settings.IsNight}" HorizontalAlignment="Center"
-                    Width="44" Height="44" CornerRadius="22" Padding="0" Background="{DynamicResource Tint}" Cursor="Hand"
-                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                    ToolTip.Tip="白天 / 夜晚" AutomationProperties.Name="夜晚配色">
-        <Panel>
-          <c:Icon Kind="moon" IsVisible="{Binding !Settings.IsNight}" />
-          <c:Icon Kind="sun" IsVisible="{Binding Settings.IsNight}" />
-        </Panel>
-      </ToggleButton>
-    </Grid>
+    <Border Background="Transparent" w:WindowDecorationProperties.ElementRole="TitleBar" />
 
     <!-- the bar of capsules -->
-    <DockPanel Grid.Column="1" x:Name="Bar" Margin="18,14,18,0" LastChildFill="False" Height="34">
+    <DockPanel x:Name="Bar" Margin="150,14,18,0" LastChildFill="False" Height="34">
       <Border Classes="capsule" DockPanel.Dock="Left">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <Ellipse Width="9" Height="9" VerticalAlignment="Center" Stroke="{DynamicResource Accent}" StrokeThickness="2"
@@ -80,9 +49,9 @@
               IsEnabled="{Binding CanSwitchModel}" Content="{Binding ModelButton}" />
     </DockPanel>
 
-    <TransitioningContentControl Grid.Column="1" Grid.Row="1" x:Name="Pages" />
+    <TransitioningContentControl Grid.Row="1" x:Name="Pages" />
 
-    <Border Grid.Column="1" Grid.Row="1" IsVisible="{Binding Fatal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+    <Border Grid.Row="1" IsVisible="{Binding Fatal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
             Classes="float" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="30" MaxWidth="460"
             Background="{DynamicResource Ground}">
       <StackPanel Spacing="14">
@@ -90,6 +59,60 @@
         <TextBlock Classes="head" Text="后台没有起来" HorizontalAlignment="Center" />
         <TextBlock Classes="soft" Text="{Binding Fatal}" TextAlignment="Center" />
       </StackPanel>
+    </Border>
+
+    <!-- the way around: her picture says where one is; the rest comes out when the mouse is on it, or with a click -->
+    <Button x:Name="Me" Classes="b" Grid.RowSpan="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,8,0,0" Height="44" CornerRadius="22" Padding="3,0,12,0"
+            AutomationProperties.Name="菜单">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <c:Figure Part="face" Width="38" Height="38" Look="off" IsCalm="True" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding PageWord}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+        <c:Trim Kind="wave" Width="14" Height="5" Ink="{DynamicResource Accent}" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <Border x:Name="Way" Grid.RowSpan="2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,50,0,0" Padding="6,10,14,14" Background="Transparent" IsVisible="False" Opacity="0"
+            RenderTransform="translateY(-10px)">
+      <Border.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="CubicEaseOut" />
+        </Transitions>
+      </Border.Transitions>
+      <Panel>
+        <Border Background="{DynamicResource Ground}" BorderBrush="{DynamicResource Ink}" BorderThickness="2" CornerRadius="4,26,26,26" Padding="3" BoxShadow="{DynamicResource Float}">
+          <Border BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="2,21,21,21" Padding="8,10">
+            <StackPanel Spacing="10">
+      <StackPanel Spacing="4">
+                <Button Classes="b nav" Classes.on="{Binding IsHome}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Home}">
+                  <StackPanel><c:Icon Kind="chat" /><TextBlock Text="主页" /></StackPanel>
+                </Button>
+                <Button Classes="b nav" Classes.on="{Binding IsModels}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Models}">
+                  <StackPanel><c:Icon Kind="cube" /><TextBlock Text="模型" /></StackPanel>
+                </Button>
+                <Button Classes="b nav" Classes.on="{Binding IsMemory}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Memory}">
+                  <StackPanel><c:Icon Kind="heart" /><TextBlock Text="记忆" /></StackPanel>
+                </Button>
+                <Button Classes="b nav" Classes.on="{Binding IsSettings}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Settings}">
+                  <StackPanel><c:Icon Kind="sliders" /><TextBlock Text="设置" /></StackPanel>
+                </Button>
+                <Button Classes="b nav" Classes.on="{Binding IsGuide}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}">
+                  <StackPanel><c:Icon Kind="compass" /><TextBlock Text="指南" /></StackPanel>
+                </Button>
+              </StackPanel>
+      <ToggleButton x:Name="Night" Classes="night" IsChecked="{Binding Settings.IsNight}" HorizontalAlignment="Center"
+                            Width="44" Height="44" CornerRadius="22" Padding="0" Background="{DynamicResource Tint}" Cursor="Hand"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="白天 / 夜晚" AutomationProperties.Name="夜晚配色">
+                <Panel>
+                  <c:Icon Kind="moon" IsVisible="{Binding !Settings.IsNight}" />
+                  <c:Icon Kind="sun" IsVisible="{Binding Settings.IsNight}" />
+                </Panel>
+              </ToggleButton>
+            </StackPanel>
+          </Border>
+        </Border>
+        <c:Trim Width="26" Height="22" Margin="0,-9,-7,0" HorizontalAlignment="Right" VerticalAlignment="Top" Ink="{DynamicResource Accent}" Ground="{DynamicResource Ground}" IsHitTestVisible="False" />
+      </Panel>
     </Border>
   </Grid>
 </UserControl>

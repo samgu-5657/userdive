@@ -39,9 +39,9 @@ public sealed class DemoBackend : IBackend
     {
         Say("""
             {"event":"hello","protocol":1,"platform":"win32","can_act":true,"data":"",
-             "settings":{"start_model":true,"strip":true,"ball":"中","speak":false,"speak_rate":"正常","remember":true,"engine":"必应",
+             "settings":{"start_model":true,"strip":true,"ball":"中","speak":false,"speak_rate":"正常","voice":"澪汐","remember":true,"engine":"必应",
                          "talk_key":"ctrl+alt+shift+v","notes_folder":"文档\\LCA","server_folder":"桌面\\rocm"},
-             "choices":{"engine":["谷歌","必应","百度"],"ball":["小","中","大"],"speak_rate":["慢","正常","快"]}}
+             "choices":{"engine":["谷歌","必应","百度"],"ball":["小","中","大"],"speak_rate":["慢","正常","快"],"voice":["澪汐","慧慧"]}}
             """);
         Say(_full
             ? """{"event":"model","state":"ready","name":"Muse-Glimmer-1.5-30B","message":""}"""
@@ -80,13 +80,13 @@ public sealed class DemoBackend : IBackend
                 Write("hint", _mode switch
                 {
                     "voice" => "澪汐来了：点她一下开始说话，再点一下结束。",
-                    "type" => "可以打字了。这里是演示，不会操作任何电脑。",
+                    "type" => "这里是演示，不会操作任何电脑。",
                     _ => "只看计划：无论写什么，都不会操作电脑。",
                 });
                 Ball();
                 break;
             case "typed":
-                if (_mode == "") _mode = "plan";
+                if (_mode == "") _mode = "type";
                 _ = Work((string)args[0]);
                 return;
             case "mic":
@@ -170,13 +170,13 @@ public sealed class DemoBackend : IBackend
 
     private void State()
     {
-        var text = _mode == "" ? "先在下面选一种方式" : _look switch
+        var text = _look switch
         {
             "listening" => "在听，请说话",
             "thinking" => "正在理解指令",
             "acting" => "正在做，请先别碰鼠标键盘",
             "paused" => "停在一半。点“继续”接着做",
-            _ => _mode == "plan" ? "只看计划：不会操作电脑" : "说一句，或写一句",
+            _ => _mode == "" ? "想说话就点她，想打字直接写" : "说一句，或写一句",
         };
         Say(Json(w =>
         {

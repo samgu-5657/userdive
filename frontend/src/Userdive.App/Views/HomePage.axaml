@@ -4,6 +4,118 @@
              xmlns:m="using:Userdive.App.Models"
              x:Class="Userdive.App.Views.HomePage"
              x:DataType="m:DeskModel">
+  <UserControl.Styles>
+    <!-- the one large pearl that calls her to the desktop: her picture, the double rim of her collar, the shell from her hair -->
+    <Style Selector="Button.her">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Width="116" Height="116" ClipToBounds="False">
+            <Ellipse Classes="ring" />
+            <Ellipse Classes="ring late" />
+            <Panel x:Name="Pearl" ClipToBounds="False" Background="Transparent" RenderTransform="scale(1)">
+              <Panel.Transitions><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.26" Easing="BackEaseOut" /></Transitions></Panel.Transitions>
+              <Ellipse x:Name="Rim" Fill="{DynamicResource Ground}" Stroke="{DynamicResource Ink}" StrokeThickness="2.5" />
+              <Ellipse x:Name="Inner" Margin="6" Fill="{DynamicResource PearlLit}" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" />
+              <ContentPresenter Content="{TemplateBinding Content}" Margin="9" />
+              <!-- light on a pearl -->
+              <Ellipse Width="30" Height="14" Margin="20,12,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="White" Opacity="0.22" RenderTransform="rotate(-32deg)" IsHitTestVisible="False" />
+              <c:Trim Width="34" Height="28" Margin="0,-7,2,0" HorizontalAlignment="Right" VerticalAlignment="Top" RenderTransform="rotate(18deg)"
+                      Ink="{DynamicResource Accent}" Ground="{DynamicResource Ground}" />
+              <Panel Width="36" Height="36" Margin="0,0,-3,1" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                <Ellipse Fill="{DynamicResource Accent}" Stroke="{DynamicResource Ground}" StrokeThickness="3" />
+                <c:Icon x:Name="Speak" Kind="mic" Size="17" TextElement.Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <c:Icon x:Name="Close" Kind="cross" Size="15" IsVisible="False" TextElement.Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Panel>
+            </Panel>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Panel#Pearl"><Setter Property="RenderTransform" Value="scale(1.05)" /></Style>
+      <Style Selector="^:pressed /template/ Panel#Pearl"><Setter Property="RenderTransform" Value="scale(0.97)" /></Style>
+      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.45" /></Style>
+      <Style Selector="^.open">
+        <Style Selector="^ /template/ Ellipse#Rim"><Setter Property="Stroke" Value="{DynamicResource Accent}" /></Style>
+        <Style Selector="^ /template/ c|Icon#Speak"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="^ /template/ c|Icon#Close"><Setter Property="IsVisible" Value="True" /></Style>
+      </Style>
+      <Style Selector="^ /template/ Ellipse.ring">
+        <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+        <Setter Property="StrokeThickness" Value="1.5" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+      </Style>
+      <!-- rings on water, as long as she is not out yet and may move -->
+      <Style Selector="^.calls:not(.open):not(:disabled) /template/ Ellipse.ring">
+        <Style.Animations>
+          <Animation Duration="0:0:3.6" IterationCount="Infinite" Easing="SineEaseOut">
+            <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.5" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+            <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1.24" /><Setter Property="ScaleTransform.ScaleY" Value="1.24" /></KeyFrame>
+          </Animation>
+        </Style.Animations>
+      </Style>
+      <Style Selector="^.calls:not(.open):not(:disabled) /template/ Ellipse.late">
+        <Style.Animations>
+          <Animation Duration="0:0:3.6" Delay="0:0:1.8" IterationCount="Infinite" Easing="SineEaseOut">
+            <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.5" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+            <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1.24" /><Setter Property="ScaleTransform.ScaleY" Value="1.24" /></KeyFrame>
+          </Animation>
+        </Style.Animations>
+      </Style>
+    </Style>
+    <!-- her name beside the pearl does the same -->
+    <Style Selector="Button.call">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="Template"><ControlTemplate><Border Background="Transparent"><ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" /></Border></ControlTemplate></Setter>
+      <Style Selector="^:pointerover"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Style>
+      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.55" /></Style>
+    </Style>
+    <!-- the switches are smaller beads of the same string; one that is on carries a pearl -->
+    <Style Selector="Button.bead">
+      <Setter Property="Background" Value="{DynamicResource Ground}" />
+      <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource InkLine}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel x:Name="Bead" ClipToBounds="False" Width="38" Height="38" Background="Transparent" RenderTransform="translateY(0px)">
+            <Panel.Transitions><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="BackEaseOut" /></Transitions></Panel.Transitions>
+            <Ellipse x:Name="Rim" Margin="1" Fill="{TemplateBinding Background}" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.6" />
+            <Ellipse Margin="4" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1" />
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Panel x:Name="Pearl" Width="12" Height="12" Margin="0,-2,-2,0" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False">
+              <Ellipse Fill="{DynamicResource OnAccent}" Stroke="{DynamicResource Accent}" StrokeThickness="1.6" />
+              <Ellipse Width="3" Height="3" Margin="3,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{DynamicResource Accent}" Opacity="0.45" />
+            </Panel>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource PearlLit}" />
+        <Style Selector="^ /template/ Panel#Bead"><Setter Property="RenderTransform" Value="translateY(-2px)" /></Style>
+      </Style>
+      <Style Selector="^:pressed /template/ Panel#Bead"><Setter Property="RenderTransform" Value="translateY(1px)" /></Style>
+      <Style Selector="^.on">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OnAccent}" />
+        <Style Selector="^ /template/ Ellipse#Rim"><Setter Property="Stroke" Value="{DynamicResource Ink}" /></Style>
+        <Style Selector="^ /template/ Panel#Pearl"><Setter Property="IsVisible" Value="True" /></Style>
+      </Style>
+    </Style>
+    <Style Selector="c|Trim.thread">
+      <Setter Property="Kind" Value="wave" />
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="Margin" Value="-5,0" />
+      <Setter Property="ZIndex" Value="-1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Ink" Value="{DynamicResource Accent}" />
+    </Style>
+  </UserControl.Styles>
   <Panel>
     <!-- 澪汐 herself; the glass below stands in front of her -->
     <c:Figure x:Name="Big" Part="full" Look="{Binding Look}" Loud="{Binding Loud}" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,4,14,26" Cursor="Hand" />
@@ -27,8 +139,11 @@
     </StackPanel>
 
     <!-- the conversation -->
-    <ScrollViewer x:Name="Scroll" IsVisible="{Binding HasTalk}" HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding Talk}" MaxWidth="760" Margin="24,20,16,216">
+    <ScrollViewer x:Name="Scroll" IsVisible="{Binding HasTalk}" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,158">
+      <ScrollViewer.OpacityMask>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0.94" Color="Black" /><GradientStop Offset="1" Color="Transparent" /></LinearGradientBrush>
+      </ScrollViewer.OpacityMask>
+      <ItemsControl ItemsSource="{Binding Talk}" MaxWidth="900" Margin="24,20,16,40">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
@@ -64,13 +179,60 @@
       <TextBlock x:Name="Line" FontSize="15" Foreground="{DynamicResource OnAccent}" />
     </Border>
 
-    <!-- where one speaks to it: floats above the conversation, which shines through -->
-    <StackPanel VerticalAlignment="Bottom" MaxWidth="940" Margin="24,0,24,20" Spacing="10">
-      <StackPanel Orientation="Horizontal" Spacing="10">
-        <c:Glass Classes="flat" CornerRadius="17" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="14,7">
-          <TextBlock Text="{Binding Status}" FontSize="13" TextTrimming="CharacterEllipsis" />
-        </c:Glass>
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" IsVisible="{Binding CanHalt}">
+    <!-- where one speaks to her: the pearl sits on the rim of the line for writing; both float above the conversation -->
+    <Panel VerticalAlignment="Bottom" MaxWidth="1500" Height="126" Margin="24,0,24,18" ClipToBounds="False">
+      <Panel VerticalAlignment="Bottom" Height="66">
+        <c:Glass CornerRadius="33" />
+        <Border CornerRadius="33" BorderBrush="{DynamicResource Ink}" BorderThickness="2" />
+        <Border CornerRadius="28" Margin="5" BorderBrush="{DynamicResource Accent}" BorderThickness="1" Opacity="0.55" />
+        <Panel Margin="132,0,10,0">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+          <TextBox x:Name="Entry" Classes="bare" Text="{Binding Draft}" PlaceholderText="想让我做什么，直接写在这里…" MaxLength="2000" MinHeight="44" Padding="14,0">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <TextBlock Classes="soft" Text="动手操作只支持 Windows" IsVisible="{Binding !CanAct}" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <!-- switches: on is filled and has a pearl, off has a line through its icon -->
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding CanAct}">
+              <Button Classes="bead" Classes.on="{Binding Settings.Strip}" Command="{Binding Settings.FlipCommand}" CommandParameter="strip" ToolTip.Tip="{Binding Settings.StripTip}"
+                      AutomationProperties.Name="悬浮气泡的文字">
+                <Panel><c:Icon Kind="chat" Size="17" IsVisible="{Binding Settings.Strip}" /><c:Icon Kind="chat-off" Size="17" IsVisible="{Binding !Settings.Strip}" /></Panel>
+              </Button>
+              <c:Trim Classes="thread" />
+              <Button Classes="bead" Classes.on="{Binding Settings.IsOnTop}" Command="{Binding Settings.FlipCommand}" CommandParameter="on_top" ToolTip.Tip="{Binding Settings.OnTopTip}"
+                      AutomationProperties.Name="头像和气泡置顶">
+                <Panel><c:Icon Kind="pin" Size="17" IsVisible="{Binding Settings.IsOnTop}" /><c:Icon Kind="pin-off" Size="17" IsVisible="{Binding !Settings.IsOnTop}" /></Panel>
+              </Button>
+              <c:Trim Classes="thread" />
+              <Button Classes="bead" Classes.on="{Binding Settings.Speak}" Command="{Binding Settings.FlipCommand}" CommandParameter="speak" ToolTip.Tip="{Binding Settings.SpeakTip}"
+                      AutomationProperties.Name="语音播报">
+                <Panel><c:Icon Kind="sound" Size="17" IsVisible="{Binding Settings.Speak}" /><c:Icon Kind="sound-off" Size="17" IsVisible="{Binding !Settings.Speak}" /></Panel>
+              </Button>
+              <Button Classes="b small ghost" Padding="8,0" Margin="6,0,0,0" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
+                      AutomationProperties.Name="再读一遍"><c:Icon Kind="again" Size="17" /></Button>
+            </StackPanel>
+          </StackPanel>
+          <Button Grid.Column="2" Classes="b round" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding DoCommand}"
+                  CommandParameter="mic" ToolTip.Tip="开关麦克风" AutomationProperties.Name="开关麦克风">
+            <Panel>
+              <c:Icon Kind="mic" IsVisible="{Binding IsMicOn}" /><c:Icon Kind="mic-off" IsVisible="{Binding !IsMicOn}" />
+            </Panel>
+          </Button>
+          <Button Grid.Column="3" Classes="b round main" Command="{Binding SendCommand}" ToolTip.Tip="发送（回车）" AutomationProperties.Name="发送">
+            <c:Icon Kind="send" />
+          </Button>
+        </Grid>
+        </Panel>
+      </Panel>
+
+      <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Top" Height="56" Margin="136,0,0,0">
+        <Button Classes="call" IsEnabled="{Binding CanAct}" Command="{Binding OpenHerCommand}" VerticalAlignment="Center" ToolTip.Tip="{Binding HerTip}" ToolTip.ShowOnDisabled="True">
+          <StackPanel Spacing="1">
+            <TextBlock Classes="loud" Text="{Binding HerWord}" FontSize="25" />
+            <TextBlock Text="{Binding Status}" FontSize="12.5" Foreground="{DynamicResource InkSoft}" MaxWidth="420" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Button>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding CanHalt}">
           <Button Classes="b" Command="{Binding DoCommand}" CommandParameter="pause">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <c:Icon Kind="pause" Size="16" IsVisible="{Binding !CanGoOn}" />
@@ -86,47 +248,10 @@
         </StackPanel>
       </StackPanel>
 
-      <c:Glass Padding="10">
-        <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <TextBox x:Name="Entry" Classes="bare" Text="{Binding Draft}" PlaceholderText="说一句，或写一句…" MaxLength="2000" MinHeight="44" Padding="12,0">
-              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendCommand}" /></TextBox.KeyBindings>
-            </TextBox>
-            <Button Grid.Column="1" Classes="b round" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding DoCommand}"
-                    CommandParameter="mic" ToolTip.Tip="开关麦克风" AutomationProperties.Name="开关麦克风">
-              <Panel>
-                <c:Icon Kind="mic" IsVisible="{Binding IsMicOn}" /><c:Icon Kind="mic-off" IsVisible="{Binding !IsMicOn}" />
-              </Panel>
-            </Button>
-            <Button Grid.Column="2" Classes="b round main" Command="{Binding SendCommand}" ToolTip.Tip="发送（回车）" AutomationProperties.Name="发送">
-              <c:Icon Kind="send" />
-            </Button>
-          </Grid>
-          <DockPanel LastChildFill="False">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Button Classes="b small" Classes.on="{Binding IsVoice}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="voice"
-                      ToolTip.Tip="打开悬浮的澪汐，点她一下开始说话" ToolTip.ShowOnDisabled="True">
-                <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="mic" Size="16" /><TextBlock Text="用说的" VerticalAlignment="Center" /></StackPanel>
-              </Button>
-              <Button Classes="b small" Classes.on="{Binding IsType}" IsEnabled="{Binding CanAct}" Command="{Binding ChooseCommand}" CommandParameter="type"
-                      ToolTip.Tip="在上面写要做的事，按回车就去做" ToolTip.ShowOnDisabled="True">
-                <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="keys" Size="16" /><TextBlock Text="用打字的" VerticalAlignment="Center" /></StackPanel>
-              </Button>
-              <Button Classes="b small" Classes.on="{Binding IsPlan}" Command="{Binding ChooseCommand}" CommandParameter="plan"
-                      ToolTip.Tip="只告诉你打算怎么做，不动电脑">
-                <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="eye" Size="16" /><TextBlock Text="只看计划" VerticalAlignment="Center" /></StackPanel>
-              </Button>
-              <TextBlock Classes="soft" Text="动手操作只支持 Windows" IsVisible="{Binding !CanAct}" VerticalAlignment="Center" Margin="6,0,0,0" />
-            </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" IsVisible="{Binding CanAct}">
-              <Button Classes="b small ghost" Classes.on="{Binding IsBallOpen}" Command="{Binding DoCommand}" CommandParameter="ball"
-                      ToolTip.Tip="打开或收起悬浮的澪汐" AutomationProperties.Name="悬浮的澪汐"><c:Icon Kind="ghost" Size="17" /></Button>
-              <Button Classes="b small ghost" Command="{Binding DoCommand}" CommandParameter="read_again" ToolTip.Tip="把结果再读一遍"
-                      AutomationProperties.Name="再读一遍"><c:Icon Kind="sound" Size="17" /></Button>
-            </StackPanel>
-          </DockPanel>
-        </StackPanel>
-      </c:Glass>
-    </StackPanel>
+      <Button x:Name="Her" Classes="her" Classes.open="{Binding IsBallOpen}" Classes.calls="{Binding !Settings.IsCalm}" IsEnabled="{Binding CanAct}" Command="{Binding OpenHerCommand}"
+              HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip.Tip="{Binding HerTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding HerWord}">
+        <c:Figure Part="face" Look="off" IsCalm="True" />
+      </Button>
+    </Panel>
   </Panel>
 </UserControl>

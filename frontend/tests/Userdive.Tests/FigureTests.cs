@@ -18,7 +18,8 @@ public class FigureTests
         var outfit = Wardrobe.Find(id);
         Assert.Equal(id, outfit.Id);
         Assert.Equal((832, 1216), (Wardrobe.Picture(outfit, "figure").Width, Wardrobe.Picture(outfit, "figure").Height));
-        Assert.All([.. Wardrobe.Moods, "blink"], name => Assert.Equal((176, 176), (Wardrobe.Picture(outfit, name).Width, Wardrobe.Picture(outfit, name).Height)));
+        Assert.All(Wardrobe.Moods, name => Assert.Equal((176, 176), (Wardrobe.Picture(outfit, name).Width, Wardrobe.Picture(outfit, name).Height)));
+        Assert.Equal((256, 256), (Wardrobe.Picture(outfit, "small").Width, Wardrobe.Picture(outfit, "small").Height));
         Assert.All([.. outfit.Eyes.Values.SelectMany(e => new[] { e.Left, e.Right }), outfit.Mouth], at => Assert.True(outfit.FaceRect.Deflate(20).Contains(at)));
         Assert.True(new Rect(Outfit.Whole).Contains(outfit.FaceRect));
     }
@@ -89,7 +90,7 @@ public class FigureTests
         window.Close();
     }
 
-    [Theory, MemberData(nameof(Outfits))]
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void The_net_never_folds_over(string id)
     {
         // Where neighbours change places, the picture would be drawn inside out.
@@ -100,6 +101,24 @@ public class FigureTests
         {
             var pose = new Pose(time, 1.45f, new(x, y), new(-x * 1.4f, y * 1.4f), 0.1f, 0, 0, 1);
             var puppet = new Puppet(default, default, worn, "off", "off", 1, pose, false);
+            if (Rig.All.TryGetValue(id, out var rig))
+            {
+                var turned = pose with { Body = new(-x, 0), Arm = 0.15f * x, Hand = -0.24f * x };
+                foreach (var (layer, box) in rig.Layers)
+                {
+                    using var drawn = Wardrobe.Picture(worn, "parts/" + layer).PeekPixels();
+                    Assert.Equal((box.Width, box.Height), (drawn.Width, drawn.Height));
+                    for (var py = box.Top; py < box.Bottom - 6; py += 6)
+                    for (var px = box.Left; px < box.Right - 6; px += 6)
+                    {
+                        if (drawn.GetPixelColor(px - box.Left, py - box.Top).Alpha < 8) continue;          // nothing is drawn there
+                        // turned about a joint, neighbours may stand askew, but the corner between them must keep its sense
+                        SKPoint at = rig.Move(layer, new(px, py), turned), a = rig.Move(layer, new(px + 6, py), turned) - at, b = rig.Move(layer, new(px, py + 6), turned) - at;
+                        Assert.True(a.X * b.Y - a.Y * b.X > 4, $"{id}: {layer} folds at {px},{py} for {turned}");
+                    }
+                }
+                continue;
+            }
             for (var py = 0; py < 1216; py += 6)
             for (var px = 0; px < 832; px += 6)
             {
@@ -109,7 +128,7 @@ public class FigureTests
         }
     }
 
-    [Theory, MemberData(nameof(Outfits))]
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void Both_eyes_stay_equally_big_wherever_she_looks(string id)
     {
         var worn = Wardrobe.Find(id);
@@ -130,11 +149,27 @@ public class FigureTests
         }
     }
 
-    [Theory, MemberData(nameof(Outfits))]
+    [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void Her_head_stays_on_her_shoulders(string id)
     {
-        // From the forehead down to the collar neighbouring points move nearly alike, so the neck is neither pulled nor pushed aside.
+        // From the brow over chin and neck to the collar neighbouring points move nearly alike, so the neck is neither pulled nor pushed
+        // aside. Only the crown may roll back a little: that is what makes the head look round.
         var worn = Wardrobe.Find(id);
+        if (Rig.All.TryGetValue(id, out var rig))
+        {
+            // Taken apart into layers: the chin slides over the neck as she turns, but the head sits on the neck, and the neck on the body, however she turns, tilts and leans.
+            foreach (var x in (float[])[-1, 1])
+            foreach (var y in (float[])[-1, 1])
+            foreach (var time in (float[])[0, 1.3f, 2.9f, 5.1f])
+            {
+                var pose = new Pose(time, 1.45f, new(x, y), new(-x, 0), 0.075f * x, 0, 0, 0) { Body = new(-x, 0), Arm = 0.15f, Hand = 0.24f };
+                var apart = rig.Move("body", rig.Neck, pose) - rig.Move("head", rig.Neck, pose) + new SKPoint(0, rig.Sits);     // from where it sits at rest
+                Assert.True(apart.Length < 16, $"{id}: the head is {apart} off the neck for {pose}");
+                var elbow = rig.Move("arm", rig.Elbow, pose) - rig.Move("sleeve_l", rig.Elbow, pose);
+                Assert.True(elbow.Length < 7, $"{id}: the forearm is {elbow} off the elbow");
+            }
+            return;
+        }
         foreach (var x in (float[])[-1, 1])
         foreach (var y in (float[])[-1, 1])
         {
@@ -143,17 +178,24 @@ public class FigureTests
             for (var down = -100; down < 330; down += 10)
             {
                 var pull = Way(down + 10) - Way(down);
-                Assert.True(Math.Abs(pull.X) < 0.9 && Math.Abs(pull.Y) < 0.7, $"{id}: {pull} at {down} below the face");
+                var much = down < -40 ? 1.7 : 1.0;
+                Assert.True(Math.Abs(pull.X) < much && Math.Abs(pull.Y) < much * 0.8, $"{id}: {pull} at {down} below the face");
             }
             Assert.True(Math.Abs(Way(0).X) < 16, $"{id}: the face moves {Way(0).X}");
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void Standing_still_nothing_is_bent()
     {
         var puppet = new Puppet(default, default, Wardrobe.All[0], "off", "off", 1, default, false);
-        for (var y = 0; y < 1216; y += 50) for (var x = 0; x < 832; x += 50) Assert.Equal(new SKPoint(x, y), puppet.Bend(new(x, y)));
+        var rig = Rig.All[Wardrobe.All[0].Id];
+        for (var y = 0; y < 1216; y += 50)
+        for (var x = 0; x < 832; x += 50)
+        {
+            Assert.Equal(new SKPoint(x, y + rig.Sits), puppet.Bend(new(x, y)));                                     // the head: as drawn, only a little lower
+            foreach (var layer in (string[])["body", "arm", "sleeve_l", "sleeve_r"]) Assert.Equal(new SKPoint(x, y), rig.Move(layer, new(x, y), default));
+        }
     }
 
     /// <summary>All outfits looking to all sides, side by side.</summary>
@@ -170,6 +212,33 @@ public class FigureTests
         window.Close();
     }
 
+    /// <summary>How the lids come down, for every outfit.</summary>
+    [AvaloniaFact]
+    public void Every_outfit_can_blink()
+    {
+        var row = new WrapPanel();
+        foreach (var outfit in Wardrobe.All)
+            foreach (var shut in (float[])[0, 0.35f, 0.7f, 1])
+                row.Children.Add(new Figure { Part = "face", Outfit = outfit.Id, Look = "off", Still = new Pose(0, 0, default, default, 0, 0, shut, 0), Width = 230, Height = 230 });
+        var window = new Window { Width = 1840, Height = 920, Content = row, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, "Blink");
+        window.Close();
+    }
+
+    /// <summary>Taken apart: to the left, straight on, to the right, up, down, and in the middle of a wave.</summary>
+    [AvaloniaFact]
+    public void Every_layer_moves_in_its_own_way()
+    {
+        var row = new WrapPanel();
+        foreach (var (look, wave) in new[] { (new SKPoint(-1, 0), 0f), (new(0, 0), 0f), (new(1, 0), 0f), (new(0.3f, -1), 0f), (new(-0.3f, 1), 1f), (new(0.6f, 0), -1f) })
+            row.Children.Add(new Figure { Part = "bust", Look = "off", Width = 600, Height = 600, Still = new Pose(1.2f, 1, look, new(-look.X * 0.6f, 0), 0, 0, 0, 0) { Body = new(look.X * 0.8f, 0), Arm = 0.15f * wave, Hand = 0.24f * wave } });
+        var window = new Window { Width = 1800, Height = 1200, Content = row, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Pictures.Shoot(window, "Layers");
+        window.Close();
+    }
+
     /// <summary>A few seconds of her life as single pictures; only made when somebody wants to see them.</summary>
     [AvaloniaFact]
     public void Her_life_can_be_filmed()
@@ -178,15 +247,30 @@ public class FigureTests
         var (big, small) = (new Figure { Part = "full", Width = 440, Height = 640 }, new Figure { Part = "bust", Width = 300, Height = 300 });
         var window = new Window { Width = 780, Height = 680, Content = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { big, small } }, RequestedThemeVariant = ThemeVariant.Light };
         window.Show();
-        for (var i = 0; i < (film ? 72 : 2); i++)
+        // the same springs as in Figure.Live, at 24 pictures a second
+        Vector look = default, speed = default, hair = default, hairSpeed = default, body = default, bodySpeed = default;
+        var wishes = new (double From, Vector To)[] { (0, default), (1.0, new(-0.95, 0.1)), (2.6, new(0.95, -0.1)), (4.2, new(0.2, -0.8)), (5.2, new(-0.5, 0.6)), (6.2, default), (8.0, new(0.8, 0.2)), (9.0, default) };
+        for (var i = 0; i < (film ? 240 : 2); i++)
         {
-            var t = i / 12f;
-            var look = new SKPoint(MathF.Sin(t * 1.05f), MathF.Sin(t * 2.1f) * 0.6f);
-            var lag = new SKPoint(-MathF.Cos(t * 1.05f - 0.5f) * 0.6f, 0.1f);
-            var talks = i is > 48 and < 64;
-            var pose = new Pose(t, 1, look, lag, talks ? 0.03f * MathF.Sin(t * 3.4f) : 0, i is > 48 and < 53 ? 0.05f * MathF.Sin((i - 48) / 5f * MathF.PI) : 0, i is 14 or 15 or 38 ? 1 : 0, talks ? MathF.Max(0, MathF.Sin(t * 11)) : 0);
+            var t = i / 24.0;
+            var wanted = wishes.Last(w => w.From <= t).To;
+            for (var k = 0; k < 5; k++)
+            {
+                const double d = 1 / 120.0;
+                speed += ((wanted - look) * 90 - speed * 15) * d;
+                look += speed * d;
+                hairSpeed += (-speed * 9 - hair * 60 - hairSpeed * 4.6) * d;
+                hair += hairSpeed * d;
+                bodySpeed += ((look - body) * 60 - bodySpeed * 11.5) * d;
+                body += bodySpeed * d;
+            }
+            var talks = t is > 6.4 and < 7.9;
+            var (arm, hand) = Figure.Waving(t < 3 ? t - 0.2 : t - 6.3);
+            var shut = new[] { 2.45, 4.9, 8.6 }.Select(b => (float)Figure.Lid(t - b)).Max();
+            var pose = new Pose((float)t, talks ? 1.4f : 1, new((float)look.X, (float)look.Y), new((float)Math.Clamp(hair.X, -1.4, 1.4), (float)Math.Clamp(hair.Y, -1.4, 1.4)), talks ? 0.028f * MathF.Sin((float)t * 3.4f) : 0, 0, talks ? 0 : shut,
+                                talks ? MathF.Max(0, MathF.Sin((float)t * 11) * 0.6f + MathF.Sin((float)t * 7.3f) * 0.5f) : 0) { Body = new((float)body.X, (float)body.Y), Arm = (float)arm, Hand = (float)hand };
             foreach (var f in (Figure[])[big, small]) (f.Still, f.Look) = (pose, talks ? "speaking" : "off");
-            Pictures.Shoot(window, $"film/{i:00}");
+            Pictures.Shoot(window, $"film/{i:000}");
         }
         window.Close();
     }

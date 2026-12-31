@@ -17,12 +17,14 @@ from scipy import ndimage as nd
 HAND = (232, 182, 366, 306)                      # left, top, right, bottom of the piece that is worked on
 FINE = 8                                         # the outline is drawn on a picture so many times as large
 LINE = np.array([134, 82, 70.])                  # the colour of her outline
-PALM = [(279.3, 292), (278, 281), (275.6, 271), (272.9, 263.5), (270.2, 257.8), (267.2, 252.8), (264.6, 249.4), (269, 245.5), (281, 242.5), (292, 238.5), (303, 236),
+PALM = [(279.3, 292), (278, 281), (275.6, 271), (272.9, 263.5), (270.4, 257.8), (268.1, 253.4), (267.6, 250), (270, 245.5), (281, 242.5), (292, 238.5), (303, 236),
         (308.2, 238), (309, 243), (310.2, 250), (312.3, 254.6), (315.4, 256.7), (319, 256.2), (324, 253.8), (330, 250.6), (336, 247.6), (341, 246.2),
         (345.5, 246.2), (348.2, 247), (348, 248.6), (345, 250.2), (340.5, 252.6), (336, 256), (332, 260.8), (328.6, 266), (325, 271.4), (321.2, 277),
         (316.6, 282.6), (311.6, 288), (308, 292)]                               # with the thumb, from the wrist round to the wrist
 # Little, ring, middle and index finger: where it begins, how long it is, how far it leans to the left in degrees. The steps between
-# them are the same, and so the gaps are; the tips are as high as in the painting.
+# them are the same, and so the gaps are; the tips are as high as in the painting. As painted they are no sticks: each rises from the
+# palm and then bends over to the left, by BEND degrees on its way.
+BEND = 26
 FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 46.5, 29.5), ((292.6, 243.2), 45.5, 19), ((303.2, 240.4), 43.5, 8.5)]
 THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
 SKIN = np.array([253, 246, 239.])
@@ -76,12 +78,14 @@ def shape():
     tip = np.zeros((drawn.height, drawn.width))
     fy, fx = np.mgrid[:drawn.height, :drawn.width] / FINE
     for (x, y), long, lean in FINGERS:
-        way = np.array([-np.sin(np.radians(lean)), -np.cos(np.radians(lean))])
-        for t in np.linspace(0, 1, 160):
+        n = 160
+        turn = np.radians(lean + BEND * (long / 46) * (np.linspace(0, 1, n) - .5))
+        step = (long - THICK[-1][1]) / n
+        xs, ys = x - np.cumsum(np.sin(turn)) * step, y - np.cumsum(np.cos(turn)) * step
+        for t, cx, cy in zip(np.linspace(0, 1, n), xs, ys):
             r = np.interp(t, *zip(*THICK))
-            cx, cy = np.array([x, y]) + way * t * (long - THICK[-1][1])
             pen.ellipse([*at(cx - r, cy - r), *at(cx + r, cy + r)], fill=255)
-        end = np.array([x, y]) + way * long
+        end = np.array([xs[-1], ys[-1]])
         tip = np.maximum(tip, np.clip(1 - np.hypot(fx + x0 - end[0], fy + y0 - end[1]) / 13, 0, 1))
     mask = nd.gaussian_filter(np.pad(np.asarray(drawn) / 255., 40, mode="edge"), FINE * .55)[40:-40, 40:-40] > .5           # round corners between them
     return mask, tip

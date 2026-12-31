@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
+from app import engines
 from app.models import ModelFile, vision_for
 from app.own_voice import FOLDER, model_files
 from app.settings import Settings
@@ -30,11 +31,18 @@ def _folder_with(folder: Path, part: str) -> bool:
 
 
 def steps(settings: Settings, files: list[ModelFile], using: ModelFile | None, *, windows: bool, answering: bool = False,
-          exists: Callable[[Path], bool] = Path.is_file) -> list[dict]:
-    """id, title, words, link, where, done, needed. answering: a model somebody else started is there already."""
+          engine: engines.Engine | None = None, exists: Callable[[Path], bool] = Path.is_file) -> list[dict]:
+    """id, title, words, link, where, done, needed. answering: a model somebody else started is there already.
+    engine: the program that was chosen; one that cannot use the graphics card does not count."""
     exe, models, speech = server_file(settings.server_folder, windows), settings.models_folder, Path(settings.speech_folder)
     eyes = vision_for(using, files, settings.vision.get(using.path.name, "")) if using else None
-    out = [("server", "模型程序", f"下载 llama.cpp，解压后让 {exe.name} 在这个文件夹里", LLAMA, exe.parent, answering or exists(exe), True),
+    if windows:                              # one build per kind of graphics card, each in a folder of its own
+        card = engines.best_card()
+        program = ("server", "模型程序", engines.advice(card), engines.RELEASE, exe.parent / engines.wanted(card), 
+                   answering or bool(engines.found(exe.parent)) and (engine is None or engine.sees), True)
+    else:
+        program = ("server", "模型程序", f"下载 llama.cpp，解压后让 {exe.name} 在这个文件夹里", LLAMA, exe.parent, answering or exists(exe), True)
+    out = [program,
            ("model", "大模型", "下载一个 .gguf 模型文件。推荐 Muse-Glimmer-1.5-30B，约 15 GB，需要约 20 GB 显存", MODEL, models,
             answering or using is not None, True),
            ("eyes", "视觉文件", "同一个模型的 mmproj 文件。没有它也能聊天，但看不了图", EYES, models, eyes is not None, False)]

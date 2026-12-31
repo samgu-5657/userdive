@@ -84,6 +84,16 @@
 | Muse-Glimmer-1.5-30B（默认，约 17 GB） | 7/7，每句 0.8 秒 | 4/4，每次 6.4 秒 | 够用 |
 | Open-Skydive-Reflex-4B（约 4 GB） | 5/7，每句 0.2 秒 | 4/4，每次 1.4 秒 | 快，但听指令不够准 |
 
+### 显卡用哪个模型程序
+
+澪汐会认出你的显卡，并逐个问已经放好的 `llama-server` 能不能用它，然后自动选合适的那个；“指南”页会告诉你该下载哪个。几个版本可以同时放着，每个放在 `桌面\rocm` 下面自己的文件夹里，名字随意。
+
+| 显卡 | 下载哪个（[同一页](https://github.com/ggml-org/llama.cpp/releases/tag/b13662)） | 测过没有 |
+|---|---|---|
+| NVIDIA RTX 20 / GTX 16 系及更新 | `llama-b13662-bin-win-cuda-13.5-x64.zip` 和 `cudart-llama-bin-win-cuda-13.5-x64.zip`，解压到同一个文件夹 | **没有在 NVIDIA 显卡上测过** |
+| AMD | `llama-b13662-bin-win-rocm-10.0-x64.zip` | RX 7900 XT 上一直在用 |
+| 更老的 NVIDIA、Intel，或 ROCm 不支持的 AMD | `llama-b13662-bin-win-vulkan-x64.zip` | 只在 RX 7900 XT 上测过：看新图比 ROCm 慢，其他差不多 |
+
 程序不会自己下载模型。新模型能不能用，还要看你的 `llama-server` 版本认不认识它。
 
 ## 它能做什么

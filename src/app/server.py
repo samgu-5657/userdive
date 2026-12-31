@@ -21,14 +21,14 @@ CONTEXT = 4096
 PICTURE = 2116
 
 
-def command(exe: Path, model: ModelFile, vision: ModelFile | None, layers: int, port: int = PORT) -> list[str]:
+def command(exe: Path, model: ModelFile, vision: ModelFile | None, layers: int, port: int = PORT, device: str = "") -> list[str]:
     """A model with a table (Qwen4) reads it from the disk while it works; the rest of it takes little room beside its weights, so it
     gets more context and bigger bites. It also sees small pictures wrongly, up and down by half, with less than 1024 tokens."""
     table = model.kind in TABLE
     eyes = ["--mmproj", str(vision.path), "--image-max-tokens", str(PICTURE), *(["--image-min-tokens", "1024"] if table else [])] if vision else []
     return [str(exe), "-m", str(model.path), *eyes, "-ngl", str(layers), "-fa", "on", "--host", "127.0.0.1", "--port", str(port),
             "-c", str(4 * CONTEXT if table else CONTEXT), "-np", "1", "-ub", "512" if table else "128", "--reasoning", "off", "--fit", "off",
-            *(["-lm", "mmap", "-lzm", "on"] if table else ["-lm", "none"]),
+            *(["-lm", "mmap", "-lzm", "on"] if table else ["-lm", "none"]), *(["--device", device] if device else []),
             # measured 2026-12-30: a sentence is understood in 0.53 s instead of 0.67, the answers stay the same
             *(["--spec-type", "draft-mtp", "--spec-draft-n-max", "3"] if table and model.drafts else [])]
 
@@ -39,7 +39,7 @@ def what_went_wrong(log: str) -> str:
         return "显存不够。请关掉占显存的程序，或在模型页把“显卡层数”调小"
     if re.search(r"unknown model architecture|unsupported.*(architecture|projector)|unknown projector", log, re.I):
         return "这个 llama-server 版本还不认识这种模型，要换新版的 llama-server"
-    if re.search(r"unspecified launch failure|ROCm error|HIP error", log, re.I):
+    if re.search(r"unspecified launch failure|ROCm error|HIP error|CUDA error|DeviceLost", log, re.I):
         return "显卡报了计算错误。再试一次；如果又出现，请把显卡超频调回默认"
     if re.search(r"address already in use|couldn't bind|failed to bind", log, re.I):
         return f"端口 {PORT} 被别的程序占用了"
@@ -147,8 +147,9 @@ class ModelServer:
         except OSError:
             return what_went_wrong("")
 
-    def start(self, exe: Path, model: ModelFile, vision: ModelFile | None, layers: int) -> bool:
-        """Blocks until the model answers or has failed. A model started here before is ended first."""
+    def start(self, exe: Path, model: ModelFile, vision: ModelFile | None, layers: int, device: str = "") -> bool:
+        """Blocks until the model answers or has failed. A model started here before is ended first.
+        device: which graphics card, if the program sees several."""
         with self._lock:
             self.stop()
             if self._answers():
@@ -161,7 +162,7 @@ class ModelServer:
             self.state, self.message = "starting", ""
             self.log.parent.mkdir(parents=True, exist_ok=True)
             with open(self.log, "wb") as out:
-                p = self._process = self._popen(command(exe, model, vision, layers, self.port), cwd=str(exe.parent), stdin=subprocess.DEVNULL,
+                p = self._process = self._popen(command(exe, model, vision, layers, self.port, device), cwd=str(exe.parent), stdin=subprocess.DEVNULL,
                                                 stdout=out, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if sys.platform == "win32" and isinstance(p, subprocess.Popen):
                 self._job.add(p)

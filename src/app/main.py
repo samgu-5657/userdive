@@ -28,6 +28,7 @@ from agent.memory import Memory
 from . import settings as store
 from .check import try_out
 from .errors import ErrorLog
+from . import engines
 from .models import GB, ModelFile, card_memory, find_models, layers_that_fit, look_at, looking, memory_in_use, vision_for
 from .server import ModelServer
 from .session import CannotStart, Session
@@ -58,6 +59,7 @@ class Desk:
         self.server = server or ModelServer(store.ROOT / "logs" / "model_server.log")
         self.speaker = speaker or Speaker()
         self.card = card_memory() if card is None else card
+        self.engine: engines.Engine | None = None           # the program the model runs with, once somebody looked
         self.memory = Memory(memory_file, self.settings.remember)
         self._card_used = 0                  # by other programs, when the model was started last
         self.files: list[ModelFile] = []
@@ -156,10 +158,23 @@ class Desk:
         own = self.settings.layers.get(model.path.name)
         return eyes, layers_that_fit(model, eyes, self.card, self._card_used) if own is None else own, own is not None
 
+    def _engine(self) -> engines.Engine:
+        """The model program that works with this graphics card. Asks the programs, which takes about half a second each: not in the main thread."""
+        self.engine = engines.choose(Path(self.settings.server_folder), engines.best_card())
+        return self.engine
+
+    def _runs_on(self) -> str:
+        """The card and the program, for the user."""
+        card, e = engines.best_card(), self.engine
+        if e is None or not e.exe.is_file():
+            return ""
+        return f"\n显卡：{card.name if card else '没有认出来'}\n模型程序：{engines.NAMES[e.kind]} 版，{e.exe.parent}" + ("" if e.sees else "。用不了你的显卡，会非常慢")
+
     def refresh_models(self, then=lambda: None) -> None:
         folders, chosen = self.settings.model_folders(), self.settings.model
 
         def find():
+            self._engine()
             files = find_models(folders)
             if chosen and Path(chosen).is_file() and all(str(f.path) != chosen for f in files):
                 files.append(look_at(Path(chosen)))
@@ -182,7 +197,7 @@ class Desk:
             eyes, layers, by_hand = self._parts(now)
             most = now.blocks + 1
             hint = f"共 {most} 层，" + (f"自动算出放 {'全部' if layers >= most else layers}" if not by_hand else "这是你填的；清空再点应用就改回自动")
-            using = {"title": now.title, "detail": f"{now.path}\n视觉文件：{eyes.path if eyes else '没有，不能看图'}",
+            using = {"title": now.title, "detail": f"{now.path}\n视觉文件：{eyes.path if eyes else '没有，不能看图'}{self._runs_on()}",
                      "layers": str(min(layers, most)), "layers_hint": hint}
         self.home.show_models(rows, using, HOW.format(folder=self.settings.models_folder))
 
@@ -235,7 +250,13 @@ class Desk:
             return
         self._card_used = memory_in_use() if self.card else 0
         eyes, layers, _ = self._parts(model)
-        exe = Path(self.settings.server_folder) / "llama-server.exe"
+
+        def go() -> bool:
+            e = self._engine()
+            slow = engines.why_not(e, engines.best_card())
+            if slow:
+                self._later(lambda: self.home.write("bad", slow))
+            return self.server.start(e.exe, model, eyes, layers, **({"device": e.device} if e.device else {}))
 
         def after(result) -> None:
             if result is True:
@@ -244,7 +265,7 @@ class Desk:
             elif self.server.state == "failed":
                 self.errors.write("启动模型", f"{model.path.name}，{layers} 层：{self.server.message}（详细信息在 model_server.log）")
                 self.home.write("bad", f"模型没有启动：{self.server.message}")
-        self._slow(f"正在启动模型 {model.title}，约需十几秒到一分钟", lambda: self.server.start(exe, model, eyes, layers), after)
+        self._slow(f"正在启动模型 {model.title}，约需十几秒到一分钟", go, after)
 
     def _restart(self) -> None:
         """After another model or another number of layers was chosen: only if a model is running."""

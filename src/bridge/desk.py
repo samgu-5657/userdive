@@ -26,8 +26,8 @@ CHANGEABLE = ("start_model", "strip", "ball", "speak", "speak_rate", "voice", "r
 class Server(ModelServer):
     """The model server has no .exe at the end of its name outside Windows."""
 
-    def start(self, exe: Path, *a: Any) -> bool:
-        return super().start(ready.server_file(str(exe.parent), sys.platform == "win32"), *a)
+    def start(self, exe: Path, *a: Any, **more: Any) -> bool:
+        return super().start(ready.server_file(str(exe.parent), sys.platform == "win32"), *a, **more)
 
 
 class NoServer(ModelServer):
@@ -36,7 +36,7 @@ class NoServer(ModelServer):
     def look(self) -> str:
         return self.state
 
-    def start(self, *a: Any) -> bool:
+    def start(self, *a: Any, **more: Any) -> bool:
         self.state, self.message = "failed", "试运行时不启动模型"
         return False
 
@@ -241,7 +241,7 @@ class RemoteDesk(main.Desk):
 
     def show_guide(self) -> None:
         self.wire.tell("guide", steps=ready.steps(self.settings, self.files, self.using, windows=sys.platform == "win32" and self.can_act,
-                                                  answering=self.server.state == "foreign"))
+                                                  answering=self.server.state == "foreign", engine=self.engine))
 
     def _show_state(self) -> None:
         super()._show_state()

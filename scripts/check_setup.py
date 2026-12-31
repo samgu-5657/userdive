@@ -313,9 +313,11 @@ def run_checks(
                 )
 
     # 3. llama-server.exe inside rocm folder.
-    llama_server = rocm_dir / "llama-server.exe"
+    llama_server = rocm_dir / "llama-server.exe"        # or in a folder of its own, one per kind of graphics card
+    if not llama_server.exists():
+        llama_server = next(iter(sorted(rocm_dir.glob("*/llama-server.exe"))), llama_server)
     llama_fix = (
-        f"请到 {URL_LLAMA_CPP} 下载带 ROCm、支持 AMD 显卡的 Windows 版本，"
+        f"请到 {URL_LLAMA_CPP} 下载适合你显卡的 Windows 版本（NVIDIA 用 CUDA，AMD 用 ROCm，其他用 Vulkan），"
         f"解压后确保存在：{llama_server}"
     )
     if not llama_server.exists():

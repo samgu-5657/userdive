@@ -11,14 +11,14 @@
 | 项目 | 要求 |
 |---|---|
 | 系统 | **Windows 11（64 位）** |
-| 显卡 | **20 GB 显存的 AMD 显卡**（配合 ROCm 版 `llama-server`） |
+| 显卡 | 测过的是 **20 GB 显存的 AMD 显卡**；NVIDIA 和其他显卡会自动选对应的模型程序，但还没有实测 |
 | 磁盘空间 | 约 **25 GB** 可用空间 |
 | Python | **Python 3.12**（需自己从官网安装） |
 | 麦克风 | 只在用“语音模式”时需要 |
 
 - 本项目**只在一台 AMD RX 7900 XT（20 GB 显存）、单显示器 2560×1440、100% 缩放的 Windows 11 电脑上测过**。
 - 其他型号 AMD 显卡、低于 20 GB 显存、多显示器、非 100% 缩放：**未测**。
-- NVIDIA 显卡：本项目默认方案面向 AMD ROCm，**未测**。
+- NVIDIA 显卡：会自动选 CUDA 版，**没有在 NVIDIA 显卡上测过**。
 
 ---
 
@@ -55,7 +55,7 @@
 
 | 文件 / 文件夹 | 大小 | 放哪里 | 下载地址 |
 |---|---|---|---|
-| `llama-server.exe`（带 ROCm、支持 AMD 显卡的 Windows 版） | 视版本而定 | `桌面\rocm\llama-server.exe` | [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases) |
+| `llama-server.exe`（按显卡选：NVIDIA 用 CUDA，AMD 用 ROCm，其他用 Vulkan，见 [README](../README.md#显卡用哪个模型程序)） | 视版本而定 | `桌面\rocm\` 或它下面单独的文件夹 | [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases) |
 | `Muse-Glimmer-1.5-30B-NVFP4.gguf` | 16358746144 字节（约 15.2 GB） | `桌面\Muse-Glimmer-1.5-30B-NVFP4.gguf` | [unsloth/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF) |
 | `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | 1664293760 字节（约 1.5 GB） | `桌面\rocm\mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | [meta-models/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) |
 | `sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05\`（解压后的文件夹） | 134 MB（压缩包） | `桌面\rocm\speech\` 里面 | [sherpa-onnx asr-models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) |

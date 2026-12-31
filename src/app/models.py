@@ -8,6 +8,7 @@ from pathlib import Path
 
 from locator import VisionOptions
 
+from .engines import best_card
 from .gguf import NotGguf, read_header
 
 GB = 1024 ** 3
@@ -89,20 +90,9 @@ def vision_for(model: ModelFile, files: list[ModelFile], chosen: str = "") -> Mo
 
 
 def card_memory() -> int:
-    """Memory of the best graphics card in bytes, as Windows knows it; 0 if unknown. Built-in graphics do not count."""
-    if sys.platform != "win32":
-        return 0
-    import winreg
-    base, best = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}", 0
-    for i in range(16):
-        try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{base}\{i:04d}") as key:
-                name, size = winreg.QueryValueEx(key, "DriverDesc")[0], winreg.QueryValueEx(key, "HardwareInformation.qwMemorySize")[0]
-        except OSError:
-            continue
-        if "intel" not in name.lower() and isinstance(size, int):
-            best = max(best, size)
-    return best
+    """Memory of the best graphics card in bytes; 0 if there is none with memory of its own, or if it is unknown."""
+    card = best_card()
+    return 0 if card is None or card.built_in else card.memory
 
 
 def memory_in_use() -> int:

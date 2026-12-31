@@ -32,10 +32,11 @@ class Root(Widget):
 
 
 class Server:
-    def __init__(self): self.state, self.message, self.started = "off", "", []
+    def __init__(self): self.state, self.message, self.started, self.programs = "off", "", [], []
     def look(self): return self.state
 
-    def start(self, exe, model, eyes, layers):
+    def start(self, exe, model, eyes, layers, device=""):
+        self.programs.append((exe, device))
         self.started.append((model.title, eyes and eyes.title, layers))
         self.state = "ready"
         return True
@@ -78,7 +79,7 @@ def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "look_at", lambda p: next(f for f in FILES if f.path == p))
     Session.made = []
     file = tmp_path / "local.json"
-    save(Settings(start_model=False), file)
+    save(Settings(start_model=False, server_folder=str(tmp_path / "rocm")), file)          # never the programs of this computer
     d = main.Desk(Root(), file=file, server=Server(), make_session=Session, speaker=Voice(), card=0, diary=tmp_path / "logs" / "d.jsonl", memory_file=tmp_path / "memory.json")
 
     def until(check):
@@ -115,6 +116,24 @@ def test_choosing_a_way_starts_the_model_then_the_session(desk):
     desk.until(lambda: desk.session and desk.session is not first)
     desk.until(lambda: first.closed)
     assert desk.session.live is False and desk.ball is None and len(desk.server.started) == 1
+
+
+def test_the_program_that_fits_the_card_is_started(desk, monkeypatch):
+    engines, card = main.engines, main.engines.Card("NVIDIA GeForce RTX 4090", "nvidia", 24 << 30)
+    monkeypatch.setattr(engines, "best_card", lambda: card)
+    exe = main.Path(desk.settings.server_folder) / "cuda" / "llama-server.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"")
+    monkeypatch.setattr(engines, "choose", lambda folder, c: engines.Engine(exe, "cuda", "CUDA0"))
+    desk.choose("type")
+    desk.until(lambda: desk.session)
+    assert desk.server.programs == [(exe, "CUDA0")]
+    assert "RTX 4090" in desk._runs_on() and "CUDA" in desk._runs_on()
+    desk.server.stop()
+    monkeypatch.setattr(engines, "choose", lambda folder, c: engines.Engine(exe, "rocm", sees=False))
+    desk.start_model()
+    desk.until(lambda: len(desk.server.programs) == 2 and not desk._busy)
+    assert desk.server.programs[1] == (exe, "") and "会非常慢" in desk._runs_on()
 
 
 def test_changing_the_model_restarts_it_and_comes_back(desk):

@@ -25,6 +25,11 @@ def test_results_are_counted_and_advertisements_are_not():
     assert not [x for x in lines if "详细信息" in x or "该广告" in x] and len([x for x in lines if "图片" in x]) == 1        # noise and frames are left out
 
 
+def test_a_label_on_one_advertisement_says_nothing_about_the_others():
+    """Found on 2026-12-30: everything after the word "广告" was called an advertisement, and the model did not dare to press the result."""
+    assert [x.split(" ", 2)[2] for x in told("labels") if "(ad)" in x] == ["降噪耳机清仓，最后一天 (ad)", "耳机批发 (ad)"]
+
+
 def test_the_same_button_says_what_it_belongs_to():
     assert [x.split("(of: ")[1] for x in told("phones") if "购买" in x] == ["Nova 18 Pro · 钛金属，强得很。)", "Nova 18 · 色彩鲜明。)", "Nova Air · 薄到不可思议。)"]
     assert [x.split("(of: ")[1] for x in told("files") if "删除" in x] == ["report.pdf)", "photo.zip)", "setup.exe)"]

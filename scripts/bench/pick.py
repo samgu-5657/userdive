@@ -31,6 +31,9 @@ PAGES = {
         (L, "首页"), (T, "PHYSICS 1251"), (T, "Mechanics"), (L, "打开"), (T, "MATH 2153"), (T, "Calculus III"), (L, "打开"), (T, "CSE 2221"), (T, "Software I"), (L, "打开"), (L, "日历")]),
     "files": ("下载记录", [
         (T, "report.pdf"), (B, "打开", 2), (B, "删除", 3), (T, "photo.zip"), (B, "打开", 2), (B, "删除", 3), (T, "setup.exe"), (B, "打开", 2), (B, "删除", 3), (B, "全部清除")]),
+    "labels": ("降噪耳机 - 小搜", [
+        (B, "搜索一下"), (F, "搜索"), (T, "广告"), (L, "降噪耳机清仓，最后一天"), (T, "全场一折，手慢无"), (L, "2026 降噪耳机横评：23 款实测"), (T, "文末有推荐"), (L, "降噪耳机是什么原理？"),
+        (T, "广告"), (L, "耳机批发"), (L, "哪款耳机适合跑步")]),
     "english": ("Example Quantum", [
         (L, "Products"), (L, "Solutions"), (B, "Accept all"), (B, "Manage cookies"), (T, "Quantum safe"), (L, "Take your first quantum safe step"), (T, "Consulting"),
         (L, "Learn more"), (T, "Research"), (L, "Learn more"), (T, "Careers"), (L, "Learn more")]),
@@ -45,7 +48,7 @@ CASES = [
     ("courses", "打开物理课", "物理课", "打开", "PHYSICS"), ("courses", "打开 Felix 1251", "Felix 1251", "打开", "PHYSICS"), ("courses", "点开微积分", "微积分", "打开", "MATH"),
     ("files", "删掉那个压缩包", "压缩包的删除", "删除", "photo.zip"), ("files", "打开那个 PDF", "PDF", "打开", "report.pdf"),
     ("english", "Click on take your first quantum save step", "take your first quantum save step", "Take your", ""), ("english", "点 research 下面的 learn more", "research 下面的 learn more", "Learn more", "Research"),
-    ("english", "全部接受", "全部接受", "Accept all", ""),
+    ("labels", "点开那篇横评", "横评", "2026 降噪", ""), ("english", "全部接受", "全部接受", "Accept all", ""),
 ]
 
 

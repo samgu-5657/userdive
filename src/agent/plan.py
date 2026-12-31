@@ -29,6 +29,7 @@ REQUIRED = {"open_app": "app", "open_url": "url", "search": "text", "copy_text":
 FIRST = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
          "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "settings": "text", "remind": "when", "screenshot": "file", "play": "text", "delete": "target", "send": "recipient",
          "pay": "recipient"}
+SECOND = {"type_text": "target", "send": "text"}          # only where it can mean nothing else
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
 SOUNDS = {"up": "调高音量", "down": "调低音量", "mute": "静音或取消静音", "play": "播放或暂停", "next": "下一首", "previous": "上一首"}
@@ -196,9 +197,10 @@ def _long(step):
         return step
     more = step[-1] if isinstance(step[-1], dict) else {}
     values = step[1:-1] if isinstance(step[-1], dict) else step[1:]
-    if len(values) > 1 or (values and FIRST[step[0]] in more):
+    names = [n for n in (FIRST[step[0]], SECOND.get(step[0])) if n]           # the second slot is sometimes written without its name
+    if len(values) > len(names) or any(n in more for n in names[:len(values)]):
         return None
-    return {"intent": step[0], "slots": {**({FIRST[step[0]]: values[0]} if values else {}), **more}}
+    return {"intent": step[0], "slots": {**dict(zip(names, values)), **more}}
 
 
 def parse_plan(raw: str) -> Plan:

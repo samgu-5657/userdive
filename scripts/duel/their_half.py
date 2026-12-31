@@ -1,5 +1,5 @@
 """OpenHands' half: its own engine and its own browser (without a window), with the model that answers on 127.0.0.1:8080. It gets the
-browser tools only, no shell and no files. Run it in OpenHands' environment (uv run --with openhands-sdk==1.44.0 --with openhands-tools==1.44.0 --with 'mcp<2'). Nothing on the desktop is touched."""
+browser tools only, no shell and no files. Run it in OpenHands' environment (uv run --with openhands-sdk==1.44.0 --with openhands-tools==1.44.0). Nothing on the desktop is touched."""
 from __future__ import annotations
 
 import argparse
@@ -10,7 +10,9 @@ import tempfile
 import time
 from pathlib import Path
 
-os.environ.update({"OPENHANDS_SUPPRESS_BANNER": "1", "DO_NOT_TRACK": "1", "ANONYMIZED_TELEMETRY": "false", "LITELLM_LOCAL_MODEL_COST_MAP": "True",
+os.environ.update({"OPENHANDS_SUPPRESS_BANNER": "1", "DO_NOT_TRACK": "1", "ANONYMIZED_TELEMETRY": "false",
+                   "BROWSER_USE_DISABLE_EXTENSIONS": "1",      # else it fetches four browser extensions from the internet at its first start
+                   "LITELLM_LOCAL_MODEL_COST_MAP": "True",
                    "OPENAI_API_KEY": "local", "NO_PROXY": "127.0.0.1,localhost"})
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -35,7 +37,10 @@ def main() -> int:
     from openhands.sdk import LLM, Agent, Conversation, Tool
     from openhands.sdk.tool import register_tool
     from openhands.tools.browser_use import BrowserToolSet
-    pass
+    # browser-use 0.11 offers its browser to others through MCP in a way that mcp 2 no longer knows, and falls over at the start. OpenHands
+    # calls the browser directly and never uses that offer, so leaving it out changes nothing about how it works.
+    from browser_use.mcp.server import BrowserUseServer
+    BrowserUseServer._setup_handlers = lambda self: None
     how = {"enable_thinking": False} if a.think == "off" else {"enable_thinking": True, "reasoning_effort": a.think}
     rows = []
     with Site() as web, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

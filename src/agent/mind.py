@@ -36,6 +36,7 @@ MONEY = re.compile(r"付款|支付|付钱|转账|汇款|充值|结账|买单|下
 # Said about a page, never what somebody looks for on it. Left out of the list.
 NOISE = re.compile(r"关于这条结果的详细信息|为什么会显示该广告？?|翻译此页|跳到主要内容|无障碍功能(?:帮助|反馈)|about this result|why this ad\??|translate this page|skip to main content|accessibility (?:help|links|feedback)", re.I)
 AD_BEGINS = re.compile(r"(?:赞助商?|赞助内容|广告|推广|sponsored|ads?)(?:搜索)?(?:结果|内容|results?)?\W*", re.I)
+AD_LABEL = re.compile(r"(?:赞助商?|广告|推广|sponsored|ads?)\W*", re.I)          # stands on one result, not over a part of the page
 AD_ENDS = re.compile(r"隐藏赞助商.*|网页搜索结果|搜索结果|网络结果|找到约.*|约 ?[\d,]+ ?(?:条|个).*|web results|search results|about [\d,]+ results.*|hide sponsored.*", re.I)
 ADDRESS = re.compile(r"https?://| › ", re.I)               # a link that also shows where it leads: a search result
 SAME_AGAIN = re.compile(r"(?:进一步)?了解(?:更多|详情)?|查看(?:更多|详情|全部)?|更多|详情|购买|选购|立即购买|加入购物车|下载|打开|编辑|删除|播放|learn more|buy|shop(?: now)?|more|details|view|download|open|edit|play|add to (?:cart|bag)", re.I)
@@ -160,14 +161,17 @@ def controls(elements: list[dict], window: list[int] | None = None) -> list[Cont
 def _placed(items: list[Control]) -> list[Control]:
     """Says what the names alone do not: which search result it is, what is an advertisement, and what the third "Buy" on the page
     belongs to. Without it the model can only guess."""
-    notes, results, ad = {}, [], False
+    notes, results, ad, one = {}, [], False, False
     for i, c in enumerate(items):
-        if AD_BEGINS.fullmatch(c.name):
+        if AD_LABEL.fullmatch(c.name):
+            one = True
+        elif AD_BEGINS.fullmatch(c.name):
             ad = True
         elif AD_ENDS.fullmatch(c.name):
             ad = False
-        elif c.kind == "Hyperlink" and (ad or re.search(r"赞助内容|\bsponsored\b", c.name, re.I)):
+        elif c.kind == "Hyperlink" and (ad or one or re.search(r"赞助内容|\bsponsored\b", c.name, re.I)):
             notes[i] = "ad"
+            one = False
             ad = ad and not ADDRESS.search(c.name)          # an ad without an end: the links after the next address count again
         elif c.kind == "Hyperlink" and ADDRESS.search(c.name):
             results.append(i)

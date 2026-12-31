@@ -72,3 +72,12 @@ def test_a_second_look_only_if_there_is_something_to_find(text, first, more):
 
 def test_one_wish_or_more():
     assert one_wish("打开记事本看看") and not one_wish("打开记事本写一句话")
+
+
+def test_a_second_slot_without_its_name_is_understood():
+    from agent.plan import PlanError, parse_plan
+    s = parse_plan('{"steps":[["type_text","昨晚球赛","搜索框"],["press","enter"],["send","小王","你好"]]}').steps
+    assert s[0].slots == {"text": "昨晚球赛", "target": "搜索框"} and s[2].slots == {"recipient": "小王", "text": "你好"}
+    for bad in ('[["press","enter","x"]]', '[["type_text","a","b","c"]]', '[["type_text","a","b",{"target":"c"}]]'):
+        with pytest.raises(PlanError):
+            parse_plan('{"steps":' + bad + "}")

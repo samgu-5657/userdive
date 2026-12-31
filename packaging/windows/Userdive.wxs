@@ -6,7 +6,8 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="已经装了更新的版本。要换回旧版，请先卸载现在的。" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/samgu-5657/userdive" />
+    <Property Id="ARPURLINFOABOUT" Value="https://samgu-5657.github.io/userdive/" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/samgu-5657/userdive" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <?ifdef Icon ?>
     <Icon Id="Lingxi.ico" SourceFile="$(Icon)" />

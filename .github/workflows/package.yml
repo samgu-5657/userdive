@@ -68,6 +68,7 @@ jobs:
           - { target: osx-x64, os: macos-15-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    continue-on-error: ${{ matrix.target == 'osx-x64' }}       # not released at the moment (release.yml), so it holds nothing up
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6

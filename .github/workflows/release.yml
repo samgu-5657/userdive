@@ -42,7 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          rm -f files/*-macos-x64.dmg                              # the owner's wish: no package for Macs with Intel for now
           (cd files && sha256sum Lingxi-* | tee SHA256SUMS.txt)
-          [ "$(ls files/Lingxi-* | wc -l)" = 4 ] || { echo "::error::four files were expected"; exit 1; }
-          python packaging/changelog.py notes "${GITHUB_REF_NAME#v}" > notes.md
+          [ "$(ls files/Lingxi-* | wc -l)" = 3 ] || { echo "::error::three files were expected"; exit 1; }
+          printf '**[澪汐的官网：先在网页里玩一下](https://samgu-5657.github.io/userdive/)**\n\n' > notes.md
+          python packaging/changelog.py notes "${GITHUB_REF_NAME#v}" >> notes.md
           gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "澪汐 ${GITHUB_REF_NAME#v}" --notes-file notes.md

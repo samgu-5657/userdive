@@ -39,19 +39,31 @@
       </Border>
 
       <Border Classes="card" IsVisible="{Binding HasCard}">
-        <StackPanel Spacing="8">
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Right" Classes="head" FontSize="20" Text="{Binding CardMemory, StringFormat='显存 {0}'}"
-                       IsVisible="{Binding CardMemory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock Classes="head" Text="{Binding CardName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          </DockPanel>
-          <ProgressBar Value="{Binding CardUsed}" Height="10" MinHeight="10" CornerRadius="5" AutomationProperties.Name="已用的显存"
-                       IsVisible="{Binding CardMemory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Right" Classes="soft" Text="{Binding CardProgram}" />
-            <TextBlock Text="{Binding CardWords}" FontSize="13" VerticalAlignment="Center" />
-          </DockPanel>
-        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+          <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource Accent}" VerticalAlignment="Top">
+            <c:Icon Kind="cube" Size="22" TextElement.Foreground="{DynamicResource OnAccent}" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="9">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Classes="head" FontSize="20" Text="{Binding CardMemory, StringFormat='共 {0} 显存'}" VerticalAlignment="Center" Margin="12,0,0,0"
+                         IsVisible="{Binding CardMemory, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <StackPanel>
+                <TextBlock Classes="soft" FontSize="12" Text="你的显卡" />
+                <TextBlock Classes="head" Text="{Binding CardName}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DockPanel>
+            <ProgressBar Value="{Binding CardUsed}" Height="12" MinHeight="12" CornerRadius="6" AutomationProperties.Name="已用的显存" IsVisible="{Binding IsCardMeasured}" />
+            <WrapPanel ItemSpacing="18" LineSpacing="4">
+              <TextBlock Text="{Binding CardWords}" FontSize="14" FontWeight="SemiBold" IsVisible="{Binding CardWords, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Classes="soft" Text="所有程序加起来，澪汐的模型也算在内" IsVisible="{Binding IsCardMeasured}" />
+              <TextBlock Classes="soft" Text="{Binding CardProgram}" />
+            </WrapPanel>
+            <DockPanel IsVisible="{Binding CardAdvice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <Button DockPanel.Dock="Right" Classes="b small" Content="下载地址" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}" Margin="12,0,0,0" />
+              <TextBlock Text="{Binding CardAdvice}" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+          </StackPanel>
+        </Grid>
       </Border>
 
       <DockPanel Margin="0,6,0,0">

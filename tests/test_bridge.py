@@ -328,7 +328,8 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
     assert [x["id"] for x in bridge.ready.steps(s, [], None, windows=False)] == ["server", "model", "eyes"]
 
 
-def test_the_guide_names_every_file_on_hugging_face(bridge, tmp_path):
+def test_the_guide_names_every_file_on_hugging_face(bridge, tmp_path, monkeypatch):
+    monkeypatch.setattr(bridge.ready.engines, "best_card", lambda: bridge.ready.engines.Card("RX 7900 XT", "amd", 20 << 30))
     from app.own_voice import CODEC, TALKER
     from app.settings import Settings
     s = Settings(server_folder=str(tmp_path), speech_folder=str(tmp_path / "speech"))
@@ -338,9 +339,12 @@ def test_the_guide_names_every_file_on_hugging_face(bridge, tmp_path):
         for f in steps[name]["files"]:
             assert f["link"].startswith("https://huggingface.co/") and f"/{f['name']}?" in f["link"] and f["size"].endswith(" GB")
     assert [f["name"] for f in steps["voice"]["files"]] == [TALKER, CODEC]
-    first, table = steps["model"]["files"][1:]
+    first, table = steps["model"]["files"]
     assert first["name"].replace("00001-of", "00002-of") in table["note"]          # only under this name is it found as the second part
-    assert not steps["server"]["files"]
+    assert "20 GB" in steps["model"]["words"] and not steps["server"]["files"]
+    monkeypatch.setattr(bridge.ready.engines, "best_card", lambda: None)              # not recognised: one for each size of memory
+    steps = {x["id"]: x for x in bridge.ready.steps(s, [], None, windows=False)}
+    assert sum(f["of"].startswith("显存") for f in steps["model"]["files"]) == 3 and len(steps["eyes"]["files"]) == 2
 
 
 def test_the_models_of_the_package_need_no_download(bridge, tmp_path, monkeypatch):

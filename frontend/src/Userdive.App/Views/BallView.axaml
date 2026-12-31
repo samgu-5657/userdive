@@ -42,9 +42,10 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <!-- three buttons are higher than she is in the smaller sizes: then they shrink with her -->
+    <!-- three buttons are higher than she is in the smaller sizes: then they shrink with her. The margin is for the moment
+         in which they come out a little too big -->
     <Viewbox x:Name="TheSide" DockPanel.Dock="Right" Width="32" StretchDirection="DownOnly" VerticalAlignment="Center">
-    <StackPanel Spacing="4" Width="32">
+    <StackPanel Spacing="4" Width="32" Margin="0,2">
     <!-- the microphone: to be seen as long as it is on, so that it can always be switched off -->
     <StackPanel x:Name="TheVoice" Classes="extras">
       <Button x:Name="Voice" Classes="b dot" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding SwitchVoiceCommand}" ToolTip.Tip="{Binding VoiceWord}"

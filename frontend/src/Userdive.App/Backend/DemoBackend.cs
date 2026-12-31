@@ -44,15 +44,15 @@ public sealed class DemoBackend : IBackend
              "choices":{"engine":["谷歌","必应","百度"],"ball":["小","中","大"],"speak_rate":["慢","正常","快"],"voice":["澪汐","慧慧"]}}
             """);
         Say(_full
-            ? """{"event":"model","state":"ready","name":"Muse-Glimmer-1.5-30B","message":""}"""
+            ? """{"event":"model","state":"ready","name":"Qwen4-35B-A3B","message":""}"""
             : """{"event":"model","state":"off","name":"没有模型","message":""}""");
         Say("""
             {"event":"models","how":"换模型只要三步：\n1. 下载 .gguf 模型文件，要能看图的话再下载配套的 mmproj 文件。\n2. 点“打开模型文件夹”，把文件放进去。\n3. 点“刷新”，再点那个模型后面的“使用”。",
-             "using":{"title":"Muse-Glimmer-1.5-30B","detail":"桌面\\rocm\\models\\Muse-Glimmer-1.5-30B-NVFP4.gguf\n视觉文件：mmproj-Muse-Glimmer-1.5-30B-INT4.gguf","layers":"50","layers_hint":"共 53 层，自动算出放 50"},
-             "rows":[{"title":"Muse-Glimmer-1.5-30B","detail":"15.2 GB   能看图","path":"a","using":true,"usable":true},
+             "using":{"title":"Qwen4-35B-A3B","detail":"桌面\\rocm\\models\\Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf\n视觉文件：mmproj-Qwen4-35B-A3B-BF16.gguf","layers":"42","layers_hint":"共 42 层，自动算出放 全部"},
+             "rows":[{"title":"Qwen4-35B-A3B","detail":"35.7 GB   能看图","path":"a","using":true,"usable":true},
                      {"title":"Open-Skydive-Reflex-4B","detail":"4.1 GB   能看图","path":"b","using":false,"usable":true}]}
             """);
-        Say("""{"event":"card","name":"AMD Radeon RX 7900 XT","memory":"19.9 GB","part":95,"words":"已用 18.9 GB，还剩 1.0 GB","program":"模型程序：ROCm 版"}""");
+        Say("""{"event":"card","name":"AMD Radeon RX 7900 XT","memory":"19.9 GB","part":89,"words":"已用 17.7 GB，还剩 2.2 GB","program":"模型程序：ROCm 版","advice":"你正在用的 Qwen4-35B Q3_K 就是适合这张显卡的，不用换"}""");
         Say("""
             {"event":"speech","folder":"桌面\\rocm\\speech","line":"",
              "using":{"title":"X-ASR","detail":"没有载入，不占内存。打开语音时才载入。在处理器上运行，不占显存","stop":"停止词模型：5 MB，专门听“停止”，固定不换"},
@@ -63,10 +63,10 @@ public sealed class DemoBackend : IBackend
         Say($$"""
             {"event":"guide","steps":[
              {"id":"server","title":"模型程序","words":"下载 llama.cpp，解压后让 llama-server.exe 在这个文件夹里","link":"https://github.com/ggml-org/llama.cpp/releases","where":"桌面\\rocm","done":true,"needed":true},
-             {"id":"model","title":"大模型","words":"在 Hugging Face 上免费下载，不用注册。选一个就行，都需要约 20 GB 显存","link":"https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF","where":"桌面\\rocm\\models","done":{{done}},"needed":true,
-              "files":[{"of": "推荐：Muse-Glimmer-1.5-30B", "name": "Muse-Glimmer-1.5-30B-NVFP4.gguf", "size": "16.4 GB", "link": "https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-NVFP4.gguf?download=true", "note": ""}, {"of": "或者：Qwen4-35B，回答更快，两个文件都要", "name": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf", "size": "16.6 GB", "link": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf?download=true", "note": ""}, {"of": "", "name": "Qwen4-35B-A3B-ngram-Q8_0.gguf", "size": "21.8 GB", "link": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true", "note": "下载后改名为 Qwen4-35B-A3B-GSQ-RCO-Q3_K-00002-of-00002.gguf，和上面那个放在一起"}]},
-             {"id":"eyes","title":"视觉文件","words":"也在 Hugging Face 上，要和大模型配套。没有它也能聊天，但看不了图","link":"https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF","where":"桌面\\rocm\\models","done":{{done}},"needed":false,
-              "files":[{"of": "用 Muse 就下这个", "name": "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf", "size": "1.7 GB", "link": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf?download=true", "note": ""}, {"of": "用 Qwen4 就下这个", "name": "mmproj-Qwen4-35B-A3B-BF16.gguf", "size": "0.9 GB", "link": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true", "note": ""}]},
+             {"id":"model","title":"大模型","words":"你的显卡有 20 GB 显存，推荐 Qwen4-35B Q3_K：模型 38.4 GB（其中 21.8 GB 留在硬盘上，不占显存），看图再加 0.9 GB。在 20 GB 的显卡上测过。在 Hugging Face 上免费下载，不用注册","link":"https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF","where":"桌面\\rocm\\models","done":{{done}},"needed":true,
+              "files":[{"of": "Qwen4-35B Q3_K，两个文件都要", "name": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf", "size": "16.6 GB", "link": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf?download=true", "note": ""}, {"of": "", "name": "Qwen4-35B-A3B-ngram-Q8_0.gguf", "size": "21.8 GB", "link": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true", "note": "下载后改名为 Qwen4-35B-A3B-GSQ-RCO-Q3_K-00002-of-00002.gguf，和上面那个放在一起"}]},
+             {"id":"eyes","title":"视觉文件","words":"也在 Hugging Face 上，要和大模型配套。没有它也能聊天，但看不了图","link":"https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF","where":"桌面\\rocm\\models","done":{{done}},"needed":false,
+              "files":[{"of": "配 Qwen4-35B Q3_K", "name": "mmproj-Qwen4-35B-A3B-BF16.gguf", "size": "0.9 GB", "link": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true", "note": ""}]},
              {"id":"speech","title":"听写模型","words":"想用说的才需要。解压后把整个文件夹放进去","link":"https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models","where":"桌面\\rocm\\speech","done":{{done}},"needed":false},
              {"id":"stop","title":"停止词模型","words":"听见“停止”就停下。也要解压整个文件夹","link":"https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models","where":"桌面\\rocm\\speech","done":{{done}},"needed":false}]}
             """);
@@ -156,7 +156,7 @@ public sealed class DemoBackend : IBackend
         State();
     }
 
-    private void Model(string state) => Say($$"""{"event":"model","state":"{{state}}","name":"Muse-Glimmer-1.5-30B","message":""}""");
+    private void Model(string state) => Say($$"""{"event":"model","state":"{{state}}","name":"Qwen4-35B-A3B","message":""}""");
 
     private void Awake()
     {

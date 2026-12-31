@@ -51,7 +51,7 @@ src/bridge/                 Python 这一侧的桥
 | `write` | `kind`（you / result / hint / bad）、`text` |
 | `state`、`face` | 方式、状态文字、麦克风、忙不忙；澪汐的样子 |
 | `model`、`models`、`model_line` | 模型状态；文件列表；“试一试”的一行结果 |
-| `card` | 显卡：`name`、`memory`（总显存）、`part`（所有程序一共用了百分之几）、`words`（已用和还剩）、`program`（用哪个模型程序）。约两秒看一次，变了才发 |
+| `card` | 显卡：`name`、`memory`（总显存）、`part`（所有程序一共用了百分之几）、`words`（已用和还剩）、`program`（用哪个模型程序）、`advice`（按显存推荐哪个模型、多大，见 `app/advice.py`）。约两秒看一次，变了才发 |
 | `loading` | 模型载入了多少，`part` 从 0 到 1，按读过的文件大小量出来 |
 | `doing` | 正在做哪一步 `text`、已经几秒 `seconds`；没有在做事时是空的 |
 | `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |

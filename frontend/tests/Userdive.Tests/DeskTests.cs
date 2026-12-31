@@ -100,6 +100,25 @@ public class DeskTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_model_page_says_which_card_there_is_and_how_much_of_it_is_used()
+    {
+        var (desk, back) = New();
+        var window = new Window { Width = 1000, Height = 800, DataContext = desk, Content = new ModelsPage() };
+        window.Show();
+        bool Sees(string text) { window.UpdateLayout(); return window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text); }
+        bool Measured() => window.GetVisualDescendants().OfType<ProgressBar>().Any(b => Avalonia.Automation.AutomationProperties.GetName(b) == "已用的显存" && b.IsEffectivelyVisible);
+        Assert.False(Sees("你的显卡"));                                          // not recognised: no box
+        back.Say("""{"event":"card","name":"RX 7900 XT","memory":"19.9 GB","part":95,"words":"已用 18.9 GB，还剩 1.0 GB","program":"模型程序：ROCm 版","advice":"推荐 A：模型 3.0 GB"}""");
+        Assert.True(Sees("推荐 A：模型 3.0 GB") && Sees("RX 7900 XT") && Sees("共 19.9 GB 显存") && Sees("已用 18.9 GB，还剩 1.0 GB") && Measured());
+        Assert.Equal(95, desk.CardUsed);
+        back.Say("""{"event":"card","name":"RX 7900 XT","memory":"19.9 GB","part":0,"words":"","program":""}""");
+        Assert.True(Sees("共 19.9 GB 显存") && !Measured());                      // the size is known, the use is not
+        back.Say("""{"event":"card","name":"UHD 630","memory":"","part":0,"words":"没有自己的显存","program":""}""");
+        Assert.True(Sees("UHD 630") && Sees("没有自己的显存") && !Measured());
+        window.Close();
+    }
+
     [Fact]
     public void Strange_events_change_nothing()
     {

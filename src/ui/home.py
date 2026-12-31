@@ -346,6 +346,9 @@ class Home:
         if path:
             self.desk.use_file(path)
 
+    def show_card(self, **_card: object) -> None:
+        """This window says it in the lines about the model in use: see runs_on in show_models."""
+
     def show_models(self, rows: list[dict], using: dict | None, how: str) -> None:
         """rows: title, detail, path, using, usable"""
         for child in self.list.winfo_children():

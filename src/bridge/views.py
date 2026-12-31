@@ -98,7 +98,7 @@ class Home:
         self.wire.tell("models", rows=rows, using=using, how=how)
 
     def show_card(self, **card: Any) -> None:
-        """name, memory, part (0 to 100), words, program"""
+        """name, memory, part (0 to 100), words, program, advice"""
         self.wire.tell("card", **card)
 
     def show_speech(self, rows: list[dict], using: dict | None, folder: str, line: str) -> None:

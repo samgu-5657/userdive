@@ -63,7 +63,10 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string CardMemory { get; set; } = "";
     [ObservableProperty] public partial string CardWords { get; set; } = "";
     [ObservableProperty] public partial string CardProgram { get; set; } = "";
-    [ObservableProperty] public partial double CardUsed { get; set; }
+    [ObservableProperty] public partial string CardAdvice { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCardMeasured))] public partial double CardUsed { get; set; }
+    /// <summary>Windows says how much of its memory is in use. A card always holds something, so nothing means unknown.</summary>
+    public bool IsCardMeasured => CardUsed > 0;
     /// <summary>The graphics card was recognised.</summary>
     public bool HasCard => CardName.Length > 0;
     [ObservableProperty] public partial string Layers { get; set; } = "";
@@ -241,7 +244,7 @@ public sealed partial class DeskModel : ObservableObject
                 TakeModels(e);
                 break;
             case "card":
-                (CardName, CardMemory, CardWords, CardProgram) = (e.Text("name"), e.Text("memory"), e.Text("words"), e.Text("program"));
+                (CardName, CardMemory, CardWords, CardProgram, CardAdvice) = (e.Text("name"), e.Text("memory"), e.Text("words"), e.Text("program"), e.Text("advice"));
                 CardUsed = e.TryGetProperty("part", out var share) && share.TryGetDouble(out var used) ? used : 0;
                 break;
             case "speech":

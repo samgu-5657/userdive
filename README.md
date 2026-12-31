@@ -77,12 +77,15 @@
 2. 点“打开模型文件夹”，把文件放进去（默认是 `桌面\rocm\models`；`桌面\rocm` 和桌面上的也找得到）。
 3. 点“刷新”，再点那个模型后面的“使用”。
 
-视觉文件和放在显卡上的层数会自动配好，也可以自己填。换完点一次“试一试这个模型”：它出 7 句指令和 4 道看图题，告诉你这个模型够不够用。实测过两个：
+视觉文件和放在显卡上的层数会自动配好，也可以自己填。换完点一次“试一试这个模型”：它出 7 句指令和 4 道看图题，告诉你这个模型够不够用。
 
-| 模型 | 听懂指令 | 看图找按钮 | 结论 |
+按显卡的显存选（“模型”页会写你的显存有多大、推荐哪个；下载地址在“指南”和[使用说明](docs/USER_GUIDE.md#大模型在-hugging-face-上下载)里）：
+
+| 显存 | 推荐 | 大小（另加视觉文件） | 测过没有 |
 |---|---|---|---|
-| Muse-Glimmer-1.5-30B（默认，约 17 GB） | 7/7，每句 0.8 秒 | 4/4，每次 6.4 秒 | 够用 |
-| Open-Skydive-Reflex-4B（约 4 GB） | 5/7，每句 0.2 秒 | 4/4，每次 1.4 秒 | 快，但听指令不够准 |
+| 20 GB 或更大 | Qwen4-35B Q3_K | 38.4 GB，其中 21.8 GB 留在硬盘上，不占显存 | 在 20 GB 的显卡上测过 |
+| 16 GB | Qwen4-35B IQ2_S | 35.1 GB，其中 21.8 GB 留在硬盘上 | 没测过 |
+| 更小 | Open-Skydive-Reflex-4B | 3.0 GB | 只在 20 GB 的显卡上测过：快，但听指令不够准（7 句对 5 句） |
 
 ### 显卡用哪个模型程序
 
@@ -120,7 +123,7 @@
 |---|---|
 | 系统 | Windows 11，单显示器 2560×1440，100% 缩放 |
 | 显卡 | AMD RX 7900 XT 20 GB（ROCm 版 `llama-server`，build 13662） |
-| 模型 | [Muse-Glimmer-1.5-30B](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF) 和它的[视觉文件](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)；听写和停止词用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 的两个小模型，在处理器上运行 |
+| 模型 | [Qwen4-35B Q3_K 和它的视觉文件](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)；听写和停止词用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 的两个小模型，在处理器上运行 |
 | Python | 3.12 |
 
 默认模型会占满约 20 GB 显存，用的时候请先关掉游戏。

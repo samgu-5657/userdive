@@ -29,6 +29,7 @@ from . import settings as store
 from .check import try_out
 from .errors import ErrorLog
 from . import engines
+from .advice import says
 from .models import GB, ModelFile, card_memory, find_models, layers_that_fit, look_at, looking, memory_in_use, vision_for
 from .server import ModelServer
 from .session import CannotStart, Session
@@ -173,7 +174,8 @@ class Desk:
         known = bool(self.card and used)
         self.home.show_card(name=card.name, memory=f"{self.card / GB:.1f} GB" if self.card else "", part=round(100 * min(1.0, used / self.card)) if known else 0,
                             words=f"已用 {used / GB:.1f} GB，还剩 {max(0, self.card - used) / GB:.1f} GB" if known else "没有自己的显存" if not self.card else "",
-                            program=(f"模型程序：{engines.NAMES[e.kind]} 版" if e.sees else "现有的模型程序用不了这张显卡，会非常慢") if e.exe.is_file() else "还没有模型程序，看看“指南”")
+                            program=(f"模型程序：{engines.NAMES[e.kind]} 版" if e.sees else "现有的模型程序用不了这张显卡，会非常慢") if e.exe.is_file() else "还没有模型程序，看看“指南”",
+                            advice=says(self.card, self.using.path.name if self.using else ""))
 
     def _runs_on(self) -> str:
         """The card and the program, for the user."""

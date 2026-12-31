@@ -23,6 +23,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import packed_models
 import voice_engine
 from changelog import ROOT, version_of_the_program
 
@@ -102,6 +103,7 @@ def back_end(target: str, to: Path) -> None:
         shutil.copy2(ROOT / file, to / file)
     if target == "win-x64":
         shutil.copytree(voice_engine.engine(), to / "voice")                     # what app/own_voice.py looks for
+        packed_models.pack_into(to / "speech")                                   # what speech/models.py looks for
     # Compiled now, because the installed program does not write into its own folder. The source is never compared again.
     run(exe, "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", to, "-p", "backend", to / "src", to / "practice", lib, env=clean)
 

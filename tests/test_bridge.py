@@ -327,6 +327,28 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
     assert [x["id"] for x in bridge.ready.steps(s, [], None, windows=False)] == ["server", "model", "eyes"]
 
 
+def test_the_models_of_the_package_need_no_download(bridge, tmp_path, monkeypatch):
+    import app.own_voice
+    import speech.models as ears
+    from app.settings import Settings
+    from speech.ears import Ears
+    own, came = tmp_path / "nothing there", tmp_path / "package"
+    s = Settings(server_folder=str(tmp_path), speech_folder=str(own))
+    steps = lambda: {x["id"]: x for x in bridge.ready.steps(s, [], None, windows=True)}  # noqa: E731
+    assert not Ears.there(own) and steps()["speech"]["link"]
+    ear(came, "sherpa-x-asr", *ALL)
+    ear(came, "sherpa-kws", *ALL)
+    ear(came, app.own_voice.FOLDER, app.own_voice.TALKER, app.own_voice.CODEC)
+    monkeypatch.setattr(app.own_voice, "SIZES", {app.own_voice.TALKER: 10, app.own_voice.CODEC: 10})
+    for module in (ears, app.own_voice, bridge.ready):
+        monkeypatch.setattr(module, "BUILT_IN", came)
+    assert Ears.there(own) and app.own_voice.model_files(own)[0].parent == came / app.own_voice.FOLDER
+    for name in ("speech", "stop", "voice"):
+        assert steps()[name]["done"] and "自带" in steps()[name]["words"] and not steps()[name]["link"]
+    mine = ear(own, "sherpa-x-asr", *ALL)
+    assert [m.path for m in ears.find(own)] == [mine, came / "sherpa-kws"]          # the user's own goes first, nothing twice
+
+
 @pytest.mark.parametrize("line", ["", "no json", "[]", '{"do": 1}', '{"do": "x", "args": 3}', "x" * 200_001])
 def test_strange_lines_are_no_orders(bridge, line):
     assert bridge.wire.parse(line) is None

@@ -24,7 +24,7 @@
 
 ## 二、一步一步安装
 
-**最简单的办法：用安装包。** 到[下载页](https://github.com/samgu-5657/userdive/releases)下载 `Lingxi-…-windows-x64.msi` 并双击。不需要管理员权限，也不用装 Python 或 .NET。没有签名，Windows 提醒时点“更多信息”→“仍要运行”。装完会自动打开，左边的“指南”列出还缺哪些模型文件、去哪里下载、放在哪里，放好一件就打勾。设置和记忆在 `%LOCALAPPDATA%\Userdive`，在 Windows 的“已安装的应用”里可以卸载。
+**最简单的办法：用安装包。** 到[下载页](https://github.com/samgu-5657/userdive/releases)下载 `Lingxi-…-windows-x64.msi` 并双击。不需要管理员权限，也不用装 Python 或 .NET。没有签名，Windows 提醒时点“更多信息”→“仍要运行”。装完会自动打开，左边的“指南”列出还缺哪些模型文件、去哪里下载、放在哪里，放好一件就打勾。听写、停止词和澪汐的声音已经在安装包里，不用下载。设置和记忆在 `%LOCALAPPDATA%\Userdive`，在 Windows 的“已安装的应用”里可以卸载。
 
 下面是从源码运行的办法。
 

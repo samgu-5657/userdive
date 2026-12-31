@@ -2,7 +2,7 @@
 
     python packaging/voice_engine.py       # needs git, CMake, Ninja and a MinGW gcc in the PATH; a build machine of GitHub has them
 
-It runs on the processor only and needs AVX2, which every PC since about 2015 has. The model is not part of the package.
+It runs on the processor only and needs AVX2, which every PC since about 2015 has. The model comes from packed_models.py.
 """
 from __future__ import annotations
 

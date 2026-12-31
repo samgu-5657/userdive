@@ -17,6 +17,17 @@ try {
     foreach ($f in $exe, $link, $voice) { if (-not (Test-Path $f)) { throw "not installed: $f" } }
     $said = (& cmd /c "`"$voice`" --help 2>&1") -join ' '
     if ($said -notmatch '--codec') { throw "the engine of the voice does not start: $said" }
+    $back = "$env:LOCALAPPDATA\Programs\Userdive\backend"
+    foreach ($m in (Get-Content "$PSScriptRoot\..\speech-models.json" -Raw | ConvertFrom-Json).models) {
+        foreach ($f in $m.files.PSObject.Properties) {
+            $there = "$back\speech\$($m.folder)\$($f.Name)"
+            if ((Get-FileHash $there).Hash -ne $f.Value) { throw "not as it should be: $there" }
+        }
+    }
+    $env:PYTHONPATH = "$back\src"
+    & "$back\python\python.exe" -c "import tempfile; from pathlib import Path; from speech.ears import Ears; Ears(Path('nowhere'), Path(tempfile.mkdtemp()) / 'words.txt')"
+    if ($LASTEXITCODE) { throw 'the models that listen cannot be loaded' }
+    $env:PYTHONPATH = $null
     Copy-Item $link "$temp\link.lnk"            # the reader knows only file names in the code page of this Windows, here an English one
     $target = [Environment]::ExpandEnvironmentVariables((New-Object -ComObject WScript.Shell).CreateShortcut("$temp\link.lnk").TargetPath)
     if ($target -ne $exe) { throw "the link leads to $target" }

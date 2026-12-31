@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 USUAL = "x-asr"                              # measured best of those tried (docs/MILESTONES.md, M4)
+BUILT_IN = Path(__file__).resolve().parents[2] / "speech"       # the ones that come with the Windows package
 PARTS = ("encoder", "decoder", "joiner")
 
 
@@ -59,12 +60,26 @@ def look_at(folder: Path) -> EarModel | None:
     return EarModel(folder, kind, sum(p.stat().st_size for p in files.values()))
 
 
+def folders(folder: Path) -> list[Path]:
+    """The folders inside the user's own speech folder, then those that came with the package and are not there already."""
+    out: dict[str, Path] = {}
+    for place in (folder, BUILT_IN):
+        try:
+            for p in sorted(place.iterdir()):
+                if p.is_dir():
+                    out.setdefault(p.name, p)
+        except OSError:
+            pass
+    return list(out.values())
+
+
 def find(folder: Path) -> list[EarModel]:
-    try:
-        found = [look_at(p) for p in sorted(folder.iterdir()) if p.is_dir()]
-    except OSError:
-        return []
-    return [m for m in found if m]
+    return [m for m in map(look_at, folders(folder)) if m]
+
+
+def stop_words(folder: Path) -> Path | None:
+    """The model that knows only the stop words."""
+    return next((p for p in folders(folder) if "kws" in p.name), None)
 
 
 def in_use(models: list[EarModel], chosen: str = "") -> EarModel | None:

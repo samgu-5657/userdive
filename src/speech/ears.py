@@ -40,11 +40,11 @@ class Ears:
         """chosen: the folder of the recogniser the user prefers. Raises StopIteration if a model is missing."""
         import sherpa_onnx                # only needed for real listening
 
-        from .models import find, in_use, load
+        from .models import find, in_use, load, stop_words
         asr = in_use(find(models), chosen)
-        if asr is None:
+        kws = stop_words(models)
+        if asr is None or kws is None:
             raise StopIteration
-        kws = next(p for p in models.iterdir() if p.is_dir() and "kws" in p.name)
         self._asr = load(
             asr.path, threads=threads, enable_endpoint_detection=True, rule1_min_trailing_silence=2.4,
             rule2_min_trailing_silence=PAUSE_S, rule3_min_utterance_length=20.0)
@@ -57,9 +57,9 @@ class Ears:
 
     @staticmethod
     def there(models: Path, chosen: str = "") -> bool:
-        """Both models are in the folder. Quick: nothing is loaded."""
-        from .models import find, in_use
-        return in_use(find(models), chosen) is not None and any(p.is_dir() and "kws" in p.name for p in models.iterdir())
+        """Both models are in the folder or came with the package. Quick: nothing is loaded."""
+        from .models import find, in_use, stop_words
+        return in_use(find(models), chosen) is not None and stop_words(models) is not None
 
     def reset(self) -> None:
         """Forget everything heard so far."""

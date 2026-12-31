@@ -1,6 +1,6 @@
 """澪汐's own voice: a small speech model on the processor of this computer (qwentts.cpp), heard through sounddevice.
 
-The engine comes with the Windows package, the model (1.3 GB) is put into the speech folder by the user. While reading aloud is
+The engine and the model (1.3 GB) come with the Windows package; a model in the user's speech folder goes first. While reading aloud is
 switched on the engine keeps the model in memory (3.4 GB), so that the first sound comes after a quarter of a second. Without engine or
 model, and until it is ready, Windows' own voice reads. Nothing leaves this computer: the engine listens on 127.0.0.1 only.
 """
@@ -17,6 +17,8 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Callable
+
+from speech.models import BUILT_IN
 
 from .server import _Job
 from .settings import VOICES
@@ -41,8 +43,8 @@ def engine_file() -> Path:
 
 
 def model_files(speech_folder: str | Path) -> tuple[Path, Path] | None:
-    """Both files, in their own folder or loose in the speech folder. None if one is missing or was not downloaded to the end."""
-    for folder in (Path(speech_folder) / FOLDER, Path(speech_folder)):
+    """Both files, in their own folder or loose in the speech folder, else those of the package. None if one is missing or was not downloaded to the end."""
+    for folder in (Path(speech_folder) / FOLDER, Path(speech_folder), BUILT_IN / FOLDER):
         files = (folder / TALKER, folder / CODEC)
         try:
             if all(f.is_file() and f.stat().st_size >= SIZES[f.name] for f in files):

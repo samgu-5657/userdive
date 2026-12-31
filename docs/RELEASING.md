@@ -33,7 +33,7 @@ git push origin vX.Y.Z
 | `Lingxi-X.Y.Z-macos-arm64.dmg`、`-macos-x64.dmg` | 拖进“应用程序” |
 | `SHA256SUMS.txt` | 校验值 |
 
-每个包都带 .NET 运行时、全部动态库、完整的 Python 3.12 和后端依赖，不带模型。Python 的版本和校验值在 `packaging/python-runtime.json`，依赖的确切版本在 `packaging/requirements.lock`。只打包仓库里登记过的文件，所以本机的设置、记忆和日志不会被带进去。
+每个包都带 .NET 运行时、全部动态库、完整的 Python 3.12 和后端依赖。Windows 版还带三个小模型：听写、停止词、澪汐的声音，来源和校验值在 `packaging/speech-models.json`。大模型和视觉文件不带：GitHub 单个文件不能超过 2 GB。Python 的版本和校验值在 `packaging/python-runtime.json`，依赖的确切版本在 `packaging/requirements.lock`。只打包仓库里登记过的文件，所以本机的设置、记忆和日志不会被带进去。
 
 都没有签名，macOS 上只有系统要求的临时签名（ad-hoc），第一次打开时会被系统提醒。
 

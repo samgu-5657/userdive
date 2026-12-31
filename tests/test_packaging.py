@@ -74,6 +74,40 @@ def test_a_python_with_another_digest_is_refused_and_removed(tmp_path):
     assert not file.exists()
 
 
+def test_the_models_that_come_along_are_checked_file_by_file(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    import tarfile
+
+    import packed_models
+    assert [m["folder"].split("-")[0] for m in packed_models.listed()] == ["sherpa", "sherpa", "lingxi"]
+    assert all(re.fullmatch(r"[0-9a-f]{64}", d) for m in packed_models.listed() for d in m["files"].values())
+    right = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    archive, loose = {"folder": "a", "from": "https://x/a.tar.bz2", "files": {"e.onnx": right(b"E")}}, {"folder": "v", "from": "https://x", "files": {"t.gguf": right(b"T")}}
+    monkeypatch.setattr(packed_models, "listed", lambda: [archive, loose])
+    asked = []
+
+    def get(address, to, good=b"T"):
+        asked.append(address)
+        if not address.endswith(".tar.bz2"):
+            to.write_bytes(good)
+            return
+        with tarfile.open(to, "w:bz2") as t:
+            for name, data in (("a/e.onnx", b"E"), ("a/test_wavs/x.wav", b"not wanted")):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
+    packed_models.pack_into(tmp_path / "one", tmp_path / "cache", get)
+    assert asked == ["https://x/a.tar.bz2", "https://x/t.gguf"]
+    assert sorted(p.relative_to(tmp_path / "one").as_posix() for p in (tmp_path / "one").rglob("*") if p.is_file()) == ["LICENSE-Apache-2.0.txt", "a/e.onnx", "v/t.gguf"]
+    packed_models.pack_into(tmp_path / "two", tmp_path / "cache", get)
+    assert len(asked) == 2                                                        # nothing is downloaded twice
+    (tmp_path / "cache" / "v" / "t.gguf").write_bytes(b"broken")
+    with pytest.raises(SystemExit, match="digest"):
+        packed_models.pack_into(tmp_path / "three", tmp_path / "cache", lambda a, to: get(a, to, b"X"))
+    assert not (tmp_path / "cache" / "v" / "t.gguf").exists()
+
+
 def test_nothing_private_can_be_packed():
     files = pack.tracked("src", "config")
     assert "src/bridge/__main__.py" in files and "config/executor.toml" in files

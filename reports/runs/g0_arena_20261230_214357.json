@@ -1,0 +1,102 @@
+[
+ {
+  "game": "key",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 10,
+  "seconds": 4.4,
+  "studies": 0,
+  "per_move_s": 1.4,
+  "random": 0.07
+ },
+ {
+  "game": "key",
+  "seed": 2,
+  "good": 1.0,
+  "moves": 9,
+  "seconds": 4.4,
+  "studies": 0,
+  "per_move_s": 1.4,
+  "random": 0.07
+ },
+ {
+  "game": "key",
+  "seed": 3,
+  "good": 1.0,
+  "moves": 8,
+  "seconds": 23.3,
+  "studies": 0,
+  "per_move_s": 1.9,
+  "random": 0.07
+ },
+ {
+  "game": "key",
+  "seed": 4,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 5.6,
+  "studies": 0,
+  "per_move_s": 1.9,
+  "random": 0.07
+ },
+ {
+  "game": "key",
+  "seed": 5,
+  "good": 1.0,
+  "moves": 7,
+  "seconds": 5.1,
+  "studies": 0,
+  "per_move_s": 1.7,
+  "random": 0.07
+ },
+ {
+  "game": "boxes",
+  "seed": 1,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 4.0,
+  "studies": 0,
+  "per_move_s": 2.0,
+  "random": 0.12
+ },
+ {
+  "game": "boxes",
+  "seed": 2,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 3.1,
+  "studies": 0,
+  "per_move_s": 1.5,
+  "random": 0.12
+ },
+ {
+  "game": "boxes",
+  "seed": 3,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 2.2,
+  "studies": 0,
+  "per_move_s": 1.1,
+  "random": 0.12
+ },
+ {
+  "game": "boxes",
+  "seed": 4,
+  "good": 1.0,
+  "moves": 6,
+  "seconds": 2.2,
+  "studies": 0,
+  "per_move_s": 1.1,
+  "random": 0.12
+ },
+ {
+  "game": "boxes",
+  "seed": 5,
+  "good": 0.2,
+  "moves": 26,
+  "seconds": 106.5,
+  "studies": 1,
+  "per_move_s": 4.8,
+  "random": 0.12
+ }
+]

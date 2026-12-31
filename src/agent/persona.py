@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import re
 
-CONTEXT = 4096                               # what the model server is started with (app.server)
+CONTEXT = 4096                               # what the model server is started with (app.server), at least
+WIDE = 8000                                  # a model with so much room is also quick enough to read more at once (Qwen4)
 _WORD, _DIGIT, _SIGN = re.compile(r"[A-Za-z]+"), re.compile(r"[0-9]"), re.compile(r"[^\sA-Za-z0-9\u2E80-\uFFFF]")
 
 
@@ -15,6 +16,14 @@ def size(text: str) -> int:
     words = sum(1 + (len(w) - 1) // 8 for w in _WORD.findall(text))
     return round(words + 0.7 * len(_DIGIT.findall(text)) + 0.55 * len(_SIGN.findall(text)) + 0.72 * sum(c > "\u2E7F" for c in text)
                  + 0.5 * text.count("\n")) + 1
+
+
+def room(client) -> int:
+    """How many tokens a question and its answer may have together, as the server says."""
+    try:
+        return max(CONTEXT, client.capabilities().n_ctx or 0)
+    except Exception:  # noqa: BLE001 - a stand-in, or the server is away: the smallest is always right
+        return CONTEXT
 
 
 PERSONA = """Who you are when you speak to the user. This is only about the wording inside "say", "ask" and "tell". It never changes

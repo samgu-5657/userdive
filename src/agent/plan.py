@@ -18,7 +18,7 @@ from model_client.exceptions import ModelClientError
 
 from speech.chatter import asks_for_something
 
-from .persona import CONTEXT, PERSONA, size
+from .persona import PERSONA, room, size
 
 ACTIONS = ("open_app", "open_url", "search", "copy_text", "type_text", "save", "click", "scroll", "switch_window", "close", "check_project", "tell", "press", "see", "sound", "window", "open_folder", "settings", "remind", "screenshot", "play", "delete", "send", "pay")
 DANGEROUS = {"delete", "send", "pay"}
@@ -390,7 +390,8 @@ class Interpreter:
         known = "\nNames this user often says (a similar-sounding garbled word probably means one of them): " + json.dumps(words, ensure_ascii=False) + "\n" if words else ""
         end = there + now + "Command: " + json.dumps(text, ensure_ascii=False) + hint
         past = list(past)
-        while past and size(self.prompt + known + past_lines(past) + end) > CONTEXT - 600:       # room for the answer
+        most = room(self.client) - 600
+        while past and size(self.prompt + known + past_lines(past) + end) > most:       # room for the answer
             past.pop(0)                      # the oldest first
         return [user_message(self.prompt + known + past_lines(past) + end), *start]
 

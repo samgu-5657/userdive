@@ -20,7 +20,7 @@ from typing import Callable, Protocol
 
 from PIL import Image
 
-from agent.persona import CONTEXT, size
+from agent.persona import WIDE, room, size
 from model_client import ModelClientError, encode_image, user_message
 from screen.text import Text, alike, news
 
@@ -132,6 +132,34 @@ After the board add "next":"<the word from the board where the figure has to go 
 COPY = """Copy the board in this picture of a game exactly, cell by cell, every row from left to right, from the top row to the bottom row. One text per cell: %s.%s
 Answer with one JSON object without spaces only: {"cols":<columns>,"rows":<rows>,"first":[x,y],"last":[x,y],"over":<true only if the picture says the round is won or lost>,"board":[["","",...],...]}
 "first" and "last": the middle of the first (top left) and of the last (bottom right) cell, x and y from 0 to 1000 across and down the picture."""
+
+# Qwen4 names the place of every single thing without a mistake, but loses cells when it copies whole rows (2026-12-30): so it lists them.
+EMPTY = {"line": ".", "lamps": "0", "walk": " "}
+PLACES = """Where is what on the board in this picture of a game? Columns and rows are counted from 0, from the left and from the top.
+Signs: %s.
+Leave out the cells with "%s". Look at every row once, and name every other cell. Answer with one JSON object without spaces only:
+{"cols":<columns>,"rows":<rows>,"cells":[["<sign or word>",<column>,<row>],...],%s"first":[x,y],"last":[x,y],"over":<true only if the picture says the round is won or lost>}
+"first" and "last": the middle of the first (top left) and of the last (bottom right) cell, x and y from 0 to 1000 across and down the picture.%s"""
+THERE = """
+The goal: %s
+"order": the words of all things where the figure still has to go, in the right order: first what has to be fetched or done before the others
+count. What the picture says is already done is left out. With boxes: only the word for the place where they belong.
+Always name the figure itself. If it stands on a thing, that cell gets both."""
+
+
+def placed(data: dict, empty: str) -> list[list[str]] | None:
+    """The board from a list of places. None if it cannot be true."""
+    cols, rows, cells = data.get("cols"), data.get("rows"), data.get("cells")
+    if type(cols) is not int or type(rows) is not int or not (1 <= cols <= 40 and 1 <= rows <= 40) or not isinstance(cells, list):
+        return None
+    board = [[empty] * cols for _ in range(rows)]
+    for c in cells:
+        if not (isinstance(c, list) and len(c) == 3 and isinstance(c[0], str) and type(c[1]) is int and type(c[2]) is int and 0 <= c[1] < cols and 0 <= c[2] < rows):
+            return None
+        if board[c[2]][c[1]] != "@":                         # the figure stands on something: it is the figure's cell
+            board[c[2]][c[1]] = c[0]
+    return board
+
 
 TURN = """You play a game from its picture. Points are x,y from 0 to 1000 across and down the picture.
 Moves: ["click","开始"] a word or a thing in the picture, named by its text or by how it looks ("the red card on the left"); it is found and hit exactly, so prefer this
@@ -262,6 +290,8 @@ class AnyGame:
         self.failed = 0                      # answers in a row that did not come
         self.closer = False                  # the last move did nothing: take a sharper picture
         self.poor = 0                        # moves in a row that made nothing better
+        self.room = room(client)
+        self.whole, self.small = (max(PICTURE, 1100), max(SMALL, 1100)) if self.room >= WIDE else (PICTURE, SMALL)      # Qwen4 takes no picture for less
         self.dead: set[str] = set()          # moves that changed nothing in the present picture
         self.thinking_s: list[float] = []
         self.studied_s: list[float] = []
@@ -403,7 +433,7 @@ class AnyGame:
         most, lines = 350 if quick else 700, list(self.record)
         while True:                          # what does not fit goes from the oldest line on
             text = STUDY % (self._known(), "\n".join(lines), self._listed(self.eyes.texts(picture)))
-            if cost(text) + PICTURE + most + 300 <= CONTEXT or len(lines) < 3:
+            if cost(text) + self.whole + most + 300 <= self.room or len(lines) < 3:
                 break
             lines = lines[2:]
         ask = user_message(text, [image])
@@ -691,12 +721,12 @@ class AnyGame:
             shown += f"\nPicture {len(earlier)} is not the game but an enlarged part of it: what your last click brought up."
         been, known, listed = self._been_here(picture), self._known(), self._listed(self.eyes.texts(picture))
         text = lambda: NOW % (known, self.memo or "none", lines, been + shown, listed)  # noqa: E731
-        room = lambda: CONTEXT - 660 - cost(TURN + text()) - PICTURE - SMALL * len(earlier)  # noqa: E731
-        if room() < 0:                       # what can be spared goes first
+        left = lambda: self.room - 660 - cost(TURN + text()) - self.whole - self.small * len(earlier)  # noqa: E731
+        if left() < 0:                       # what can be spared goes first
             earlier = []
-        if room() < 0:
+        if left() < 0:
             been = ""
-        if room() < 0:
+        if left() < 0:
             lines, known, listed = lines[-1200:], known[:2500], listed[:1200]
         return self._ask(text(), picture, '{"see":"', 330, TURN, earlier)
 
@@ -710,7 +740,17 @@ class AnyGame:
         """None: no way found or the round is over; then the model has to think for itself."""
         kind = self.book.family
         mine = f"{self.book.mine or 'X'}" if kind == "line" else ""
-        data = self._ask(COPY % (LEGENDS[kind] % mine if mine else LEGENDS[kind], NEXT % f"The goal: {self.book.goal}" if kind == "walk" else ""), before, '{"cols":', 700) or {}
+        signs, goal = LEGENDS[kind] % mine if mine else LEGENDS[kind], self.book.goal
+        if self.room >= WIDE and kind in EMPTY:
+            data = self._ask(PLACES % (signs, EMPTY[kind], *(('"order":["<word>",...],', THERE % goal) if kind == "walk" else ("", ""))), before, '{"cols":', 700) or {}
+            data["board"] = placed(data, EMPTY[kind])
+            if kind == "walk" and data["board"]:
+                order = [str(o).strip().lower() for o in data.get("order") or [] if isinstance(o, str)] if isinstance(data.get("order"), list) else []
+                there = {c[0].strip().lower(): (c[1], c[2]) for c in data["cells"] if c[0].strip() not in ("#", "@", "$")}
+                data["next"] = next((o for o in order if o in there), order[0] if order else "")
+                self.things.update({at: name for name, at in there.items()})
+        else:
+            data = self._ask(COPY % (signs, NEXT % f"The goal: {goal}" if kind == "walk" else ""), before, '{"cols":', 700) or {}
         board = solvers.even(data.get("board"))
         if board is None or data.get("over") is True:
             return None

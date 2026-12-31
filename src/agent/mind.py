@@ -21,13 +21,14 @@ from executor.safety import SafetyState
 from model_client import user_message
 from model_client.exceptions import RequestCancelledError
 
-from .persona import CONTEXT, PERSONA, size
+from .persona import PERSONA, WIDE, room, size
 from .plan import SECRET, quoted
 from .reading import browser_tabs, inside, page_area
 from .sounds import misheard
 
 MOVES, SAME = 15, 2                          # moves per command; how often the same move without effect is tolerated
 LONGEST, NAME = 3000, 70                     # characters of the list shown to the model, and per line
+WHOLE = 6500                                 # the same for a model with more room. Measured on long pages: 12 of 12 found instead of 6, for 0.7 s more
 FIELDS = {"Edit", "ComboBox"}
 KINDS = {"Button": "button", "Hyperlink": "link", "Edit": "field", "ComboBox": "field", "ListItem": "item", "TabItem": "tab", "MenuItem": "menu item",
          "CheckBox": "checkbox", "RadioButton": "option", "TreeItem": "item", "DataItem": "item", "SplitButton": "button", "Slider": "slider", "Spinner": "number", "Text": "", "Image": ""}
@@ -340,13 +341,14 @@ class Mind:
 
     def _fitting(self, ctx, meanwhile, did, hints, title, items, tabs, area, wanted) -> tuple[list[Control], str]:
         """The prompt, with less of the page if everything together would be too long."""
-        for longest in (LONGEST, 2200, 1500, 800):
+        most = room(self.client)
+        for longest in (*((WHOLE, 4500) if most >= WIDE else ()), LONGEST, 2200, 1500, 800):
             fits = shortened(items, wanted, longest)
             screen = shown(fits, area) or "(nothing readable; use look)"
             if tabs:
                 screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
             prompt = self.prompt(ctx, meanwhile, did, hints, title, screen)
-            if size(ASK + prompt) <= CONTEXT - 500:              # room for the answer
+            if size(ASK + prompt) <= most - 500:              # room for the answer
                 break
         return fits, prompt
 
@@ -391,6 +393,7 @@ class Mind:
                 trail.arrive(page)
                 if did and before is not None:
                     did[-1] += f" -> now at {quoted(title[:60])}" + (", where you were before" if trail.visits[page] > 1 else "")
+            opened = page != before and bool(did) and before is not None
             before = page
             while ctx.news:
                 meanwhile.append(ctx.news.popleft())
@@ -401,6 +404,9 @@ class Mind:
             hints += f"Names this user often says: {', '.join(ctx.names[:12])}\n" if ctx.names else ""
             hints += "What worked for this before: " + "; ".join(known) + "\n" if known else ""
             hints += trail.note(page)
+            if opened:
+                hints += f"Your last move has just opened this: {quoted(title[:60])}. If that is what the user wanted opened or chosen, answer done now, " \
+                         "whatever they said about where to look for it.\n"
             wanted += " " + " ".join(w for near in sounds.values() for w in near)
             tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
             items, prompt = self._fitting(ctx, meanwhile, did, hints, title, items, tabs, area, wanted)
@@ -473,6 +479,8 @@ class Mind:
             hands._after_question()
             return yes
         no = Outcome("refused", "你没有同意，所以停下来了")
+        if name == "set" and c and c.kind == "RadioButton" and str(args[-1]).lower() in ("on", "true", "开", "选中"):
+            name = "click"                   # one of several options is chosen by pressing it
         if name == "click" and c:
             def click():
                 if MONEY.search(c.name):

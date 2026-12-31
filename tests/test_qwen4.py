@@ -2,6 +2,7 @@
 Made-up files; no model is loaded."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,9 +11,11 @@ import pytest
 from agent.plan import Plan, Step, one_wish, review
 from app import models, server
 from model_client.thinking import fitted
+from test_agent import env, rig  # noqa: F401 - fixtures
+from test_mind_memory import moves, see, thinking  # noqa: F401 - fixture
 
 GB = models.GB
-QWEN = models.ModelFile(Path("Qwen4-Q3_K-00001-of-00002.gguf"), "Qwen4 35B", "qwen4exp", 38_375_223_776, 41, 2048, table=21_760_487_616)
+QWEN = models.ModelFile(Path("Qwen4-Q3_K-00001-of-00002.gguf"), "Qwen4 35B", "qwen4exp", 38_375_223_776, 41, 2048, table=21_760_487_616, drafts=True)
 EYES = models.ModelFile(Path("mmproj.gguf"), "eyes", "clip", 902_822_048, 0, 2048, vision=True)
 CARD = 21_458_059_264
 
@@ -38,6 +41,8 @@ def test_the_last_part_of_such_a_model_is_its_table(tmp_path, monkeypatch):
 
 def test_it_is_started_in_its_own_way_and_others_as_before():
     line = " ".join(server.command(Path("s.exe"), QWEN, EYES, 41))
+    assert "--spec-type draft-mtp" in line
+    assert "--spec-type" not in " ".join(server.command(Path("s.exe"), replace(QWEN, drafts=False), EYES, 41))        # a file without that layer
     assert "-lm mmap -lzm on" in line and "--image-min-tokens 1024" in line and "-ngl 41" in line
     other = " ".join(server.command(Path("s.exe"), models.ModelFile(Path("m.gguf"), "Muse", "muse-glimmer", 16 * GB, 52, 1), EYES, 50))
     assert "-lm none" in other and "-lzm" not in other and "min-tokens" not in other and "-c 4096" in other
@@ -87,3 +92,61 @@ def test_a_second_slot_without_its_name_is_understood():
     for bad in ('[["press","enter","x"]]', '[["type_text","a","b","c"]]', '[["type_text","a","b",{"target":"c"}]]'):
         with pytest.raises(PlanError):
             parse_plan('{"steps":' + bad + "}")
+
+
+# ------------------------------------------------------------------ boards as lists of places, whole pages
+def test_a_board_is_put_together_from_places():
+    from games.anygame import placed
+    d = {"cols": 3, "rows": 2, "cells": [["#", 0, 1], ["@", 1, 0], ["door", 1, 0], ["key", 2, 1]]}
+    assert placed(d, " ") == [[" ", "@", " "], ["#", " ", "key"]]                    # the figure stands on the door
+    for bad in ({**d, "cols": 0}, {**d, "cells": None}, {**d, "cells": [["#", 3, 0]]}, {**d, "cells": [["#", 0]]}, {**d, "rows": "2"}):
+        assert placed(bad, " ") is None
+
+
+def roomy(*answers):
+    """A player with a model that has much room, as Qwen4 has."""
+    import json as j
+
+    from test_anygame import player
+    p, w, said = player(*[a if isinstance(a, str) else j.dumps(a, ensure_ascii=False) for a in answers])
+    p.room = 8192
+    p.whole = p.small = 1100
+    return p, w
+
+
+def test_the_first_goal_that_is_still_there_is_gone_to_first():
+    board = {"cols": 3, "rows": 2, "cells": [["@", 1, 0], ["key", 0, 0], ["door", 2, 0], ["#", 1, 1]], "order": ["key", "door"], "over": False}
+    p, w = roomy(board)
+    p.book.family, p.book.goal = "walk", "fetch the key, then the door"
+    p._calculated(p.settled())
+    assert w.did[0] == ["key", "left"]
+    p, w = roomy({**board, "cells": [["@", 1, 0], ["door", 2, 0]]})                 # the key has been fetched
+    p.book.family, p.book.goal = "walk", "fetch the key, then the door"
+    p._calculated(p.settled())
+    assert w.did[0] == ["key", "right"]
+
+
+def test_a_page_is_shown_whole_if_there_is_room():
+    from agent.mind import Context, Control, Mind
+    items = [Control(i, "Hyperlink", f"通知 {i} " + "字" * 20, {"rect": [0, 40 * i, 300, 40 * i + 30], "visible": i < 20}) for i in range(1, 151)]
+    m = Mind(SimpleNamespace(capabilities=lambda: SimpleNamespace(n_ctx=8192)))
+    few = Mind(SimpleNamespace())
+    args = (Context(words="找一下"), [], [], "", "通知", items, [], [0, 0, 1000, 900], "找一下")
+    assert len(m._fitting(*args)[0]) == 150 and len(few._fitting(*args)[0]) < 110
+
+
+def test_an_option_is_chosen_by_pressing_it_and_a_page_that_opened_is_named(thinking, monkeypatch):  # noqa: F811
+    from test_locator import el
+    r = thinking(["课程 2140"], *moves(["click", 1], ["done", "打开了"]))
+    title = ["我的课程"]
+    monkeypatch.setattr(type(r.hands), "_title", lambda self, h: title[0])
+    real = r.hands._click
+    monkeypatch.setattr(r.hands, "_click", lambda s: (title.__setitem__(0, "PHYSICS 2140"), real(s))[1])
+    see(r, "在上面，往上滚，2140")
+    assert "has just opened this" not in r.model.asked[0] and "has just opened this: “PHYSICS 2140”" in r.model.asked[1]
+    r = thinking(["x"], *moves(["set", 1, "on"], ["done", "好了"]))
+    pressed = []
+    monkeypatch.setattr(r.hands, "everything", lambda: [dict(el("深色", (10, 10, 90, 30), "RadioButton"), visible=True)])
+    monkeypatch.setattr(r.hands, "_click", lambda s: pressed.append(s["target"]) or __import__("agent.hands", fromlist=["Outcome"]).Outcome("done", ""))
+    see(r, "改成深色")
+    assert pressed == ["深色"]

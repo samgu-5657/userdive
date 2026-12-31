@@ -19,8 +19,8 @@ KEEP_FREE = 4.0 * GB
 OWN_NEEDS = 2.7 * GB
 ALL_LAYERS = 99
 # Kinds of models with a big table of word pairs in their last part. It is read from the disk row by row and never lies on the
-# graphics card. The number: what such a model needs there besides its weights (measured 2026-12-30: 1.4 GB, with pictures).
-TABLE = {"qwen4exp": 1.7 * GB}
+# graphics card. The number: what such a model needs there besides its weights (measured 2026-12-30: 2.1 GB, with pictures and its own drafts).
+TABLE = {"qwen4exp": 2.4 * GB}
 _PART = re.compile(r"-(\d{5})-of-(\d{5})$")
 
 
@@ -35,6 +35,7 @@ class ModelFile:
     vision: bool = False                     # True: a vision file (mmproj), no model by itself
     problem: str = ""
     table: int = 0                           # how much of the size stays on the disk
+    drafts: bool = False                     # it can guess its own next words, which the server uses to be quicker
 
     @property
     def usable(self) -> bool:
@@ -58,7 +59,7 @@ def look_at(path: Path) -> ModelFile:
     width = h.get("clip.vision.projection_dim" if vision else f"{kind}.embedding_length", 0)
     title = str(h.get("general.name") or path.stem)
     return ModelFile(path, title, kind, size, int(h.get(f"{kind}.block_count", 0)), int(width or 0), vision, problem,
-                     last if kind in TABLE else 0)
+                     last if kind in TABLE else 0, bool(h.get(f"{kind}.nextn_predict_layers")))
 
 
 def find_models(folders: list[Path]) -> list[ModelFile]:

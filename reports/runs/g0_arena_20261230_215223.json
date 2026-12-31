@@ -1,0 +1,42 @@
+[
+ {
+  "game": "smallest",
+  "seed": 1,
+  "good": 0.7,
+  "moves": 10,
+  "seconds": 67.2,
+  "studies": 0,
+  "per_move_s": 3.0,
+  "random": 0.19
+ },
+ {
+  "game": "smallest",
+  "seed": 2,
+  "good": 0.0,
+  "moves": 40,
+  "seconds": 24.3,
+  "studies": 0,
+  "per_move_s": 3.4,
+  "random": 0.19
+ },
+ {
+  "game": "pairs",
+  "seed": 1,
+  "good": 0.67,
+  "moves": 34,
+  "seconds": 236.9,
+  "studies": 0,
+  "per_move_s": 6.7,
+  "random": 0.22
+ },
+ {
+  "game": "pairs",
+  "seed": 2,
+  "good": 0.5,
+  "moves": 69,
+  "seconds": 160.0,
+  "studies": 0,
+  "per_move_s": 6.8,
+  "random": 0.22
+ }
+]

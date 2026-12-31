@@ -21,7 +21,8 @@ CARD = 21_458_059_264
 
 
 def test_the_table_is_not_counted_for_the_graphics_card():
-    assert models.layers_that_fit(QWEN, EYES, CARD) >= 41                        # all of it, as measured on the real card
+    assert models.layers_that_fit(QWEN, EYES, CARD, int(1.6 * GB)) == models.ALL_LAYERS                  # as measured on the real card
+    assert models.layers_that_fit(QWEN, EYES, CARD) == models.ALL_LAYERS
     assert 30 < models.layers_that_fit(QWEN, EYES, CARD, int(3.4 * GB)) < 41
     assert models.layers_that_fit(QWEN, EYES, 8 * GB) < 15
 

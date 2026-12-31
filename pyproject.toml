@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "local-computer-agent"
-version = "0.4.1"
+version = "0.4.2"
 description = "Fully local Windows computer-use agent driven by a local llama.cpp (ROCm) model"
 readme = "README.md"
 license = "Apache-2.0"

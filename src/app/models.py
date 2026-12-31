@@ -19,8 +19,9 @@ KEEP_FREE = 4.0 * GB
 OWN_NEEDS = 2.7 * GB
 ALL_LAYERS = 99
 # Kinds of models with a big table of word pairs in their last part. It is read from the disk row by row and never lies on the
-# graphics card. The number: what such a model needs there besides its weights (measured 2026-12-30: 2.1 GB, with pictures and its own drafts).
-TABLE = {"qwen4exp": 2.4 * GB}
+# graphics card. The number: what such a model needs there besides its weights (measured 2026-12-30 with 16384 tokens of context: 1.0 GB,
+# with pictures and its own drafts). One layer too many costs more than one too few: with 32768 tokens all layers were slower than 41 of 42.
+TABLE = {"qwen4exp": 1.4 * GB}
 _PART = re.compile(r"-(\d{5})-of-(\d{5})$")
 
 
@@ -140,7 +141,8 @@ def layers_that_fit(model: ModelFile, vision: ModelFile | None, card: int, in_us
     if not card or not model.blocks:
         return ALL_LAYERS
     each = (model.size - model.table) / (model.blocks + 1)
-    room = (card - max(KEEP_FREE, in_use + TABLE.get(model.kind, OWN_NEEDS)) - (vision.size if vision else 0)) / each
+    others = max(KEEP_FREE - OWN_NEEDS, in_use)                 # the desktop alone, if Windows does not say
+    room = (card - others - TABLE.get(model.kind, OWN_NEEDS) - (vision.size if vision else 0)) / each
     return ALL_LAYERS if room >= model.blocks + 1 else max(0, int(room))
 
 

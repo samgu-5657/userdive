@@ -2,8 +2,9 @@
 
     python mend.py PORTRAIT OUT        # reads PORTRAIT (Assets/Portrait/tide), writes the mended files to OUT
 
-The hand is cut out of the whole picture anew, along an outline that was drawn by hand over the picture: hair, collar and the paper between
-the fingers have nearly the same colours as the hand, and no knife that goes by colour finds the way between them. Hair is
+The hand is cut out of the whole picture anew, along an outline that was drawn over the picture: hair, collar and the paper between
+the fingers have nearly the same colours as the hand, and no knife that goes by colour finds the way between them. The four fingers are
+drawn anew, evenly spread. Hair is
 filled where the whole picture has colour but the layers together have none, and where a hole is too small to be a gap between two locks.
 """
 import os
@@ -16,18 +17,15 @@ from scipy import ndimage as nd
 HAND = (232, 182, 366, 306)                      # left, top, right, bottom of the piece that is worked on
 FINE = 8                                         # the outline is drawn on a picture so many times as large
 LINE = np.array([134, 82, 70.])                  # the colour of her outline
-OUTLINE = [(279.3, 292), (278, 281), (275.8, 271), (272.8, 262.5), (269.3, 256.5), (264.8, 250), (259.8, 243.5), (255, 237.5), (251, 232.5),
-           (248.4, 229), (247.9, 227), (249.4, 226), (251.8, 226.3), (255, 228.8), (260, 233.8), (265.5, 239.8), (271, 245.3), (275.6, 248.6),      # little finger
-           (275.2, 245), (272.8, 238), (269.5, 230), (266, 222), (262.8, 214), (260.5, 208.5), (260.2, 206), (261.6, 204.8), (263.4, 205.6),
-           (265.5, 208.2), (268.5, 212.2), (272, 218.2), (275.5, 225.5), (279, 233.5), (282.5, 241), (285, 245), (287.6, 246.5),                    # ring finger
-           (289.6, 244), (289.8, 239), (287, 232.5), (283.8, 225.5), (280.5, 218.5), (277.3, 211), (274.5, 205), (273.4, 202), (274.4, 200.3),
-           (276.4, 200.2), (278.8, 201), (281.4, 203.5), (284.6, 208.5), (288.2, 214.8), (291.2, 220.8), (293.6, 227), (295.4, 233), (296.8, 238.2),
-           (298, 239.3), (298.4, 235), (297.8, 228), (296.6, 221), (294.6, 213.5), (292.2, 206), (291, 201), (291.6, 198.4), (293.6, 197.2),        # middle finger
-           (295.8, 198), (298.4, 202), (301.4, 208), (304.2, 214.5), (306.2, 221), (307.4, 228), (308.2, 236), (309, 243), (310.2, 250),            # index finger
-           (312.3, 254.6), (315.4, 256.7), (319, 256.2), (324, 253.8), (330, 250.6), (336, 247.6), (341, 246.2), (345.5, 246.2), (348.2, 247),
-           (348, 248.6), (345, 250.2), (340.5, 252.6), (336, 256), (332, 260.8), (328.6, 266), (325, 271.4), (321.2, 277), (316.6, 282.6),      # thumb
-           (311.6, 288), (308, 292)]
-FINGERS = [(249, 225), (261, 203), (275, 198.5), (293, 196), (296, 213), (299, 236), (296, 243), (287, 249), (277, 252)]       # air lies between them
+PALM = [(279.3, 292), (278, 281), (275.6, 271), (272.9, 263.5), (270.2, 257.8), (267.2, 252.8), (264.6, 249.4), (269, 245.5), (281, 242.5), (292, 238.5), (303, 236),
+        (308.2, 238), (309, 243), (310.2, 250), (312.3, 254.6), (315.4, 256.7), (319, 256.2), (324, 253.8), (330, 250.6), (336, 247.6), (341, 246.2),
+        (345.5, 246.2), (348.2, 247), (348, 248.6), (345, 250.2), (340.5, 252.6), (336, 256), (332, 260.8), (328.6, 266), (325, 271.4), (321.2, 277),
+        (316.6, 282.6), (311.6, 288), (308, 292)]                               # with the thumb, from the wrist round to the wrist
+# Little, ring, middle and index finger: where it begins, how long it is, how far it leans to the left in degrees. The steps between
+# them are the same, and so the gaps are; the tips are as high as in the painting.
+FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 46.5, 29.5), ((292.6, 243.2), 45.5, 19), ((303.2, 240.4), 43.5, 8.5)]
+THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
+SKIN = np.array([253, 246, 239.])
 FLAKE = (121, 521)                               # a white snowflake in the hair that was taken for paper
 SPECK = 90                                       # a hole in the hair with fewer pixels is a mistake
 
@@ -68,23 +66,43 @@ def rounded(points, times=2):
     return points
 
 
+def shape():
+    """The hand as a mask, FINE times as large, and how near to a finger tip each point is, 0 to 1."""
+    x0, y0, x1, y1 = HAND
+    at = lambda x, y: ((x - x0) * FINE, (y - y0) * FINE)  # noqa: E731
+    drawn = Image.new("L", ((x1 - x0) * FINE, (y1 - y0) * FINE))
+    pen = ImageDraw.Draw(drawn)
+    pen.polygon([at(x, y) for x, y in rounded(PALM)], fill=255)
+    tip = np.zeros((drawn.height, drawn.width))
+    fy, fx = np.mgrid[:drawn.height, :drawn.width] / FINE
+    for (x, y), long, lean in FINGERS:
+        way = np.array([-np.sin(np.radians(lean)), -np.cos(np.radians(lean))])
+        for t in np.linspace(0, 1, 160):
+            r = np.interp(t, *zip(*THICK))
+            cx, cy = np.array([x, y]) + way * t * (long - THICK[-1][1])
+            pen.ellipse([*at(cx - r, cy - r), *at(cx + r, cy + r)], fill=255)
+        end = np.array([x, y]) + way * long
+        tip = np.maximum(tip, np.clip(1 - np.hypot(fx + x0 - end[0], fy + y0 - end[1]) / 13, 0, 1))
+    mask = nd.gaussian_filter(np.pad(np.asarray(drawn) / 255., 40, mode="edge"), FINE * .55)[40:-40, 40:-40] > .5           # round corners between them
+    return mask, tip
+
+
 def hand(figure, old):
     x0, y0, x1, y1 = HAND
     piece = Image.fromarray(figure[y0:y1, x0:x1].astype("uint8"))
     big = np.asarray(piece.resize((piece.width * FINE, piece.height * FINE), Image.BICUBIC)).astype(float)
-    drawn = Image.new("L", (big.shape[1], big.shape[0]))
-    ImageDraw.Draw(drawn).polygon([((x - x0) * FINE, (y - y0) * FINE) for x, y in rounded(OUTLINE)], fill=255)
-    mask = np.asarray(drawn) > 0
+    mask, tip = shape()
     inside = nd.distance_transform_edt(np.pad(mask, 1, mode="edge"))[1:-1, 1:-1] / FINE
     warm = big[..., 0] - big[..., 2]
     light = big[..., :3] @ np.array([.3, .59, .11])
     good = (inside > 1.5) & (warm > 5) & (big[..., 3] > 250) & (light > 205)
     skin = spread(big[..., :3], good)
     deep = np.clip((inside - 1.6) / .8, 0, 1)[..., None]                          # further in: the picture itself with its folds
-    fy, fx = np.mgrid[:mask.shape[0], :mask.shape[1]] / FINE
-    fold = np.exp(-(((fx + x0 - 294.5) / 5) ** 2 + ((fy + y0 - 241.5) / 3.2) ** 2) ** 2)[..., None]       # a blot below the middle finger
-    deep = deep * (1 - .8 * fold)
     rgb = skin * (1 - deep) + np.where((warm > 0)[..., None], big[..., :3], skin) * deep
+    fy = np.mgrid[:mask.shape[0], :mask.shape[1]][0] / FINE + y0
+    plain = np.clip((256 - fy) / 5, 0, 1)[..., None] * np.clip((np.mgrid[:mask.shape[0], :mask.shape[1]][1] / FINE + x0 < 312).astype(float), 0, 1)[..., None]
+    blush = (tip ** 1.3 * .55)[..., None]
+    rgb = rgb * (1 - plain) + (SKIN * (1 - blush) + np.array([248, 208, 194.]) * blush) * plain                 # the old lines between the fingers are gone
     stroke = np.clip((1.45 - inside) / .5, 0, 1)[..., None] * .92
     rgb = rgb * (1 - stroke) + LINE * stroke
     small = lambda a: a.reshape(y1 - y0, FINE, x1 - x0, FINE, -1).mean((1, 3))  # noqa: E731
@@ -146,6 +164,11 @@ def main(home, out):
     os.makedirs(f"{out}/parts", exist_ok=True)
     figure, box = rgba(f"{home}/figure.webp"), boxes(home)
     layers = {n: layer(home, n, b, figure.shape[:2]) for n, b in box.items()}
+    x0, y0, x1, y1 = HAND
+    was = layers["hand"][..., 3] > 60
+    yy, xx = np.mgrid[:figure.shape[0], :figure.shape[1]]
+    was |= (xx > x0) & (xx < 300) & (yy > y0) & (yy < 250) & (figure[..., 3] > 5) & (figure[..., 0] - figure[..., 2] > 5)
+    was |= (xx > 290) & (xx < 313) & (yy > 176) & (yy < 224) & (figure[..., :3].min(2) > 222)                      # paper between hand and hair
     layers["forearm"] = clean(layers["forearm"])
     save(layers["forearm"], box["forearm"], f"{out}/parts/forearm.webp")
     layers["hand"] = clean(hand(figure, layers["hand"]))
@@ -157,10 +180,14 @@ def main(home, out):
     specks = nd.binary_dilation(leak & (figure[..., 3] < 200), iterations=2)
     under = np.dstack([dull, np.clip(nd.gaussian_filter(specks.astype(float), .7) * 1.25, 0, 1) * 255])
     figure = over(under, figure)
-    gaps = Image.new("L", (figure.shape[1] * 4, figure.shape[0] * 4))
-    ImageDraw.Draw(gaps).polygon([(x * 4, y * 4) for x, y in FINGERS], fill=255)
-    gaps = np.asarray(gaps.resize((figure.shape[1], figure.shape[0]), Image.BOX)) / 255
-    figure[..., 3] *= 1 - gaps
+    behind = np.zeros_like(figure)
+    for name, one in layers.items():
+        if name != "hand":
+            behind = over(behind, back if name == "hair_back" else one)
+    was = nd.binary_dilation(was, iterations=4) | (layers["hand"][..., 3] > 5)
+    zone = np.clip(nd.gaussian_filter(was.astype(float), .8) * 1.6 - .3, 0, 1)[..., None]                       # where the painted hand was: what lies behind it
+    zone[287:] = 0
+    figure = np.dstack([np.where(zone > .5, behind[..., :3], figure[..., :3]), figure[..., 3:] * (1 - zone) + behind[..., 3:] * zone])
     figure = over(figure, layers["hand"])
     save(figure, (0, 0, figure.shape[1], figure.shape[0]), f"{out}/figure.webp")
 

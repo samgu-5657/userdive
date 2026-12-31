@@ -54,11 +54,11 @@ src/bridge/                 Python 这一侧的桥
 | `loading` | 模型载入了多少，`part` 从 0 到 1，按读过的文件大小量出来 |
 | `doing` | 正在做哪一步 `text`、已经几秒 `seconds`；没有在做事时是空的 |
 | `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |
-| `guide` | 还缺哪些文件：`steps[]` |
+| `guide` | 还缺哪些文件：`steps[]`。每一步的 `files[]` 是要下载的文件：`of`（属于哪个模型）、`name`、`size`、`link`、`note` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
 | `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，两个都没有）；`through` 为真时鼠标点击要穿过她和气泡 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
-| `window`、`open_folder` | 请窗口缩小、出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
+| `window`、`open_folder` | 请窗口出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |
 
 **确认框的规则没有变**：倒计时和决定都在 Python 一侧，没回答、答晚了、前端没了，都算不同意。键盘焦点一开始在“不要做”上，按回车或 Esc 都不会同意。

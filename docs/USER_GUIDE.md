@@ -51,24 +51,46 @@
 
 ### 第 3 步：手动下载模型和推理程序
 
-默认路径如下（把“桌面”换成你自己电脑的桌面文件夹）：
+#### 大模型：在 Hugging Face 上下载
 
-| 文件 / 文件夹 | 大小 | 放哪里 | 下载地址 |
+不用注册，点文件名就开始下载。两个大模型选一个，都需要约 20 GB 显存。下载好的文件都放进 `桌面\rocm\models`（没有这个文件夹就新建一个），不用改设置。
+
+| 用哪个 | 文件 | 大小 |
+|---|---|---|
+| **Muse-Glimmer-1.5-30B**（推荐） | [`Muse-Glimmer-1.5-30B-NVFP4.gguf`](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-NVFP4.gguf?download=true) | 16.4 GB |
+| Muse 的视觉文件，看图要用 | [`mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf?download=true) | 1.7 GB |
+| **Qwen4-35B**，第 1 个 | [`Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf?download=true) | 16.6 GB |
+| Qwen4，第 2 个，**要改名** | [`Qwen4-35B-A3B-ngram-Q8_0.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true) | 21.8 GB |
+| Qwen4 的视觉文件，看图要用 | [`mmproj-Qwen4-35B-A3B-BF16.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true) | 0.9 GB |
+
+Qwen4 的第 2 个文件下载后，要改名为 `Qwen4-35B-A3B-GSQ-RCO-Q3_K-00002-of-00002.gguf`，和第 1 个放在一起，不然找不到。它一共要约 38 GB 硬盘，回答比 Muse 快。
+
+也可以先看网页再下载：[Muse](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF)、[Muse 的视觉文件](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF)、[Qwen4 和它的视觉文件](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)。
+
+#### 声音和听写：安装包里已经有了
+
+只有从源码运行才要自己下载，放进 `桌面\rocm\speech`：
+
+| 文件 | 大小 | 地址 |
+|---|---|---|
+| 澪汐的声音，两个文件，放进 `speech\lingxi-voice` | 1.3 GB | Hugging Face：[`qwen-talker-0.6b-base-Q8_0.gguf`](https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/main/qwen-talker-0.6b-base-Q8_0.gguf?download=true)、[`qwen-tokenizer-12hz-Q8_0.gguf`](https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/main/qwen-tokenizer-12hz-Q8_0.gguf?download=true) |
+| 听写模型 X-ASR，整个文件夹 | 169 MB | [官方压缩包](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)；[Hugging Face 上别人传的一份](https://huggingface.co/lorneluo/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05)，2026-12-31 核对过，模型文件和官方的一样 |
+| 停止词模型，整个文件夹 | 33 MB（压缩包） | [官方压缩包](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models)。Hugging Face 上没有找到一样的 |
+
+#### 模型程序
+
+| 文件 | 大小 | 放哪里 | 下载地址 |
 |---|---|---|---|
 | `llama-server.exe`（按显卡选：NVIDIA 用 CUDA，AMD 用 ROCm，其他用 Vulkan，见 [README](../README.md#显卡用哪个模型程序)） | 视版本而定 | `桌面\rocm\` 或它下面单独的文件夹 | [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases) |
-| `Muse-Glimmer-1.5-30B-NVFP4.gguf` | 16358746144 字节（约 15.2 GB） | `桌面\Muse-Glimmer-1.5-30B-NVFP4.gguf` | [unsloth/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF) |
-| `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | 1664293760 字节（约 1.5 GB） | `桌面\rocm\mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` | [meta-models/Muse-Glimmer-1.5-30B-GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF) |
-| `sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05\`（解压后的文件夹） | 134 MB（压缩包） | `桌面\rocm\speech\` 里面 | [sherpa-onnx asr-models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) |
-| `sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20\`（解压后的文件夹） | 33 MB（压缩包） | `桌面\rocm\speech\` 里面 | [sherpa-onnx kws-models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models) |
 
-- 如果**只缺最后两个语音模型**，**打字可以用，语音不能用**。
+- 如果**只缺听写模型和停止词模型**，**打字可以用，语音不能用**。
 - 放好以后，可以再双击一次 `install.cmd`，或者在项目文件夹里运行下面命令检查：
 
 ```powershell
-.venv\Scripts\python.exe scripts\check_setup.py
+.venv\Scripts\python.exe scripts\check_setup.py --model "$HOME\Desktop\rocm\models\Muse-Glimmer-1.5-30B-NVFP4.gguf"
 ```
 
-全部显示“[通过]”就准备好了。如果模型放在别的位置，可以加上 `--rocm`、`--model`、`--speech` 参数来检查。
+全部显示“[通过]”就准备好了。这个检查只在 `桌面\rocm` 里找 Muse 的视觉文件；你把它放在 `models` 里的话会显示缺少，不影响使用。如果模型放在别的位置，可以加上 `--rocm`、`--model`、`--speech` 参数来检查。
 
 ---
 
@@ -110,7 +132,7 @@
 
 ### 3. 用说的
 
-1. 点 **“用说的”**。主页会最小化，屏幕上出现一个小圆球。
+1. 点 **“用说的”**。屏幕上出现一个小圆球，主页留在原处。
 2. **点一下小球**，变绿就可以说话。
 3. 说完一句停顿一下，它就去做；做完直接说下一句，不用再点。
 4. 不说了，再点一下小球，变灰就是麦克风关了。

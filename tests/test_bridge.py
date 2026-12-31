@@ -156,7 +156,8 @@ def desk(bridge, tmp_path):
 def test_voice_opens_the_ball_and_presses_keep_their_meaning(desk):
     assert desk.order({"do": "choose", "args": ["voice"]})
     desk.until(lambda: desk.ball)
-    assert desk.sink.of("ball")[-1]["open"] and desk.sink.of("window")[-1]["to"] == "small" and desk.session.live
+    assert desk.sink.of("ball")[-1]["open"] and desk.session.live
+    assert not desk.sink.of("window")                                # the home page stays where it is
     desk.session.now = "acting"
     desk.until(lambda: desk.sink.of("ball_state") and desk.sink.of("ball_state")[-1]["through"])           # clicks reach what is below
     desk.session.now = "paused"
@@ -325,6 +326,21 @@ def test_the_guide_knows_what_is_there(bridge, tmp_path):
     done = {x["id"]: x["done"] for x in bridge.ready.steps(s, [], None, windows=True)}
     assert done == {"server": True, "model": False, "eyes": False, "speech": True, "stop": False, "voice": False}
     assert [x["id"] for x in bridge.ready.steps(s, [], None, windows=False)] == ["server", "model", "eyes"]
+
+
+def test_the_guide_names_every_file_on_hugging_face(bridge, tmp_path):
+    from app.own_voice import CODEC, TALKER
+    from app.settings import Settings
+    s = Settings(server_folder=str(tmp_path), speech_folder=str(tmp_path / "speech"))
+    steps = {x["id"]: x for x in bridge.ready.steps(s, [], None, windows=True)}
+    for name in ("model", "eyes", "voice"):
+        assert steps[name]["link"].startswith("https://huggingface.co/") and steps[name]["files"]
+        for f in steps[name]["files"]:
+            assert f["link"].startswith("https://huggingface.co/") and f"/{f['name']}?" in f["link"] and f["size"].endswith(" GB")
+    assert [f["name"] for f in steps["voice"]["files"]] == [TALKER, CODEC]
+    first, table = steps["model"]["files"][1:]
+    assert first["name"].replace("00001-of", "00002-of") in table["note"]          # only under this name is it found as the second part
+    assert not steps["server"]["files"]
 
 
 def test_the_models_of_the_package_need_no_download(bridge, tmp_path, monkeypatch):

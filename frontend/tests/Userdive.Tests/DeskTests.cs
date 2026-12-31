@@ -77,6 +77,29 @@ public class DeskTests
         Assert.Equal(done, desk.IsGuideDone);
     }
 
+    [AvaloniaFact]
+    public void The_guide_shows_every_file_and_shows_it_again_when_it_is_there()
+    {
+        var (desk, back) = New();
+        const string Files = """[{"of":"推荐：A","name":"a.gguf","size":"16.4 GB","link":"https://huggingface.co/x/resolve/main/a.gguf","note":""},{"of":"","name":"b.gguf","size":"1 GB","link":"https://huggingface.co/x/resolve/main/b.gguf","note":"改名为 c.gguf"}]""";
+        void Say(string done) => back.Say("{\"event\":\"guide\",\"steps\":[{\"id\":\"model\",\"title\":\"大模型\",\"link\":\"https://huggingface.co/x\",\"needed\":true,\"done\":" + done + ",\"files\":" + Files + "}]}");
+        Say("false");
+        var window = new Window { Width = 1000, Height = 700, DataContext = desk, Content = new GuidePage() };
+        window.Show();
+        window.UpdateLayout();
+        bool Sees(string text) => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+        Assert.True(Sees("a.gguf") && Sees("改名为 c.gguf") && Sees("去 Hugging Face"));
+        Assert.False(Sees("下载地址"));
+        Say("true");
+        window.UpdateLayout();
+        Assert.False(Sees("a.gguf") || Sees("去 Hugging Face"));
+        var again = window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && b.Content as string == "下载地址");
+        again.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Assert.True(Sees("a.gguf") && Sees("b.gguf"));
+        window.Close();
+    }
+
     [Fact]
     public void Strange_events_change_nothing()
     {

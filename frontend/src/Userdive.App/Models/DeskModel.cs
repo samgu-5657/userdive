@@ -326,7 +326,8 @@ public sealed partial class DeskModel : ObservableObject
     private void TakeGuide(JsonElement e)
     {
         Fill(Guide, e.List("steps").Select((s, i) => new GuideStep(i + 1, s.Text("id"), s.Text("title"), s.Text("words"), s.Text("link"), s.Text("where"),
-                                                                  s.Yes("done"), s.Yes("needed"))));
+                                                                  s.Yes("done"), s.Yes("needed"),
+                                                                  [.. s.List("files").Select(f => new GuideFile(f.Text("of"), f.Text("name"), f.Text("size"), f.Text("link"), f.Text("note")))])));
         GuideDone = -1;                      // so that everything that depends on it is read again
         GuideDone = Guide.Count(s => s.IsDone);
         if (!_guideSeen && !IsGuideDone && Page == Page.Home && !HasTalk)

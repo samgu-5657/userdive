@@ -194,7 +194,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="lead" FontSize="16"
-                     Text="安装包里有运行需要的一切，不用另装 .NET 或 Python。模型要自己下载，打开后的“指南”会一步步带你放好。动手操作只在一台 Windows 11、20 GB 显存的 AMD 显卡上测过。" />
+                     Text="安装包里有运行需要的一切，不用另装 .NET 或 Python。大模型要自己到 Hugging Face 下载，免费，打开后的“指南”会一步步带你放好。动手操作只在一台 Windows 11、20 GB 显存的 AMD 显卡上测过。" />
         </StackPanel>
 
         <!-- news -->

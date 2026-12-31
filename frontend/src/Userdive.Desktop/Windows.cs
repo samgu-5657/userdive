@@ -34,7 +34,6 @@ public sealed class MainWindow : Window
         Opened += (_, _) => { if (OperatingSystem.IsWindows()) Win.ShowIcon(Win.Handle(this)); };
         desk.WindowAsked += what =>
         {
-            if (what == "small") WindowState = WindowState.Minimized;
             if (what == "show") Come();
         };
         desk.FolderAsked += async path => await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));

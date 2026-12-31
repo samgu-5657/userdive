@@ -43,9 +43,6 @@ class Root:
             except Exception:  # noqa: BLE001 - one bad moment must not end the program
                 failed()
 
-    def iconify(self) -> None:
-        self.wire.send("window", to="small")
-
     def deiconify(self) -> None:
         self.wire.send("window", to="show")
 

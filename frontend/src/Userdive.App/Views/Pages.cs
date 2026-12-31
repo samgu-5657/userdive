@@ -226,6 +226,13 @@ public partial class GuidePage : UserControl
 {
     public GuidePage() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>A step that is done hides its files; this shows and hides them again.</summary>
+    private void LookAgain(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Parent: Panel step } && step.Children.OfType<ItemsControl>().FirstOrDefault() is { } files)
+            files.SetCurrentValue(IsVisibleProperty, !files.IsVisible);
+    }
+
     private async void OpenLink(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string link } && Uri.TryCreate(link, UriKind.Absolute, out var address) && address.Scheme == "https"

@@ -10,7 +10,7 @@
         <c:Figure Width="130" Height="130" Look="speaking" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
           <TextBlock Classes="title" Text="把大脑装进来，就能开始" />
-          <TextBlock Classes="soft" Text="模型很大，也有自己的许可，所以不在安装包里。放好一件，这里就自动打勾。" />
+          <TextBlock Classes="soft" Text="大模型太大，不在安装包里，要到 Hugging Face 下载，下面有每个文件的地址。放好一件，这里就自动打勾。" />
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" FontSize="13" Text="{Binding GuideWord}" Margin="14,0,0,0" />
             <ProgressBar Value="{Binding GuidePart}" Height="8" CornerRadius="4" VerticalAlignment="Center" AutomationProperties.Name="准备进度" />
@@ -38,9 +38,26 @@
                   </StackPanel>
                   <TextBlock Classes="soft" Text="{Binding Words}" />
                   <SelectableTextBlock Text="{Binding Where, StringFormat='放在：{0}'}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !IsDone}" />
+                  <Button Classes="b small" Click="LookAgain" Content="下载地址" IsVisible="{Binding CanLookAgain}" Margin="0,5,0,0" HorizontalAlignment="Left" />
+                  <ItemsControl ItemsSource="{Binding Files}" Margin="0,4,0,0" IsVisible="{Binding !IsDone}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="m:GuideFile">
+                        <StackPanel Margin="0,5,0,0" Spacing="2">
+                          <TextBlock Text="{Binding Of}" FontSize="13" FontWeight="SemiBold" Margin="0,3,0,0" IsVisible="{Binding Of, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                            <SelectableTextBlock Text="{Binding Name}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Size}" FontSize="12" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="b small" Click="OpenLink" Tag="{Binding Link}" Content="下载" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}" />
+                          </Grid>
+                          <SelectableTextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </StackPanel>
-                <Button Grid.Column="2" Classes="b small" Classes.main="{Binding IsNeeded}" Click="OpenLink" Tag="{Binding Link}" IsVisible="{Binding !IsDone}" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="link" Size="15" /><TextBlock Text="去下载" VerticalAlignment="Center" /></StackPanel>
+                <Button Grid.Column="2" Classes="b small" Classes.main="{Binding IsNeeded}" Click="OpenLink" Tag="{Binding Link}" VerticalAlignment="Top">
+                  <Button.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!IsDone" /><Binding Path="HasLink" /></MultiBinding></Button.IsVisible>
+                  <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="link" Size="15" /><TextBlock Text="{Binding LinkWord}" VerticalAlignment="Center" /></StackPanel>
                 </Button>
               </Grid>
             </Border>

@@ -39,7 +39,7 @@ STATE = {"off": "麦克风关着。点小球或“开麦克风”就可以说话
          "acting": "正在操作电脑，请先别碰鼠标键盘。动一下就会停", "paused": "停在一半。点“继续”接着做，或直接说新的指令",
          "gone": "操作电脑的程序自己退出了，请重新选一种方式", "speaking": "正在读结果，点一下小球就不读了"}
 HOW = """换模型只要三步：
-1. 下载 .gguf 模型文件。要能看图的话，还要同一个模型的视觉文件，文件名里一般有 mmproj。
+1. 下载 .gguf 模型文件，“指南”里有 Hugging Face 的地址。要能看图的话，还要同一个模型的视觉文件，文件名里一般有 mmproj。
 2. 点“打开模型文件夹”，把文件放进去（{folder}）。
 3. 点“刷新”，再点那个模型后面的“使用”。视觉文件和显卡层数会自动配好。换完建议点一次“试一试这个模型”。"""
 
@@ -374,8 +374,7 @@ class Desk:
                                  "type": "可以打字了。它做事时请别碰鼠标键盘。",
                                  "plan": "只看计划：无论说什么、写什么，都不会操作电脑。"}[mode])
         if mode == "voice" and not self.session.voice_problem:
-            self._show_ball()
-            self.root.iconify()
+            self._show_ball()                # the home page stays as it is: the user closes or shrinks it when they like
         else:
             self.home.entry.focus_set()
 

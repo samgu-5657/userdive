@@ -128,7 +128,19 @@ def test_the_program_that_fits_the_card_is_started(desk, monkeypatch):
     desk.choose("type")
     desk.until(lambda: desk.session)
     assert desk.server.programs == [(exe, "CUDA0")]
-    assert "RTX 4090" in desk._runs_on() and "CUDA" in desk._runs_on()
+    assert "RTX 4090" in desk._runs_on() and "CUDA" in desk._runs_on() and "显存" not in desk._runs_on()          # how much is not known
+    desk.server.stop()
+    desk.card = card.memory
+    monkeypatch.setattr(main, "memory_in_use", lambda: 3 << 30)
+    desk._card_used = 0
+    desk.refresh_models()
+    desk.until(lambda: desk._card_used)
+    assert "显存 24.0 GB，其他程序占 3.0 GB" in desk._runs_on()
+    desk.server.state, desk._card_used = "ready", 1 << 30
+    done = []
+    desk.refresh_models(then=lambda: done.append(1))
+    desk.until(lambda: done)
+    assert desk._card_used == 1 << 30          # our own model does not count as another program
     desk.server.stop()
     monkeypatch.setattr(engines, "choose", lambda folder, c: engines.Engine(exe, "rocm", sees=False))
     desk.start_model()

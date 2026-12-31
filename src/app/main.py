@@ -61,7 +61,7 @@ class Desk:
         self.card = card_memory() if card is None else card
         self.engine: engines.Engine | None = None           # the program the model runs with, once somebody looked
         self.memory = Memory(memory_file, self.settings.remember)
-        self._card_used = 0                  # by other programs, when the model was started last
+        self._card_used = 0                  # by other programs, when somebody looked last while no model of ours was running
         self.files: list[ModelFile] = []
         self.session: Session | None = None
         self.mode = ""
@@ -168,13 +168,16 @@ class Desk:
         card, e = engines.best_card(), self.engine
         if e is None or not e.exe.is_file():
             return ""
-        return f"\n显卡：{card.name if card else '没有认出来'}\n模型程序：{engines.NAMES[e.kind]} 版，{e.exe.parent}" + ("" if e.sees else "。用不了你的显卡，会非常慢")
+        memory = f"，显存 {self.card / GB:.1f} GB，其他程序占 {self._card_used / GB:.1f} GB" if card and self.card else ""
+        return f"\n显卡：{card.name if card else '没有认出来'}{memory}\n模型程序：{engines.NAMES[e.kind]} 版，{e.exe.parent}" + ("" if e.sees else "。用不了你的显卡，会非常慢")
 
     def refresh_models(self, then=lambda: None) -> None:
         folders, chosen = self.settings.model_folders(), self.settings.model
 
         def find():
             self._engine()
+            if self.card and self.server.state in ("off", "failed"):
+                self._card_used = memory_in_use()
             files = find_models(folders)
             if chosen and Path(chosen).is_file() and all(str(f.path) != chosen for f in files):
                 files.append(look_at(Path(chosen)))

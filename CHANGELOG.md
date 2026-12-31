@@ -5,10 +5,26 @@
 
 ## [未发布]
 
+## [0.4.3] - 2026-12-31
+
+0.4.1 和 0.4.2 没有单独发布，它们的改动都在这一版里。
+
+### 从 0.4.0 升级，最明显的变化
+
+- 说话：做到一半可以改正、补充或说“算了”；半句话会等你说完；旁边人说话不再抢着回答；她念的时候你也能插话。说“停”马上就停。
+- 模型：支持 Qwen4-35B，显卡放几层自动算好。
+- 点网页：先读整页的列表再点，分得清第几条结果、哪个是广告。
+- 你没提到记事本时，她不碰你的笔记。
+- 做不成的事不会一直卡着；主页显示做到哪一步；多了“错误记录”。
+- 多了麦克风按钮、“让澪汐休息”和启动进度条；关闭语音能还给电脑约 3.7 GB 内存。
+
+下面只写这一版新加的；完整清单见[更新日志](https://github.com/samgu-5657/userdive/blob/main/CHANGELOG.md)里的 0.4.2 和 0.4.1。
+
 ### 新增
 
 - 自动认出显卡并选对应的模型程序：NVIDIA 用 CUDA，AMD 用 ROCm，用不了时改用 Vulkan。几个版本可以同时放着，各放各的文件夹。“模型”页写着现在用的是哪张卡、哪个版本，“指南”按你的显卡说该下载哪个。CUDA 版还没有在 NVIDIA 显卡上测过。
 - 电脑里还有核显时，会指定用独立显卡。
+- “模型”页写着显存有多大、其他程序占了多少。
 
 ### 修复
 
@@ -170,9 +186,10 @@
 - 安装包没有签名，第一次打开时系统会提醒。
 - 模型不在安装包里，要自己下载。
 
-[未发布]: https://github.com/samgu-5657/userdive/compare/v0.4.2...HEAD
-[0.4.2]: https://github.com/samgu-5657/userdive/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/samgu-5657/userdive/compare/v0.4.0...v0.4.1
+[未发布]: https://github.com/samgu-5657/userdive/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/samgu-5657/userdive/compare/v0.4.0...v0.4.3
+[0.4.2]: https://github.com/samgu-5657/userdive/compare/669c4ca...06f2ac9
+[0.4.1]: https://github.com/samgu-5657/userdive/compare/v0.4.0...669c4ca
 [0.4.0]: https://github.com/samgu-5657/userdive/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/samgu-5657/userdive/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/samgu-5657/userdive/compare/v0.1.0...v0.2.0

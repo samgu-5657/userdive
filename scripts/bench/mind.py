@@ -132,6 +132,7 @@ class Pages:
     def everything(self): return self._read("")["elements"]
     def settled(self): ...
     def begin(self, intent): ...
+    def leave_notes(self): return None
     def written(self, hwnd): return []
     def progress(self, text): self.said.append(text)
     def _title(self, hwnd): return self.pages[self.at][0]

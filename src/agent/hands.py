@@ -21,7 +21,7 @@ from locator.core import PICTURE
 from locator.match import clean
 
 from .mind import MONEY
-from .plan import COPIED, SOUNDS, WINDOWS, Step, quoted, web_address
+from .plan import BROWSER, COPIED, NOTES, SOUNDS, WINDOWS, Step, quoted, web_address
 from .project import asks_for_trust, describe, editor_says, look_through, report
 from .reading import browser_tabs, inside, page_area
 from .sounds import on_screen
@@ -232,6 +232,10 @@ class Hands:
         fn = getattr(self, f"_{step.intent}", None)
         if fn is None:
             return failed(f"我还不会“{step.describe()}”，没有执行")
+        if step.intent in ("click", "press", "scroll", "copy_text") or "target" in step.slots:
+            why = None if self.note is not None and self.window == self.note.hwnd else self.leave_notes()        # its own note is its own
+            if why:
+                return failed(why)
         out = fn(step.slots)
         self.just_opened = step.intent == "open_app"
         return out
@@ -849,8 +853,24 @@ class Hands:
 
     def _browser(self, name: str) -> str:
         """The one that was named, else the one in use."""
-        app = self._app_id(name) if name else next((a for a, h in self.used.items() if h == self.window and a in ("edge", "chrome")), None)
+        used = [a for a in self.used if a in ("edge", "chrome")]
+        named = BROWSER.search(self.context.words) if self.context is not None else None
+        app = self._app_id(name) if name else next((a for a in used if self.used[a] == self.window), None) or (self._app_id(named[1] or named[2]) if named else used[-1] if used else None)
         return app if app in ("edge", "chrome") else "edge"
+
+    def leave_notes(self) -> str | None:
+        """The user's notes are private: unless they spoke of them, nothing is read or pressed in a Notepad window that happens to be in
+        front. Goes back to the browser this task works with; else says why it stops."""
+        if self.context is None or NOTES.search(self.context.all_words()):
+            return None
+        windows = {w["hwnd"]: (w.get("process_name") or "").lower() for w in (self._read("list_windows") or {}).get("windows", [])}
+        if windows.get(self.window) != PROCESSES["notepad"]:
+            return None
+        back = next((h for a, h in reversed(self.used.items()) if a in ("edge", "chrome") and h in windows), None)
+        if back is None:
+            return "现在最前面是你的记事本，你没有说要用它，所以我没有动它。请告诉我要在哪个窗口里做"
+        self.window = back
+        return None
 
     def _search(self, s) -> Outcome:
         asked = s.get("app", "").lower()     # "换成必应搜" names the site, not a browser

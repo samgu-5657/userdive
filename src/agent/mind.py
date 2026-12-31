@@ -422,6 +422,9 @@ class Mind:
             hands.window = hands.window or hands._in_view()
             if hands.window is None:
                 return failed("没有看到可以操作的窗口，请先打开它")
+            why = hands.leave_notes()
+            if why:
+                return failed(why)
             hands.begin("see")                                   # every move has its own time
             hands.settled()
             title, els, items, area = self._look(hands)

@@ -277,6 +277,26 @@ BROWSER = re.compile(r"(?:用|在|打开|\b(?:use|with|in|open)\b)\s*(?:我的|�
 SITE = re.compile(r"(?:打开|进入?|去|上|\bopen\b|\bgo to\b).{1,40}(?:官网|官方网站|网站|主页|首页|website|web site|home ?page)[吧了一下。\s]*$", re.I)
 
 
+NOTES = re.compile(r"记事本|笔记|记下|记到|记一|抄|写下|备忘|保存|存到|\b(?:notepad|notes?|write down)\b", re.I)
+SEARCH_BOX = re.compile(r"搜索[框栏]|搜索的框|search (?:box|bar|field)", re.I)
+
+
+def _on_the_page(text: str, steps: tuple[Step, ...]) -> tuple[Step, ...]:
+    """Words to write without a place go into a new note. After a web page was opened, and if nobody speaks of a note, they belong on that
+    page: into its search field if the user says so, else the mind finds the place."""
+    web = False
+    for i, s in enumerate(steps):
+        if s.intent in ("open_url", "search"):
+            web = True
+        elif s.intent in ("open_app", "check_project"):
+            web = False
+        elif s.intent == "type_text" and web and not {"target", "app"} & s.slots.keys() and not COPIED.search(s.slots["text"]) and not NOTES.search(text):
+            if not SEARCH_BOX.search(text):
+                return (*steps[:i], Step("see"))
+            steps = (*steps[:i], Step("type_text", {**s.slots, "target": "搜索框"}), *steps[i + 1:])
+    return steps
+
+
 def review(text: str, plan: Plan) -> Plan:
     """Rules that hold whatever the model says."""
     same = lambda t: re.sub(r"\W", "", t)  # noqa: E731
@@ -298,6 +318,8 @@ def review(text: str, plan: Plan) -> Plan:
     last = plan.steps[-1] if plan.steps else None
     if last and last.intent == "settings" and not re.search(r"(打开|进入?|去|看看?).{0,12}设置(页面?|界面)?[吧了，。\s]*$|^\W*(打开|进入?)设置里?面?的", text):
         plan = Plan("steps", (*plan.steps, Step("see")))        # something is to be changed or read there, not only shown
+    if plan.kind == "steps":
+        plan = Plan("steps", _on_the_page(text, plan.steps))
     for s in plan.steps:
         if s.intent == "type_text" and (SECRET.search(s.slots.get("target", "")) or SECRET.search(text)):
             return Plan("refuse", message="我不能替你输入密码或验证码，请你自己输入。")

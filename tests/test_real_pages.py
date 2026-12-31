@@ -80,3 +80,52 @@ def test_the_real_tasks_are_judged_by_answer_and_page():
     assert judge(stock, "还有 **8本** 库存", ["Vagabonding: An Uncommon Guide"])["right"]
     assert not judge(stock, "还有 18 本", ["Vagabonding"])["right"] and not judge(stock, "还有 8 本", ["Travel"])["right"]
     assert json.dumps(TASKS) and all(t[1].startswith("https://") for t in TASKS)
+
+
+# ------------------------------------------------------------------ the second run: words that went into a note, and the owner's notes
+@pytest.mark.parametrize("text,steps_,want", [
+    ("打开 https://a.example，在搜索框搜“铁塔”", [("open_url", {"url": "a.example"}), ("type_text", {"text": "铁塔"}), ("press", {"key": "enter"})], ["open_url", "type_text", "press"]),
+    ("打开 https://a.example 留言说你好", [("open_url", {"url": "a.example"}), ("type_text", {"text": "你好"}), ("press", {"key": "enter"})], ["open_url", "see"]),
+    ("打开 https://a.example，把价格抄到记事本", [("open_url", {"url": "a.example"}), ("copy_text", {"target": "价格"}), ("type_text", {"text": "{copied}"}), ("save", {})],
+     ["open_url", "copy_text", "type_text", "save"]),
+    ("写一句明天开会", [("type_text", {"text": "明天开会"})], ["type_text"])])
+def test_words_without_a_place_stay_on_the_page_that_was_opened(text, steps_, want):
+    plan = review(text, Plan("steps", tuple(Step(i, s) for i, s in steps_)))
+    assert [s.intent for s in plan.steps] == want
+    typed = [s for s in plan.steps if s.intent == "type_text"]
+    assert not typed or typed[0].slots.get("target") == ("搜索框" if "搜索框" in text else None)
+
+
+def notepad_in_front(r, monkeypatch, browser=None):
+    windows = [{"hwnd": 7, "process_name": "Notepad.exe", "title": "private"}, *([{"hwnd": 8, "process_name": "chrome.exe", "title": "page"}] if browser else [])]
+    real = type(r.hands)._read
+    monkeypatch.setattr(type(r.hands), "_read", lambda self, a, **p: {"windows": windows} if a == "list_windows" else real(self, a, **p))
+    r.hands.window, r.hands.used = 7, {"chrome": 8} if browser else {}
+
+
+def test_the_owners_notes_are_left_alone(thinking, monkeypatch):  # noqa: F811
+    r = thinking(["第一条笔记"], *moves(["click", 1]))
+    notepad_in_front(r, monkeypatch)
+    out = see(r, "点第一个")
+    assert out.status == "failed" and "没有动它" in out.message and not r.model.asked and not clicks(r.env)
+    r.hands.context.words = "点第一个"
+    assert r.hands.do(Step("click", {"target": "第一条笔记"})).status == "failed" and not clicks(r.env)
+    r.hands.context.words = "点一下记事本里的第一条笔记"                              # the user speaks of them
+    assert r.hands.leave_notes() is None
+
+
+def test_it_goes_back_to_the_browser_it_works_with(thinking, monkeypatch):  # noqa: F811
+    r = thinking(["x"])
+    notepad_in_front(r, monkeypatch, browser=True)
+    r.hands.context.words = "进那个条目"
+    assert r.hands.leave_notes() is None and r.hands.window == 8
+
+
+def test_an_address_opens_in_the_browser_that_was_named_or_is_in_use(thinking):  # noqa: F811
+    h = thinking(["x"]).hands
+    h.context.words = "用 Chrome 打开它"
+    assert h._browser("") == "chrome" and h._browser("edge") == "edge"
+    h.context.words, h.used, h.window = "打开它", {"chrome": 8}, 7
+    assert h._browser("") == "chrome"
+    h.used = {}
+    assert h._browser("") == "edge"

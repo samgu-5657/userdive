@@ -148,6 +148,26 @@ def test_the_program_that_fits_the_card_is_started(desk, monkeypatch):
     assert desk.server.programs[1] == (exe, "") and "会非常慢" in desk._runs_on()
 
 
+def test_the_card_and_what_is_used_of_it_are_shown(desk, monkeypatch):
+    engines, shown = main.engines, []
+    monkeypatch.setattr(desk.home, "show_card", lambda **k: shown.append(k), raising=False)
+    monkeypatch.setattr(engines, "best_card", lambda: None)
+    desk._show_card(0)
+    assert not shown                                       # no card was recognised: no line about it
+    monkeypatch.setattr(engines, "best_card", lambda: engines.Card("AMD Radeon RX 7900 XT", "amd", 20 << 30))
+    exe = main.Path(desk.settings.server_folder) / "llama-server.exe"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(b"")
+    desk.card, desk.engine = 20 << 30, engines.Engine(exe, "rocm")
+    desk._show_card(15 << 30)
+    assert shown[-1] == {"name": "AMD Radeon RX 7900 XT", "memory": "20.0 GB", "part": 75, "words": "已用 15.0 GB，还剩 5.0 GB", "program": "模型程序：ROCm 版"}
+    desk._show_card(0)
+    assert shown[-1]["words"] == "" and shown[-1]["memory"] == "20.0 GB"           # how much is used is not known
+    desk.card = 0
+    desk._show_card(0)
+    assert shown[-1]["memory"] == "" and "没有自己的显存" in shown[-1]["words"]
+
+
 def test_changing_the_model_restarts_it_and_comes_back(desk):
     desk.choose("type")
     desk.until(lambda: desk.session)

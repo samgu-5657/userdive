@@ -59,6 +59,13 @@ public sealed partial class DeskModel : ObservableObject
     [ObservableProperty] public partial string ModelTrouble { get; set; } = "";
     [ObservableProperty] public partial string UsingTitle { get; set; } = "还没有选模型";
     [ObservableProperty] public partial string UsingDetail { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCard))] public partial string CardName { get; set; } = "";
+    [ObservableProperty] public partial string CardMemory { get; set; } = "";
+    [ObservableProperty] public partial string CardWords { get; set; } = "";
+    [ObservableProperty] public partial string CardProgram { get; set; } = "";
+    [ObservableProperty] public partial double CardUsed { get; set; }
+    /// <summary>The graphics card was recognised.</summary>
+    public bool HasCard => CardName.Length > 0;
     [ObservableProperty] public partial string Layers { get; set; } = "";
     [ObservableProperty] public partial string LayersHint { get; set; } = "";
     [ObservableProperty] public partial string ModelLine { get; set; } = "";
@@ -232,6 +239,10 @@ public sealed partial class DeskModel : ObservableObject
                 break;
             case "models":
                 TakeModels(e);
+                break;
+            case "card":
+                (CardName, CardMemory, CardWords, CardProgram) = (e.Text("name"), e.Text("memory"), e.Text("words"), e.Text("program"));
+                CardUsed = e.TryGetProperty("part", out var share) && share.TryGetDouble(out var used) ? used : 0;
                 break;
             case "speech":
                 TakeEars(e);

@@ -366,7 +366,7 @@ class Home:
         if not rows:
             label(self.list, "还没有找到模型文件", 10, SOFT).pack(pady=24)
         self.using.configure(text=using["title"] if using else "还没有选模型")
-        self.using_file.configure(text=using["detail"] if using else "")
+        self.using_file.configure(text=using["detail"] + using.get("runs_on", "") if using else "")
         self.layers_hint.configure(text=using["layers_hint"] if using else "")
         if self.root.focus_get() is not self.layers:
             self.layers.delete(0, tk.END)

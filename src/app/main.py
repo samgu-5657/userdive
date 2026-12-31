@@ -124,6 +124,8 @@ class Desk:
     def _watch_server(self) -> None:
         while not self._closing:
             self.server.look()
+            used = memory_in_use() if self.card else 0
+            self._later(lambda u=used: self._show_card(u))
             time.sleep(2)
 
     def _show_state(self) -> None:
@@ -163,6 +165,16 @@ class Desk:
         self.engine = engines.choose(Path(self.settings.server_folder), engines.best_card())
         return self.engine
 
+    def _show_card(self, used: int) -> None:
+        """used: what all programs together occupy on the card at this moment, our own model too."""
+        card, e = engines.best_card(), self.engine
+        if self._closing or card is None or e is None:
+            return
+        known = bool(self.card and used)
+        self.home.show_card(name=card.name, memory=f"{self.card / GB:.1f} GB" if self.card else "", part=round(100 * min(1.0, used / self.card)) if known else 0,
+                            words=f"已用 {used / GB:.1f} GB，还剩 {max(0, self.card - used) / GB:.1f} GB" if known else "没有自己的显存" if not self.card else "",
+                            program=(f"模型程序：{engines.NAMES[e.kind]} 版" if e.sees else "现有的模型程序用不了这张显卡，会非常慢") if e.exe.is_file() else "还没有模型程序，看看“指南”")
+
     def _runs_on(self) -> str:
         """The card and the program, for the user."""
         card, e = engines.best_card(), self.engine
@@ -200,7 +212,7 @@ class Desk:
             eyes, layers, by_hand = self._parts(now)
             most = now.blocks + 1
             hint = f"共 {most} 层，" + (f"自动算出放 {'全部' if layers >= most else layers}" if not by_hand else "这是你填的；清空再点应用就改回自动")
-            using = {"title": now.title, "detail": f"{now.path}\n视觉文件：{eyes.path if eyes else '没有，不能看图'}{self._runs_on()}",
+            using = {"title": now.title, "detail": f"{now.path}\n视觉文件：{eyes.path if eyes else '没有，不能看图'}", "runs_on": self._runs_on(),
                      "layers": str(min(layers, most)), "layers_hint": hint}
         self.home.show_models(rows, using, HOW.format(folder=self.settings.models_folder))
 

@@ -52,6 +52,7 @@ public sealed class DemoBackend : IBackend
              "rows":[{"title":"Muse-Glimmer-1.5-30B","detail":"15.2 GB   能看图","path":"a","using":true,"usable":true},
                      {"title":"Open-Skydive-Reflex-4B","detail":"4.1 GB   能看图","path":"b","using":false,"usable":true}]}
             """);
+        Say("""{"event":"card","name":"AMD Radeon RX 7900 XT","memory":"19.9 GB","part":95,"words":"已用 18.9 GB，还剩 1.0 GB","program":"模型程序：ROCm 版"}""");
         Say("""
             {"event":"speech","folder":"桌面\\rocm\\speech","line":"",
              "using":{"title":"X-ASR","detail":"没有载入，不占内存。打开语音时才载入。在处理器上运行，不占显存","stop":"停止词模型：5 MB，专门听“停止”，固定不换"},

@@ -18,6 +18,7 @@ public sealed class Figure : Control
     public static readonly StyledProperty<string> PartProperty = AvaloniaProperty.Register<Figure, string>(nameof(Part), "bust");
     public static readonly StyledProperty<string> OutfitProperty = AvaloniaProperty.Register<Figure, string>(nameof(Outfit), "");
     public static readonly StyledProperty<bool> IsCalmProperty = AvaloniaProperty.Register<Figure, bool>(nameof(IsCalm), inherits: true);
+    public static readonly StyledProperty<bool> IsPaintedProperty = AvaloniaProperty.Register<Figure, bool>(nameof(IsPainted), inherits: true);
     public static readonly StyledProperty<Pose?> StillProperty = AvaloniaProperty.Register<Figure, Pose?>(nameof(Still));
     public static readonly StyledProperty<Color> InkProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Ink), Color.Parse("#161B33"));
     public static readonly StyledProperty<Color> GroundProperty = AvaloniaProperty.Register<Figure, Color>(nameof(Ground), Color.Parse("#F7F8FC"));
@@ -40,7 +41,7 @@ public sealed class Figure : Control
     private Point? _pointer;
     private TopLevel? _top;
 
-    static Figure() => AffectsRender<Figure>(LoudProperty, PartProperty, OutfitProperty, IsCalmProperty, InkProperty, GroundProperty, AccentProperty, StillProperty);
+    static Figure() => AffectsRender<Figure>(LoudProperty, PartProperty, OutfitProperty, IsCalmProperty, IsPaintedProperty, InkProperty, GroundProperty, AccentProperty, StillProperty);
 
     public Figure()
     {
@@ -57,6 +58,8 @@ public sealed class Figure : Control
     public string Outfit { get => GetValue(OutfitProperty); set => SetValue(OutfitProperty, value); }
     /// <summary>Stands still, for whoever does not like things that move.</summary>
     public bool IsCalm { get => GetValue(IsCalmProperty); set => SetValue(IsCalmProperty, value); }
+    /// <summary>Only the painting with the face that fits, always in the same pose: one or two pictures instead of a hundred layers. For the website, where moving her is too slow.</summary>
+    public bool IsPainted { get => GetValue(IsPaintedProperty); set => SetValue(IsPaintedProperty, value); }
     /// <summary>Held in one pose, for pictures.</summary>
     public Pose? Still { get => GetValue(StillProperty); set => SetValue(StillProperty, value); }
     public Color Ink { get => GetValue(InkProperty); set => SetValue(InkProperty, value); }
@@ -74,7 +77,7 @@ public sealed class Figure : Control
     /// <summary>She was touched: a hop, and another face for a moment.</summary>
     public void Poke(string face = "speaking")
     {
-        if (IsCalm) return;
+        if (IsCalm || IsPainted) return;
         (_play, _playUntil, _hoppedAt) = (face, Now + 1.3, Now);
         if (Now > _waveAt + Motion.WaveTime || Now < _waveAt) _waveAt = Now + 0.15;
         _motion.Push(new Vector(_chance.NextDouble() * 6 - 3, 9));
@@ -114,14 +117,14 @@ public sealed class Figure : Control
             if (IsCalm || !_timer.IsEnabled) Turn(Look);
             InvalidateVisual();
         }
-        if (change.Property == IsCalmProperty || change.Property == StillProperty) Pace();
+        if (change.Property == IsCalmProperty || change.Property == IsPaintedProperty || change.Property == StillProperty) Pace();
     }
 
     private void Moved(object? sender, PointerEventArgs e) => (_pointer, _movedAt) = (e.GetPosition(this), Now);
 
     private void Pace()
     {
-        if (IsCalm || Still is not null || _top is null) _timer.Stop(); else _timer.Start();
+        if (IsCalm || IsPainted || Still is not null || _top is null) _timer.Stop(); else _timer.Start();
         InvalidateVisual();
     }
 
@@ -279,7 +282,7 @@ public sealed class Figure : Control
         else if (Part == "full" && Look == "listening")                              // the only one that also tells how loud it is
             Sign(c, new Rect(place.X + (worn.FaceAt.X - 200) * scale, place.Y + (worn.FaceAt.Y - 188) * scale, 400 * scale, 400 * scale), t);
 
-        void Puppet(bool fades) => c.Custom(new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
+        void Puppet(bool fades) => c.Custom(IsPainted ? new Painting(place, cut, worn, Look, fades) : new Puppet(place, cut, worn, _before, moves ? _shown : Look, (float)part, pose, fades));
     }
 
     /// <summary>The shadow at her feet: she stands on something. Away from the light she looks to, and smaller while she is in the air.</summary>

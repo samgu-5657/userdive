@@ -320,6 +320,46 @@ internal sealed class Puppet(Rect place, Rect cut, Outfit worn, string before, s
     }
 }
 
+/// <summary>The painting itself and the face on it, as they are: nothing is bent, so it costs next to nothing to draw again.</summary>
+internal sealed class Painting(Rect place, Rect cut, Outfit worn, string look, bool fades) : ICustomDrawOperation
+{
+    private static readonly SKSamplingOptions Smooth = new(SKFilterMode.Linear, SKMipmapMode.Linear);
+    private (Rect, Rect, Outfit, string, bool) Shown => (place, cut, worn, look, fades);
+
+    public Rect Bounds => place;
+    public bool HitTest(Point p) => place.Contains(p);
+    public bool Equals(ICustomDrawOperation? other) => other is Painting p && p.Shown == Shown;
+    public void Dispose() { }
+
+    public void Render(ImmediateDrawingContext context)
+    {
+        if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } feature) return;
+        using var lease = feature.Lease();
+        var canvas = lease.SkCanvas;
+        canvas.Save();
+        canvas.ClipRect(place.ToSKRect());
+        if (fades) canvas.SaveLayer();
+        Draw("figure", new Rect(Outfit.Whole));
+        if (Array.IndexOf(Wardrobe.Moods, look) >= 0) Draw(look, worn.FaceRect);
+        if (fades)
+        {
+            using var mist = SKShader.CreateLinearGradient(new(0, (float)(place.Bottom - place.Height * 0.26)), new(0, (float)place.Bottom), [SKColors.Black, SKColors.Transparent], SKShaderTileMode.Clamp);
+            using var paint = new SKPaint { Shader = mist, BlendMode = SKBlendMode.DstIn };
+            canvas.DrawPaint(paint);
+            canvas.Restore();
+        }
+        canvas.Restore();
+
+        void Draw(string name, Rect area)
+        {
+            var scale = place.Width / cut.Width;
+            var to = new Rect(place.X + (area.X - cut.X) * scale, place.Y + (area.Y - cut.Y) * scale, area.Width * scale, area.Height * scale);
+            var picture = Wardrobe.Picture(worn, name);
+            canvas.DrawImage(picture, SKRect.Create(picture.Width, picture.Height), to.ToSKRect(), Smooth);
+        }
+    }
+}
+
 /// <summary>Her bust in one small flat picture, for where many of them stand side by side and none moves.</summary>
 internal sealed class Thumbnail(Rect place, Outfit worn) : ICustomDrawOperation
 {

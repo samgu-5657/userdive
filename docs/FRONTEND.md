@@ -17,7 +17,7 @@ src/bridge/                 Python 这一侧的桥
 1. **只有三种颜色**：底色 `#F7F8FC`、墨色 `#161B33`、强调色 `#5B4BFF`。更浅的都是它们的半透明。夜晚时底色和墨色对调。颜色只写在 `Theme.axaml`，网页的首屏样式抄同样三个值。
 2. **状态不靠颜色区分**，靠澪汐的表情、姿势、小图标和文字。
 3. 标题用得意黑，正文用系统中文字体；网页和缺字体的 Linux 用自带的 Noto Sans SC。
-4. 会动的东西都要听“安静一点”的设置；网页还要听系统的“减少动态效果”。
+4. 会动的东西都要听“安静一点”的设置；网页还要听系统的“减少动态效果”。网页上的澪汐固定不动（`Figure.IsPainted`），逐层动起来在浏览器里太卡。
 5. 说清楚没有的功能，不放点了没反应的按钮。
 
 澪汐的样子（`Look`）：`off` 待命、`listening` 在听、`thinking` 在想、`acting` 在做、`paused` 停一半、`ask` 问你、`halted` 停手、`speaking` 在读、`gone` 后台不在。
@@ -56,7 +56,7 @@ src/bridge/                 Python 这一侧的桥
 | `speech` | 听写模型：`rows[]`、正在用的 `using`、文件夹、上次更换的结果 `line`。只在 Windows 上有 |
 | `guide` | 还缺哪些文件：`steps[]` |
 | `memory`、`setting`、`setting_line` | 记忆；改好的设置；保存结果 |
-| `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，是屏幕底部的文字条）；`through` 为真时鼠标点击要穿过她和气泡 |
+| `ball`、`ball_state`、`strip` | 悬浮澪汐和她旁边的气泡（她不在桌面上时，两个都没有）；`through` 为真时鼠标点击要穿过她和气泡 |
 | `confirm`、`confirm_over` | 要问用户的事；问题已经结束 |
 | `window`、`open_folder` | 请窗口缩小、出现（提醒到点时也是）、把光标放进输入框；打开文件夹 |
 | `trouble`、`fatal` | 出了一次错；后端没法继续 |

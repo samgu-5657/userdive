@@ -134,9 +134,12 @@ class Session:
                 agent.interpreter.vocabulary = agent.typed.vocabulary = memory.vocabulary
             ears = source = NoMicrophone()
             try:
-                from speech.ears import Ears
+                from speech.ears import Ears, EarsOnDemand
                 from speech.microphone import Microphone
-                ears, source = Ears(Path(settings.speech_folder), Path(self._tmp.name) / "words.txt", chosen=settings.speech_model), Microphone()
+                folder, words, chosen = Path(settings.speech_folder), Path(self._tmp.name) / "words.txt", settings.speech_model
+                if not Ears.there(folder, chosen):
+                    raise StopIteration
+                ears, source = EarsOnDemand(lambda: Ears(folder, words, chosen=chosen)), Microphone()      # loaded when the voice is switched on
             except (OSError, StopIteration):
                 self.voice_problem = "没有找到语音模型，现在只能打字"
             except Exception as e:  # noqa: BLE001 - no microphone, a driver problem: typing still works

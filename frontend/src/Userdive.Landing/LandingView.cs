@@ -65,6 +65,7 @@ public partial class LandingView : UserControl
     public LandingView()
     {
         AvaloniaXamlLoader.Load(this);
+        SetValue(Figure.IsPaintedProperty, true);             // also in the window for trying out; the program itself moves her
         _scroll = this.FindControl<ScrollViewer>("Whole")!;
         _swim.Tick += (_, _) => _step();
         AddHandler(PointerWheelChangedEvent, (_, _) => _swim.Stop(), RoutingStrategies.Tunnel);          // the visitor's hand comes first

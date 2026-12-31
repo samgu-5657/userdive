@@ -27,6 +27,28 @@
       <Setter Property="FontSize" Value="12" />
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
+    <!-- sewn like her collar: a dark rim, a light one inside, the shell from her hair on the corner, two pearls and a wave at the hem -->
+    <Style Selector="Button.sea">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel x:Name="Shape" Height="44" ClipToBounds="False" Background="Transparent" RenderTransform="translateY(0px)">
+            <Panel.Transitions><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="BackEaseOut" /></Transitions></Panel.Transitions>
+            <Border x:Name="Rim" CornerRadius="22" Background="{DynamicResource PearlLit}" BorderBrush="{DynamicResource Ink}" BorderThickness="1.8" />
+            <Border CornerRadius="19" Margin="3.5" BorderBrush="{DynamicResource Accent}" BorderThickness="1" Opacity="0.7" />
+            <c:Trim Kind="wave" Width="20" Height="5" Margin="0,0,20,8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Ink="{DynamicResource Accent}" Opacity="0.65" />
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" Margin="8,0,44,0" VerticalAlignment="Center" />
+            <c:Trim Width="28" Height="23" Margin="0,-7,-5,0" HorizontalAlignment="Right" VerticalAlignment="Top" RenderTransform="rotate(18deg)" Ink="{DynamicResource Accent}" Ground="{DynamicResource Ground}" />
+            <Ellipse Width="7" Height="7" Margin="0,0,16,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource Ground}" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" />
+            <Ellipse Width="5" Height="5" Margin="0,0,9,1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource Ground}" Stroke="{DynamicResource Accent}" StrokeThickness="1.2" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Panel#Shape"><Setter Property="RenderTransform" Value="translateY(-2px)" /></Style>
+      <Style Selector="^:pressed /template/ Panel#Shape"><Setter Property="RenderTransform" Value="translateY(1px)" /></Style>
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="58,*">
@@ -34,8 +56,8 @@
     <Border Background="Transparent" w:WindowDecorationProperties.ElementRole="TitleBar" />
 
     <!-- the bar of capsules -->
-    <DockPanel x:Name="Bar" Margin="150,14,18,0" LastChildFill="False" Height="34">
-      <Border Classes="capsule" DockPanel.Dock="Left">
+    <DockPanel x:Name="Bar" Margin="150,8,18,0" LastChildFill="False" Height="46" ClipToBounds="False">
+      <Border Classes="capsule" DockPanel.Dock="Left" Height="34" VerticalAlignment="Center">
         <Panel>
         <ProgressBar Value="{Binding Loading}" IsVisible="{Binding IsModelLoading}" Height="3" MinHeight="3" CornerRadius="1.5" VerticalAlignment="Bottom" Margin="0,0,0,-5"
                      AutomationProperties.Name="模型载入进度" />
@@ -49,8 +71,21 @@
         </StackPanel>
         </Panel>
       </Border>
-      <Button Classes="b small" DockPanel.Dock="Left" Margin="8,0,0,0" Command="{Binding DoCommand}" CommandParameter="model"
-              IsEnabled="{Binding CanSwitchModel}" Content="{Binding ModelButton}" />
+      <Button x:Name="Sleep" Classes="sea" DockPanel.Dock="Left" Margin="12,0,0,0" Command="{Binding SleepCommand}" ToolTip.Tip="{Binding SleepTip}" AutomationProperties.Name="{Binding SleepWord}">
+        <StackPanel Orientation="Horizontal" Spacing="9">
+          <!-- a pearl with the moon in it, or the sun -->
+          <Panel Width="30" Height="30">
+            <Ellipse Fill="{DynamicResource Accent}" Stroke="{DynamicResource Ink}" StrokeThickness="1.4" />
+            <Ellipse Width="9" Height="4.5" Margin="6,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="White" Opacity="0.5" RenderTransform="rotate(-32deg)" />
+            <c:Icon Kind="moon" Size="15" IsVisible="{Binding IsAwake}" TextElement.Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <c:Icon Kind="sun" Size="15" IsVisible="{Binding !IsAwake}" TextElement.Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
+          <StackPanel VerticalAlignment="Center" Spacing="-1">
+            <TextBlock Text="{Binding SleepWord}" FontSize="13.5" FontWeight="Bold" />
+            <TextBlock Text="{Binding SleepLine}" FontSize="11" Opacity="0.72" />
+          </StackPanel>
+        </StackPanel>
+      </Button>
     </DockPanel>
 
     <TransitioningContentControl Grid.Row="1" x:Name="Pages" />

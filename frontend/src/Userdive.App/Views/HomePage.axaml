@@ -212,8 +212,8 @@
                       AutomationProperties.Name="再读一遍"><c:Icon Kind="again" Size="17" /></Button>
             </StackPanel>
           </StackPanel>
-          <Button Grid.Column="2" Classes="b round" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding DoCommand}"
-                  CommandParameter="mic" ToolTip.Tip="开关麦克风" AutomationProperties.Name="开关麦克风">
+          <Button Grid.Column="2" Classes="b round" Classes.on="{Binding IsMicOn}" IsEnabled="{Binding CanMic}" Command="{Binding SwitchVoiceCommand}"
+                  ToolTip.Tip="{Binding VoiceTip}" AutomationProperties.Name="开关麦克风">
             <Panel>
               <c:Icon Kind="mic" IsVisible="{Binding IsMicOn}" /><c:Icon Kind="mic-off" IsVisible="{Binding !IsMicOn}" />
             </Panel>
@@ -229,8 +229,8 @@
         <Button Classes="call" IsEnabled="{Binding CanAct}" Command="{Binding OpenHerCommand}" VerticalAlignment="Center" ToolTip.Tip="{Binding HerTip}" ToolTip.ShowOnDisabled="True">
           <TextBlock Classes="loud" Text="{Binding HerWord}" FontSize="25" />
         </Button>
-        <!-- the microphone, in words: sending her home does not switch it off -->
-        <Button x:Name="Voice" Classes="b" Classes.main="{Binding IsMicOn}" IsVisible="{Binding CanAct}" IsEnabled="{Binding CanMic}" Command="{Binding DoCommand}" CommandParameter="mic"
+        <!-- the microphone, in words -->
+        <Button x:Name="Voice" Classes="b" Classes.main="{Binding IsMicOn}" IsVisible="{Binding CanAct}" IsEnabled="{Binding CanMic}" Command="{Binding SwitchVoiceCommand}"
                 VerticalAlignment="Center" ToolTip.Tip="{Binding VoiceTip}" ToolTip.ShowOnDisabled="True">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <Panel>
@@ -253,6 +253,16 @@
             </StackPanel>
           </Button>
         </StackPanel>
+        <!-- only while the model is being loaded: how much of it is there already -->
+        <c:Glass x:Name="Loads" IsVisible="{Binding ShowsLoading}" CornerRadius="20" Padding="16,8" VerticalAlignment="Center">
+          <StackPanel Spacing="6" Width="210">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding LoadingWord}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource Accent}" />
+              <TextBlock Text="正在载入模型" FontSize="13" />
+            </DockPanel>
+            <ProgressBar Value="{Binding Loading}" IsIndeterminate="{Binding IsLoadingUnknown}" Height="10" MinHeight="10" MinWidth="60" CornerRadius="5" AutomationProperties.Name="模型载入进度" />
+          </StackPanel>
+        </c:Glass>
         <!-- only while something is being done: what, and for how long already -->
         <c:Glass x:Name="Now" IsVisible="{Binding IsDoing}" CornerRadius="17" Padding="13,6" VerticalAlignment="Center">
           <StackPanel Spacing="4">

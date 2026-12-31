@@ -10,17 +10,20 @@ using Userdive.App.Models;
 
 namespace Userdive.App.Views;
 
-/// <summary>澪汐 on the desktop. A press on it is the microphone; the two buttons come out when they are of use.</summary>
+/// <summary>澪汐 on the desktop. A press on her is the microphone; the buttons come out when they are of use.</summary>
 public partial class BallView : UserControl
 {
     private readonly Figure _body;
-    private readonly StackPanel _extras;
+    private readonly Viewbox _side;
+    private readonly StackPanel _voice, _extras;
     private DeskModel? _desk;
 
     public BallView()
     {
         AvaloniaXamlLoader.Load(this);
         _body = this.FindControl<Figure>("TheBody")!;
+        _side = this.FindControl<Viewbox>("TheSide")!;
+        _voice = this.FindControl<StackPanel>("TheVoice")!;
         _extras = this.FindControl<StackPanel>("TheExtras")!;
         this.FindControl<Button>("Task")!.Click += (_, _) => _desk?.PressBallCommand.Execute("task");
         this.FindControl<Button>("Home")!.Click += (_, _) => _desk?.PressBallCommand.Execute("home");
@@ -41,8 +44,8 @@ public partial class BallView : UserControl
     /// <summary>The buttons are on the side of the near edge; on the other one, with more room, is what she says.</summary>
     public bool ButtonsLeft
     {
-        get => DockPanel.GetDock(_extras) == Dock.Left;
-        set => DockPanel.SetDock(_extras, value ? Dock.Left : Dock.Right);
+        get => DockPanel.GetDock(_side) == Dock.Left;
+        set => DockPanel.SetDock(_side, value ? Dock.Left : Dock.Right);
     }
 
     public void Press()
@@ -56,10 +59,14 @@ public partial class BallView : UserControl
 
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(DeskModel.Look)) Extras();
+        if (e.PropertyName is nameof(DeskModel.Look) or nameof(DeskModel.IsMicOn)) Extras();
     }
 
-    private void Extras() => _extras.Classes.Set("shown", IsPointerOver || _desk?.Look is "thinking" or "acting" or "paused");
+    private void Extras()
+    {
+        _extras.Classes.Set("shown", IsPointerOver || _desk?.Look is "thinking" or "acting" or "paused");
+        _voice.Classes.Set("shown", IsPointerOver || _desk?.IsMicOn == true);
+    }
 }
 
 /// <summary>What was heard and what is being done, beside her head.</summary>
@@ -102,12 +109,6 @@ public partial class BubbleView : UserControl
         return (new PixelPoint(Math.Clamp(x, screen.X, Math.Max(screen.X, screen.Right - bubble.Width)),
                                Math.Clamp(y, screen.Y, Math.Max(screen.Y, screen.Bottom - bubble.Height))), left);
     }
-}
-
-/// <summary>The same at the bottom of the screen, for when she is not on the desktop.</summary>
-public partial class StripView : UserControl
-{
-    public StripView() => AvaloniaXamlLoader.Load(this);
 }
 
 /// <summary>

@@ -90,6 +90,8 @@ public class Pictures
         Shoot(window, "Voice-on");
         (desk.IsBallOpen, desk.IsMicOn, desk.IsBusy, desk.Doing) = (false, false, false, "");
         Shoot(window, "Voice-off");
+        desk.ModelState = "starting";
+        Shoot(window, "Loading");
         window.Close();
     }
 

@@ -6,8 +6,10 @@ whole sentences and also catches what the keyword model misses.
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 
@@ -53,6 +55,12 @@ class Ears:
             str(kws / f"joiner-{n}.int8.onnx"), str(keywords_file), num_threads=1)
         self.reset()
 
+    @staticmethod
+    def there(models: Path, chosen: str = "") -> bool:
+        """Both models are in the folder. Quick: nothing is loaded."""
+        from .models import find, in_use
+        return in_use(find(models), chosen) is not None and any(p.is_dir() and "kws" in p.name for p in models.iterdir())
+
     def reset(self) -> None:
         """Forget everything heard so far."""
         self._a, self._k, self._last = self._asr.create_stream(), self._kws.create_stream(), ""
@@ -89,3 +97,52 @@ class Ears:
             self._last = text
             out.append(Heard("partial", text))
         return out
+
+
+class EarsOnDemand:
+    """The models are in memory only while the microphone is on: about 260 MB, loaded in about two seconds.
+
+    wake() and rest() come from any thread and return at once; loading happens in the thread that hears. What is said
+    meanwhile waits there and is not lost."""
+
+    def __init__(self, make: Callable[[], Ears]):
+        self._make, self._ears, self._wanted, self._lock = make, None, False, threading.Lock()
+        self.problem = ""                    # why loading failed; it is tried again when the microphone is switched on again
+
+    @property
+    def loaded(self) -> bool:
+        return self._ears is not None
+
+    def wake(self) -> None:
+        with self._lock:
+            self._wanted, self.problem = True, ""
+
+    def rest(self) -> None:
+        with self._lock:
+            self._wanted, self._ears = False, None
+
+    def _here(self) -> Ears | None:
+        with self._lock:
+            if self._ears is not None or not self._wanted or self.problem:
+                return self._ears
+        try:
+            ears, problem = self._make(), ""
+        except Exception as e:  # noqa: BLE001 - a model that is gone or broken: typing still works
+            ears, problem = None, type(e).__name__
+        with self._lock:
+            if self._wanted:                 # else it was switched off while it was being loaded
+                self._ears, self.problem = ears, problem
+            return self._ears
+
+    def reset(self) -> None:
+        ears = self._here()
+        if ears is not None:
+            ears.reset()
+
+    def feed(self, samples: np.ndarray) -> list[Heard]:
+        ears = self._here()
+        return ears.feed(samples) if ears is not None else []
+
+    def finish(self) -> list[Heard]:
+        ears = self._ears
+        return ears.finish() if ears is not None else []

@@ -1,8 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Userdive.Landing;
 
 namespace Userdive.Tests;
@@ -28,6 +30,32 @@ public class LandingTests
         var window = new Window { Width = width, Height = 5600, Content = view, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
         window.Show();
         Pictures.Shoot(window, name);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Nobody_on_the_page_moves()
+    {
+        var view = new LandingView { DataContext = Model("windows", Sample) };
+        var window = new Window { Width = 1280, Height = 5600, Content = view };
+        window.Show();
+        string Drawn(string name)
+        {
+            using var picture = Pictures.Shoot(window, name);
+            using var bytes = new MemoryStream();
+            picture.Save(bytes, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes.ToArray()));
+        }
+        var all = view.GetVisualDescendants().OfType<App.Controls.Figure>().ToList();
+        Assert.True(all.Count >= 15);                                        // the large ones, the moods, the outfits and those in the window
+        Assert.All(all, f => Assert.True(f.IsPainted));
+        Drawn("Any");
+        var before = Drawn("Any");
+        Thread.Sleep(300);
+        window.MouseMove(new Avalonia.Point(200, 300));
+        Assert.Equal(before, Drawn("Any"));
+        ((LandingModel)view.DataContext).NextMoodCommand.Execute(null);      // a touch still changes her face
+        Assert.NotEqual(before, Drawn("Any"));
         window.Close();
     }
 

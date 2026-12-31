@@ -40,7 +40,7 @@ public sealed partial class LandingModel : ObservableObject
 
         var back = new DemoBackend();
         Demo = new DeskModel(back, onMain ?? (a => a()), guideSeen: true);
-        Demo.Settings.IsCalm = false;
+        Demo.Settings.IsCalm = true;                                    // nothing on the page moves by itself: browsers are slow at it
         back.Start();
     }
 

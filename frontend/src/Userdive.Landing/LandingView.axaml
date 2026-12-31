@@ -78,7 +78,7 @@
               </Button.Styles>
               <c:Figure x:Name="Star" Part="full" Width="430" Height="628" Look="{Binding Mood.Look}" Loud="3" />
             </Button>
-            <TextBlock Classes="soft" Text="她在看你的鼠标。点一点，会换个心情" HorizontalAlignment="Center" />
+            <TextBlock Classes="soft" Text="点一点她，会换个心情" HorizontalAlignment="Center" />
           </StackPanel>
         </l:Pair>
 

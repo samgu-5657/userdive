@@ -19,6 +19,8 @@ internal static partial class Program
     /// <summary>windows | macos | linux | "" as the browser tells; it stays in the browser.</summary>
     [JSImport("globalThis.userdive.system")] internal static partial string VisitorSystem();
     [JSImport("globalThis.userdive.calm")] internal static partial bool WantsCalm();
+    /// <summary>What stands after the # in the address.</summary>
+    [JSImport("globalThis.userdive.part")] internal static partial string Part();
     [JSImport("globalThis.userdive.ready")] internal static partial void Ready();
 }
 
@@ -40,7 +42,11 @@ internal sealed class SiteApp : Application
                 view.SetValue(Figure.IsCalmProperty, true);
                 model.Demo.Settings.IsCalm = true;
             }
-            view.Loaded += (_, _) => Program.Ready();
+            view.Loaded += (_, _) =>
+            {
+                view.Show(Program.Part());
+                Program.Ready();
+            };
             life.MainView = view;
         }
         base.OnFrameworkInitializationCompleted();

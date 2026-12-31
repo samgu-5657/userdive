@@ -8,6 +8,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <ProjectReference Include="../Userdive.App/Userdive.App.csproj" />
     <EmbeddedResource Include="../../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <EmbeddedResource Include="../../../src/app/picks.json" LogicalName="picks.json" />
     <!-- Written by packaging/release_info.py when the site is built; without it the page says that there is no release yet. -->
     <EmbeddedResource Include="release.json" LogicalName="release.json" Condition="Exists('release.json')" />
   </ItemGroup>

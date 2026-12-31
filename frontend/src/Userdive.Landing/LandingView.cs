@@ -129,12 +129,18 @@ public partial class LandingView : UserControl
         void Show(bool night) => this.FindControl<Icon>("NightIcon")!.Kind = night ? "sun" : "moon";
     }
 
-    private void Scroll(string name)
+    /// <summary>The part after the # in the address, as the program links to it: #models. Anything else leaves the page at its top.</summary>
+    public void Show(string part)
+    {
+        if (part is "models") Dispatcher.UIThread.Post(() => Scroll("Models", swim: false), DispatcherPriority.Background);       // once everything has its size
+    }
+
+    private void Scroll(string name, bool swim = true)
     {
         if (this.FindControl<Control>(name) is not { } part || part.TranslatePoint(default, _scroll) is not { } at) return;
         var (from, to) = (_scroll.Offset.Y, Math.Clamp(_scroll.Offset.Y + at.Y - 96, 0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height)));
         _swim.Stop();
-        if (GetValue(Figure.IsCalmProperty))
+        if (!swim || GetValue(Figure.IsCalmProperty))
         {
             _scroll.Offset = new Vector(0, to);
             return;

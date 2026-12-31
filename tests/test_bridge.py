@@ -344,7 +344,7 @@ def test_the_guide_names_every_file_on_hugging_face(bridge, tmp_path, monkeypatc
     assert "20 GB" in steps["model"]["words"] and not steps["server"]["files"]
     monkeypatch.setattr(bridge.ready.engines, "best_card", lambda: None)              # not recognised: one for each size of memory
     steps = {x["id"]: x for x in bridge.ready.steps(s, [], None, windows=False)}
-    assert sum(f["of"].startswith("显存") for f in steps["model"]["files"]) == 3 and len(steps["eyes"]["files"]) == 2
+    assert sum(f["of"].startswith("显存") for f in steps["model"]["files"]) == 5 and len(steps["eyes"]["files"]) == 4
 
 
 def test_the_models_of_the_package_need_no_download(bridge, tmp_path, monkeypatch):

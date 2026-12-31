@@ -71,6 +71,9 @@
         <Button Classes="b" Command="{Binding DoCommand}" CommandParameter="refresh_models">
           <StackPanel Orientation="Horizontal" Spacing="7"><c:Icon Kind="refresh" Size="16" /><TextBlock Text="放好了，再看一次" VerticalAlignment="Center" /></StackPanel>
         </Button>
+        <Button Classes="b" Click="OpenLink" Tag="https://samgu-5657.github.io/userdive/#models">
+          <StackPanel Orientation="Horizontal" Spacing="7"><c:Icon Kind="link" Size="16" /><TextBlock Text="官网：选哪个模型、怎么挑" VerticalAlignment="Center" /></StackPanel>
+        </Button>
         <Button Classes="b main" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Home}" Content="去主页" />
       </StackPanel>
 

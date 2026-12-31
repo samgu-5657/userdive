@@ -145,6 +145,9 @@
                 <Button Classes="b nav" Classes.on="{Binding IsGuide}" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}">
                   <StackPanel><c:Icon Kind="compass" /><TextBlock Text="指南" /></StackPanel>
                 </Button>
+                <Button Classes="b nav" Click="OpenLink" Tag="https://samgu-5657.github.io/userdive/" ToolTip.Tip="在浏览器里打开澪汐的官网">
+                  <StackPanel><c:Icon Kind="link" /><TextBlock Text="官网" /></StackPanel>
+                </Button>
               </StackPanel>
       <ToggleButton x:Name="Night" Classes="night" IsChecked="{Binding Settings.IsNight}" HorizontalAlignment="Center"
                             Width="44" Height="44" CornerRadius="22" Padding="0" Background="{DynamicResource Tint}" Cursor="Hand"

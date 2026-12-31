@@ -5,6 +5,7 @@ const phone = /Android|iPhone|iPad|Mobile/.test(agent)
 
 globalThis.userdive = {
   system: () => phone ? '' : /Windows/.test(agent) ? 'windows' : /Mac OS X/.test(agent) ? 'macos' : /Linux|CrOS/.test(agent) ? 'linux' : '',
+  part: () => location.hash.slice(1),
   calm: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   ready: () => {
     const first = document.getElementById('first')

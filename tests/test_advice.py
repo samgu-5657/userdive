@@ -10,13 +10,13 @@ GB = 1024 ** 3
 
 
 @pytest.mark.parametrize("memory, title", [(24, "Qwen4-35B Q3_K"), (19.98, "Qwen4-35B Q3_K"), (16, "Qwen4-35B IQ2_S"), (15.9, "Qwen4-35B IQ2_S"),
-                                           (12, "Open-Skydive-Reflex-4B"), (8, "Open-Skydive-Reflex-4B"), (0, "Open-Skydive-Reflex-4B")])
+                                           (12, "Qwen3.5-9B"), (10, "Qwen3.5-9B"), (8, "Qwen3.5-4B"), (7.99, "Qwen3.5-4B"), (6, "Open-Skydive-Reflex-4B"), (0, "Open-Skydive-Reflex-4B")])
 def test_the_recommendation_follows_the_memory_of_the_card(memory, title):
     line = advice.says(int(memory * GB))
     assert title in line and "GB" in line and ("比较慢" in line) == (memory < advice.SMALLEST)
 
 
-@pytest.mark.parametrize("memory, share", [(19.98, 1.0), (15.9, 0.95), (8, 1.0)])
+@pytest.mark.parametrize("memory, share", [(19.98, 1.0), (15.9, 0.95), (12, 1.0), (10, 0.95), (7.99, 1.0)])
 def test_what_is_recommended_lies_on_the_card(memory, share):
     """By the same reckoning with which the program starts it."""
     p = advice.pick(int(memory * GB))

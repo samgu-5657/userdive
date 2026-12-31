@@ -59,7 +59,10 @@
               <TextBlock Classes="soft" Text="{Binding CardProgram}" />
             </WrapPanel>
             <DockPanel IsVisible="{Binding CardAdvice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-              <Button DockPanel.Dock="Right" Classes="b small" Content="下载地址" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}" Margin="12,0,0,0" />
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+                <Button Classes="b small" Content="下载地址" Command="{Binding OpenCommand}" CommandParameter="{x:Static m:Page.Guide}" />
+                <Button Classes="b small" Content="官网上的推荐" Click="OpenLink" Tag="https://samgu-5657.github.io/userdive/#models" />
+              </StackPanel>
               <TextBlock Text="{Binding CardAdvice}" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
           </StackPanel>

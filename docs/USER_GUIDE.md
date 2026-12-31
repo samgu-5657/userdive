@@ -53,18 +53,20 @@
 
 #### 大模型：在 Hugging Face 上下载
 
-不用注册，点文件名就开始下载。按显卡的显存选一行；“模型”页也会写你的显存有多大、推荐哪个。
+不用注册，点文件名就开始下载。按显卡的显存选一行；“模型”页也会写你的显存有多大、推荐哪个。[官网](https://samgu-5657.github.io/userdive/#models)上有同一张表，还写了怎么自己在 Hugging Face 上挑。
 
 | 显存 | 推荐 | 模型文件 | 视觉文件，看图要用 | 测过没有 |
 |---|---|---|---|---|
-| 20 GB 或更大 | Qwen4-35B（Q3_K），共 38.4 GB | [`Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf?download=true)（16.6 GB）；[`Qwen4-35B-A3B-ngram-Q8_0.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true)（21.8 GB） | [`mmproj-Qwen4-35B-A3B-BF16.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true)（0.9 GB） | 在 20 GB 的显卡上测过 |
-| 16 GB | Qwen4-35B（IQ2_S），共 35.1 GB | [`Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf?download=true)（13.4 GB）；[`Qwen4-35B-A3B-ngram-Q8_0.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true)（21.8 GB） | [`mmproj-Qwen4-35B-A3B-BF16.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true)（0.9 GB） | 压缩得更小的版本，没测过 |
+| 20 GB 或更大 | Qwen4-35B Q3_K，共 38.4 GB | [`Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf?download=true)（16.6 GB）；[`Qwen4-35B-A3B-ngram-Q8_0.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true)（21.8 GB） | [`mmproj-Qwen4-35B-A3B-BF16.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true)（0.9 GB） | 在 20 GB 的显卡上测过 |
+| 16 GB | Qwen4-35B IQ2_S，共 35.1 GB | [`Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf?download=true)（13.4 GB）；[`Qwen4-35B-A3B-ngram-Q8_0.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf?download=true)（21.8 GB） | [`mmproj-Qwen4-35B-A3B-BF16.gguf`](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf?download=true)（0.9 GB） | 压缩得更小的版本，没测过 |
+| 12 GB，10 GB 也行 | Qwen3.5-9B Q4_K_M，共 5.6 GB | [`Qwen3.5-9B-Q4_K_M.gguf`](https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf?download=true)（5.6 GB） | [`mmproj-Qwen3.5-9B-BF16.gguf`](https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF/resolve/main/mmproj-Qwen3.5-9B-BF16.gguf?download=true)（0.9 GB） | 看图和调用工具的公开成绩不错，在澪汐里没测过 |
+| 8 GB | Qwen3.5-4B Q4_K_M，共 3.0 GB | [`Qwen3.5-4B-Q4_K_M.gguf`](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf?download=true)（3.0 GB） | [`mmproj-Qwen3.5-4B-BF16.gguf`](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/main/mmproj-Qwen3.5-4B-BF16.gguf?download=true)（0.7 GB） | 上面那个的小号，在澪汐里没测过 |
 | 更小 | Open-Skydive-Reflex-4B，共 3.0 GB | [`Open-Skydive-Reflex-4B-v5.0-Q4_K_M.gguf`](https://huggingface.co/zachreichert2000/Open-Skydive-Reflex-4B-v5.0-GGUF/resolve/main/Open-Skydive-Reflex-4B-v5.0-Q4_K_M.gguf?download=true)（3.0 GB） | [`mmproj-Open-Skydive-Reflex-4B-v5.0-bf16.gguf`](https://huggingface.co/zachreichert2000/Open-Skydive-Reflex-4B-v5.0-GGUF/resolve/main/mmproj-Open-Skydive-Reflex-4B-v5.0-bf16.gguf?download=true)（0.8 GB） | 快，但听指令不够准；只在 20 GB 的显卡上测过 |
 
 - 下载好的都放进 `桌面\rocm\models`（没有这个文件夹就新建一个），不用改设置。
 - **Qwen4 的两个模型文件都要，第二个要改名：** `Qwen4-35B-A3B-ngram-Q8_0.gguf` 是各个版本共用的，下载后按你选的那一行改成 `Qwen4-35B-A3B-GSQ-RCO-Q3_K-00002-of-00002.gguf` 或 `Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00002-of-00002.gguf`，和第一个放在一起，不然找不到。
-- 显存不到 7 GB，或者没有独立显卡，最小的那个也放不下，会比较慢。
-- 也可以先看网页再下载：[Qwen4](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)、[Reflex](https://huggingface.co/zachreichert2000/Open-Skydive-Reflex-4B-v5.0-GGUF)。
+- 显存不到 8 GB，或者没有独立显卡，最小的那个也放不下，会比较慢。
+- 也可以先看网页再下载：[Qwen4-35B Q3_K](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)、[Qwen4-35B IQ2_S](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF)、[Qwen3.5-9B Q4_K_M](https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF)、[Qwen3.5-4B Q4_K_M](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF)、[Open-Skydive-Reflex-4B](https://huggingface.co/zachreichert2000/Open-Skydive-Reflex-4B-v5.0-GGUF)。
 
 #### 声音和听写：安装包里已经有了
 

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -27,7 +28,7 @@ public class LandingTests
     {
         var view = new LandingView { DataContext = Model("windows", night ? null : Sample) };
         view.SetValue(App.Controls.Figure.IsCalmProperty, true);
-        var window = new Window { Width = width, Height = 5600, Content = view, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
+        var window = new Window { Width = width, Height = width < 760 ? 10400 : 7600, Content = view, RequestedThemeVariant = night ? ThemeVariant.Dark : ThemeVariant.Light };
         window.Show();
         Pictures.Shoot(window, name);
         window.Close();
@@ -91,9 +92,38 @@ public class LandingTests
             using var stream = AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Fonts/{file}"));
             Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface("avares://Userdive.App/Assets/Fonts#Noto Sans SC",
                 weight: file.Contains("Bold") ? FontWeight.Bold : FontWeight.Normal), out var font));
-            var missing = Release.Read("CHANGELOG.md")!.EnumerateRunes().Where(r => r.Value > 32 && !font.CharacterToGlyphMap.ContainsGlyph(r.Value)).Distinct().ToList();
+            var missing = (Release.Read("CHANGELOG.md")! + Release.Read("picks.json") + string.Concat(Hint.All.Select(h => h.Title + h.Words))).EnumerateRunes().Where(r => r.Value > 32 && !font.CharacterToGlyphMap.ContainsGlyph(r.Value)).Distinct().ToList();
             Assert.Empty(missing);
         }
+    }
+
+    [Fact]
+    public void The_models_on_the_page_are_those_the_program_recommends()
+    {
+        var picks = ModelPick.Parse(Release.Read("picks.json")!);
+        Assert.Equal(["20 GB 或更大", "16 GB", "12 GB，10 GB 也行", "8 GB", "更小"], picks.Select(p => p.Card));
+        Assert.All(picks.SelectMany(p => p.Files), f => Assert.Matches(@"^https://huggingface\.co/[^/]+/[^/]+/resolve/main/.+\.gguf\?download=true$", f.Address));
+        Assert.Equal(("模型 38.4 GB，其中 21.8 GB 留在硬盘上，不占显存", 3), (picks[0].Size, picks[0].Files.Count));
+        Assert.Contains("改名为 Qwen4-35B-A3B-GSQ-RCO-Q3_K-00002-of-00002.gguf", picks[0].Files[1].Note);
+        Assert.Equal(("模型 3.0 GB", "视觉文件，看图要用"), (picks[3].Size, picks[3].Files[^1].Note));
+    }
+
+    [AvaloniaFact]
+    public void The_link_of_the_program_leads_to_the_models()
+    {
+        var view = new LandingView { DataContext = Model("windows", Sample) };
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        var whole = view.FindControl<ScrollViewer>("Whole")!;
+        view.Show("anything");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, whole.Offset.Y);
+        view.Show("models");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var top = view.FindControl<StackPanel>("Models")!.TranslatePoint(default, whole)!.Value.Y;
+        Assert.InRange(top, 60, 130);                                       // below the bar that floats above the page
+        window.Close();
     }
 
     [AvaloniaTheory]

@@ -28,6 +28,8 @@ public partial class MainView : UserControl
     private IDisposable? _later;
     private bool _held;                          // opened by a click: it stays until the next one, wherever the mouse goes
 
+    private async void OpenLink(object? sender, RoutedEventArgs e) => await Web.Open(sender);
+
     public MainView()
     {
         AvaloniaXamlLoader.Load(this);
@@ -182,9 +184,22 @@ public partial class HomePage : UserControl
     private void Down(object? sender, NotifyCollectionChangedEventArgs e) => Dispatcher.UIThread.Post(_scroll.ScrollToEnd, DispatcherPriority.Background);
 }
 
+/// <summary>Links out of the program: opened in the user's own browser, and only when they press a button.</summary>
+internal static class Web
+{
+    internal static async Task Open(object? sender)
+    {
+        if (sender is Button { Tag: string link } button && Uri.TryCreate(link, UriKind.Absolute, out var address) && address.Scheme == "https"
+            && TopLevel.GetTopLevel(button) is { } top)
+            await top.Launcher.LaunchUriAsync(address);
+    }
+}
+
 public partial class ModelsPage : UserControl
 {
     public ModelsPage() => AvaloniaXamlLoader.Load(this);
+
+    private async void OpenLink(object? sender, RoutedEventArgs e) => await Web.Open(sender);
 
     private async void Pick(object? sender, RoutedEventArgs e)
     {
@@ -233,10 +248,5 @@ public partial class GuidePage : UserControl
             files.SetCurrentValue(IsVisibleProperty, !files.IsVisible);
     }
 
-    private async void OpenLink(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string link } && Uri.TryCreate(link, UriKind.Absolute, out var address) && address.Scheme == "https"
-            && TopLevel.GetTopLevel(this) is { } top)
-            await top.Launcher.LaunchUriAsync(address);
-    }
+    private async void OpenLink(object? sender, RoutedEventArgs e) => await Web.Open(sender);
 }

@@ -1,14 +1,15 @@
-"""Which big model to recommend for a graphics card, and the files of it on Hugging Face. Only tables: nothing is asked of the internet.
+"""Which big model to recommend for a graphics card, and the files of it on Hugging Face. The table is picks.json, which the website shows
+too; nothing is asked of the internet.
 
 What has to lie on the card is worked out as in models.layers_that_fit: the weights without the table, what the model needs besides them, the
-vision file and the desktop. Sizes were compared with the site on 2026-12-31."""
+vision file and the desktop."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 GB = 1024 ** 3
-QWEN = "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
-REFLEX = "https://huggingface.co/zachreichert2000/Open-Skydive-Reflex-4B-v5.0-GGUF"
 
 
 @dataclass(frozen=True)
@@ -47,18 +48,14 @@ class Pick:
         return sum(f.size for f in self.files)
 
 
-def _qwen(build: str, size: int, least: float, card: str, note: str) -> Pick:
-    name = f"Qwen4-35B-A3B-GSQ-RCO-{build}-0000{{}}-of-00002.gguf"
-    return Pick(f"Qwen4-35B {build}", least, card, (File(QWEN, name.format(1), size),
-                File(QWEN, "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf", 21760487616, save_as=name.format(2))),        # one table for every build
-                File(QWEN, "mmproj-Qwen4-35B-A3B-BF16.gguf", 902822048), note, 21760487616)
+def read(file: Path = Path(__file__).with_name("picks.json")) -> tuple[Pick, ...]:
+    """The one for the most memory first."""
+    return tuple(Pick(**{**p, "files": tuple(File(**f) for f in p["files"]), "eyes": File(**p["eyes"])})
+                 for p in json.loads(file.read_text(encoding="utf-8"))["picks"])
 
 
-PICKS = (_qwen("Q3_K", 16614736160, 19.0, "20 GB 或更大", "在 20 GB 的显卡上测过"),
-         _qwen("IQ2_S", 13386391840, 15.0, "16 GB", "压缩得更小的版本，没测过"),
-         Pick("Open-Skydive-Reflex-4B", 0.0, "更小", (File(REFLEX, "Open-Skydive-Reflex-4B-v5.0-Q4_K_M.gguf", 2956129056),),
-              File(REFLEX, "mmproj-Open-Skydive-Reflex-4B-v5.0-bf16.gguf", 839326528), "快，但听指令不够准；只在 20 GB 的显卡上测过"))
-SMALLEST = 7.0                               # GB; with less even the smallest does not fit as a whole
+PICKS = read()
+SMALLEST = 7.5                               # GB; with less even the smallest does not fit as a whole
 
 
 def pick(memory: int) -> Pick:

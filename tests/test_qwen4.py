@@ -65,6 +65,10 @@ def test_how_much_to_think_is_said_in_the_model_s_own_words():
     assert q(begun, low) == q(ask, None) == {"enable_thinking": False}
     assert fitted("Muse-Glimmer-1.5-30B.gguf", begun, low) is low and fitted("Muse", ask, None) is None
     assert fitted("D:\\Qwen4\\Muse.gguf", ask, low) is low                           # the folder says nothing
+    small = lambda m, e: fitted("Qwen3.5-9B-Q4_K_M.gguf", m, e)["chat_template_kwargs"]  # noqa: E731 - knows only on and off
+    assert small(ask, None) == small(ask, low) == small(begun, low) == {"enable_thinking": False}
+    assert small(ask, {"chat_template_kwargs": {"reasoning_effort": "high"}}) == {"enable_thinking": True}
+    assert fitted("Qwen3-VL-8B.gguf", ask, low) is low                                # an older kind, left as it was
 
 
 @pytest.mark.parametrize("text,first,more", [

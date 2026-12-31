@@ -48,6 +48,8 @@ public sealed partial class LandingModel : ObservableObject
     public IReadOnlyList<Version> Versions { get; }
     public IReadOnlyList<Offer> Offers { get; }
     public Mood[] Moods => AllMoods;
+    public IReadOnlyList<ModelPick> Picks { get; } = ModelPick.Parse(Release.Read("picks.json")!);
+    public Hint[] Hints => Hint.All;
     public DeskModel Demo { get; }
     public string DownloadWord { get; }
     /// <summary>The file itself if there is exactly one for this visitor, else empty: then the button leads to the list.</summary>

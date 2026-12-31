@@ -22,10 +22,10 @@ PALM = [(279.3, 292), (278, 281), (275.6, 271), (272.9, 263.5), (270.4, 257.8), 
         (345.5, 246.2), (348.2, 247), (348, 248.6), (345, 250.2), (340.5, 252.6), (336, 256), (332, 260.8), (328.6, 266), (325, 271.4), (321.2, 277),
         (316.6, 282.6), (311.6, 288), (308, 292)]                               # with the thumb, from the wrist round to the wrist
 # Little, ring, middle and index finger: where it begins, how long it is, how far it leans to the left in degrees. The steps between
-# them are the same, and so the gaps are; the tips are as high as in the painting. As painted they are no sticks: each rises from the
+# them are the same, and so the gaps are; the ring finger is a little shorter than in the painting. As painted they are no sticks: each rises from the
 # palm and then bends over to the left, by BEND degrees on its way.
 BEND = 26
-FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 46.5, 29.5), ((292.6, 243.2), 45.5, 19), ((303.2, 240.4), 43.5, 8.5)]
+FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 42.5, 29.5), ((292.6, 243.2), 45.5, 19), ((303.2, 240.4), 43.5, 8.5)]
 THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
 SKIN = np.array([253, 246, 239.])
 FLAKE = (121, 521)                               # a white snowflake in the hair that was taken for paper

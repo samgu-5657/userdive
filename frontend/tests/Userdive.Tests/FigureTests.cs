@@ -3,6 +3,7 @@ using SkiaSharp;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Userdive.App.Controls;
 using Userdive.App.Models;
 
@@ -10,7 +11,7 @@ namespace Userdive.Tests;
 
 public class FigureTests
 {
-    public static TheoryData<string> Outfits => [.. Wardrobe.All.Select(o => o.Id)];
+    public static TheoryData<string> Outfits => [.. Stored.Everything.Select(o => o.Id)];
 
     [AvaloniaTheory, MemberData(nameof(Outfits))]
     public void Every_outfit_is_complete(string id)
@@ -22,6 +23,18 @@ public class FigureTests
         Assert.Equal((256, 256), (Wardrobe.Picture(outfit, "small").Width, Wardrobe.Picture(outfit, "small").Height));
         Assert.All([.. outfit.Eyes.Values.SelectMany(e => new[] { e.Left, e.Right }), outfit.Mouth], at => Assert.True(outfit.FaceRect.Deflate(20).Contains(at)));
         Assert.True(new Rect(Outfit.Whole).Contains(outfit.FaceRect));
+    }
+
+    [AvaloniaFact]
+    public void Only_one_outfit_is_offered_and_the_settings_do_not_ask()
+    {
+        Assert.Equal(["tide"], Wardrobe.All.Select(o => o.Id));
+        Assert.Equal(6, Wardrobe.Stored.Length);
+        Assert.All(Wardrobe.Stored, o => Assert.False(Avalonia.Platform.AssetLoader.Exists(new Uri($"avares://Userdive.App/Assets/Portrait/{o.Id}/figure.webp"))));      // not in the package
+        var window = new Window { Width = 1000, Height = 800, DataContext = new DeskModel(new Recorder(), a => a(), true), Content = new Userdive.App.Views.SettingsPage() };
+        window.Show();
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<ListBox>(), l => l.Classes.Contains("wardrobe") && l.IsEffectivelyVisible);
+        window.Close();
     }
 
     [AvaloniaTheory]
@@ -41,7 +54,7 @@ public class FigureTests
     public void The_whole_wardrobe_can_be_drawn()
     {
         var row = new WrapPanel();
-        foreach (var outfit in Wardrobe.All) row.Children.Add(new Figure { Outfit = outfit.Id, Part = "full", IsCalm = true, Look = "speaking", Width = 300, Height = 440 });
+        foreach (var outfit in Stored.Everything) row.Children.Add(new Figure { Outfit = outfit.Id, Part = "full", IsCalm = true, Look = "speaking", Width = 300, Height = 440 });
         var window = new Window { Width = 1210, Height = 890, Content = row, RequestedThemeVariant = ThemeVariant.Dark };
         window.Show();
         Pictures.Shoot(window, "Wardrobe");
@@ -231,7 +244,7 @@ public class FigureTests
     public void Following_the_mouse_can_be_seen()
     {
         var row = new WrapPanel();
-        foreach (var id in (string[])["tide", Wardrobe.All.First(o => !Rig.All.ContainsKey(o.Id)).Id])
+        foreach (var id in (string[])["tide", Stored.Everything.First(o => !Rig.All.ContainsKey(o.Id)).Id])
         foreach (var x in (double[])[-0.95, 0, 0.95])
         {
             var motion = new Motion();
@@ -262,7 +275,7 @@ public class FigureTests
     public void Every_outfit_can_look_around()
     {
         var row = new WrapPanel();
-        foreach (var outfit in Wardrobe.All)
+        foreach (var outfit in Stored.Everything)
             foreach (var (look, to) in new[] { ("off", new SKPoint(-1, 0.3f)), ("off", new(0, 0)), ("off", new(1, -0.3f)), ("listening", new(-1, 0)), ("thinking", new(0.6f, -0.8f)), ("acting", new(1, 0)), ("ask", new(-1, -0.5f)), ("halted", new(1, 0.5f)) })
                 row.Children.Add(new Figure { Part = "bust", Outfit = outfit.Id, Look = look, Still = new Pose(1.2f, 1, to, new(-to.X * 0.4f, 0), 0, 0, 0, 0), Width = 240, Height = 240 });
         var window = new Window { Width = 1920, Height = 1680, Content = row, RequestedThemeVariant = ThemeVariant.Light };
@@ -276,7 +289,7 @@ public class FigureTests
     public void Every_outfit_can_blink()
     {
         var row = new WrapPanel();
-        foreach (var outfit in Wardrobe.All)
+        foreach (var outfit in Stored.Everything)
             foreach (var shut in (float[])[0, 0.35f, 0.7f, 1])
                 row.Children.Add(new Figure { Part = "face", Outfit = outfit.Id, Look = "off", Still = new Pose(0, 0, default, default, 0, 0, shut, 0), Width = 230, Height = 230 });
         var window = new Window { Width = 1840, Height = 920, Content = row, RequestedThemeVariant = ThemeVariant.Light };

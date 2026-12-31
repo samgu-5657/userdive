@@ -112,25 +112,6 @@
           </ItemsControl>
         </StackPanel>
 
-        <!-- clothes -->
-        <l:Pair MaxWidth="1120" Margin="28,0" LeftShare="0.52" ColumnGap="40">
-          <StackPanel VerticalAlignment="Center" Spacing="22">
-            <TextBlock Classes="big" Text="今天穿哪一套？" />
-            <TextBlock Classes="lead" Text="七套衣装，点一下就换。整个网页里的她都会跟着换，软件里也一样，在“设置”里挑。" />
-            <ListBox Classes="wardrobe" ItemsSource="{Binding Demo.Settings.Outfits}" SelectedItem="{Binding Demo.Settings.Outfit}" AutomationProperties.Name="澪汐的衣装">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="c:Outfit">
-                  <StackPanel Spacing="2">
-                    <c:Figure Outfit="{Binding Id}" Width="104" Height="104" IsCalm="True" />
-                    <TextBlock Text="{Binding Name}" FontSize="14" HorizontalAlignment="Center" />
-                  </StackPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </StackPanel>
-          <c:Figure Part="full" Look="speaking" Height="640" HorizontalAlignment="Center" />
-        </l:Pair>
-
         <!-- why one can trust it: the one loud surface of the page -->
         <Border Background="{DynamicResource Accent}" Padding="0,84">
           <StackPanel Classes="part">

@@ -38,6 +38,7 @@ public sealed partial class SettingsModel(IBackend backend) : ObservableObject
     /// <summary>She and her bubble stay above all other windows. If not, a window that is opened may cover them.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(OnTopTip))] public partial bool IsOnTop { get; set; } = true;
     public Outfit[] Outfits => Wardrobe.All;
+    public bool HasOutfits => Outfits.Length > 1;
 
     // What the switches on the home page say when the mouse rests on them.
     public string SpeakTip => Speak ? "语音播报：开着，点一下关掉" : "语音播报：关着，点一下打开";

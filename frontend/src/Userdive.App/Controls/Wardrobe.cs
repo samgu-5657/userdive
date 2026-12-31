@@ -11,6 +11,9 @@ namespace Userdive.App.Controls;
 /// face; measured wrongly, one eye would be stretched and look bigger than the other.</param>
 public sealed record Outfit(string Id, string Name, Point FaceAt, Point Mouth, IReadOnlyDictionary<string, (Point Left, Point Right)> Eyes)
 {
+    /// <summary>The program that carries the pictures: outfits that are not offered lie with the tests.</summary>
+    internal string Home { get; init; } = "Userdive.App";
+
     /// <summary>All pictures have this size; the pieces with the face are squares of Piece around FaceAt.</summary>
     public static readonly Size Whole = new(832, 1216);
     public const double Piece = 176;
@@ -23,19 +26,14 @@ public static class Wardrobe
     /// <summary>Every mood that has a face of its own; "off" is the one in the picture itself.</summary>
     public static readonly string[] Moods = ["listening", "thinking", "acting", "paused", "ask", "halted", "speaking", "gone"];
 
+    /// <summary>What is offered. With only one there is nothing to choose, and the settings do not ask.</summary>
     public static readonly Outfit[] All =
     [
         new("tide", "初汐", new(415, 195), new(412, 220), Open(listening: [374, 185, 432, 172], thinking: [375, 187, 437, 174], acting: [375, 186, 436, 174], ask: [375, 188, 431, 175], halted: [376, 184, 434, 174])),
-        new("spray", "浪花", new(436, 264), new(438, 291), Open(listening: [409, 258, 463, 258], thinking: [413, 257, 465, 259], acting: [412, 259, 464, 258], ask: [413, 260, 464, 259], halted: [412, 260, 463, 260])),
-        new("cloud", "云海", new(374, 204), new(373, 233), Open(listening: [342, 193, 404, 193], thinking: [341, 191, 405, 191], acting: [342, 194, 403, 195], ask: [342, 195, 403, 193], halted: [342, 197, 403, 196], speaking: [341, 192, 405, 192])),
-        new("star", "星澜", new(448, 180), new(441, 203), Open(listening: [403, 169, 465, 157], thinking: [402, 167, 464, 154], acting: [404, 169, 465, 161], ask: [404, 170, 463, 157], halted: [404, 171, 463, 158])),
-        new("blossom", "落樱", new(420, 204), new(423, 225), Open(listening: [385, 195, 447, 179], thinking: [390, 195, 450, 180], acting: [387, 196, 449, 182], ask: [389, 198, 446, 183], halted: [388, 197, 447, 183])),
-        new("shell", "晴贝", new(446, 210), new(436, 230), Open(listening: [403, 192, 468, 195], thinking: [404, 187, 470, 193], acting: [404, 193, 467, 197], ask: [404, 190, 468, 199], halted: [406, 193, 467, 197], speaking: [405, 188, 467, 194])),
-        new("snow", "暮雪", new(430, 224), new(429, 246), Open(listening: [386, 213, 450, 197], thinking: [385, 211, 450, 199], acting: [389, 216, 454, 201], ask: [387, 215, 452, 201], halted: [387, 213, 448, 198], speaking: [388, 215, 450, 201])),
     ];
 
     /// <summary>x and y of the left iris, x and y of the right one. The picture itself, "off", has the same eyes as "listening".</summary>
-    private static Dictionary<string, (Point, Point)> Open(int[] listening, int[] thinking, int[] acting, int[] ask, int[] halted, int[]? speaking = null)
+    internal static Dictionary<string, (Point, Point)> Open(int[] listening, int[] thinking, int[] acting, int[] ask, int[] halted, int[]? speaking = null)
     {
         static (Point, Point) Two(int[] at) => (new(at[0], at[1]), new(at[2], at[3]));
         var open = new Dictionary<string, (Point, Point)> { ["off"] = Two(listening), ["listening"] = Two(listening), ["thinking"] = Two(thinking), ["acting"] = Two(acting), ["ask"] = Two(ask), ["halted"] = Two(halted) };
@@ -69,7 +67,7 @@ public static class Wardrobe
         lock (Reading)
         {
             if (Reliefs.TryGetValue(outfit.Id, out var known)) return known;
-            using var stream = AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Portrait/{outfit.Id}/depth.png"));
+            using var stream = AssetLoader.Open(new Uri($"avares://{outfit.Home}/Assets/Portrait/{outfit.Id}/depth.png"));
             using var picture = SKBitmap.Decode(stream);
             return Reliefs[outfit.Id] = new Relief(picture);
         }
@@ -92,7 +90,10 @@ public static class Wardrobe
         }
     }
 
-    public static Outfit Find(string? id) => Array.Find(All, o => o.Id == id) ?? All[0];
+    /// <summary>Outfits that are taken out for now, see frontend/art/outfits. Empty in the program; the tests still try them on.</summary>
+    internal static Outfit[] Stored { get; set; } = [];
+
+    public static Outfit Find(string? id) => Array.Find(All, o => o.Id == id) ?? Array.Find(Stored, o => o.Id == id) ?? All[0];
 
     /// <summary>name: figure, a mood, or small, the bust for a row of thumbnails: seven whole figures at once fill the memory of the
     /// graphics card that Avalonia allows itself, and then every picture is sent there again for every frame. Read when it is needed for the first time, in whatever thread that is.</summary>
@@ -102,7 +103,7 @@ public static class Wardrobe
         lock (Reading)
         {
             if (Pictures.TryGetValue(path, out var known)) return known;
-            using var stream = AssetLoader.Open(new Uri($"avares://Userdive.App/Assets/Portrait/{path}.webp"));
+            using var stream = AssetLoader.Open(new Uri($"avares://{outfit.Home}/Assets/Portrait/{path}.webp"));
             using var data = SKData.Create(stream);
             using var packed = SKImage.FromEncodedData(data);
             return Pictures[path] = packed.ToRasterImage(true);        // unpacked once, not for every frame

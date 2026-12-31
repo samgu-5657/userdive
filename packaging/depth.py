@@ -1,6 +1,6 @@
 """How near each part of a figure is, so that she turns like a body and not like a sheet of paper.
 
-    python packaging/depth.py        # writes Assets/Portrait/<outfit>/depth.png for every outfit
+    python packaging/depth.py        # writes depth.png for every outfit, those in frontend/art/outfits too
 
 A guess from the outline: the figure is blown up like a balloon, and the head is a flat-fronted ball in front of the hair. The front of
 the face is flat on purpose: both eyes stay equally big when she turns.
@@ -14,12 +14,12 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
-PORTRAITS = ROOT / "frontend/src/Userdive.App/Assets/Portrait"
+PORTRAITS, STORED = ROOT / "frontend/src/Userdive.App/Assets/Portrait", ROOT / "frontend/art/outfits"
 SCALE = 8                                        # one value for a square of so many pixels
 
 
 def faces() -> dict[str, tuple[int, int]]:
-    text = (ROOT / "frontend/src/Userdive.App/Controls/Wardrobe.cs").read_text(encoding="utf-8")
+    text = "".join((ROOT / "frontend" / f).read_text(encoding="utf-8") for f in ("src/Userdive.App/Controls/Wardrobe.cs", "tests/Userdive.Tests/Stored.cs"))
     return {m[1]: (int(m[2]), int(m[3])) for m in re.finditer(r'new\("(\w+)", "[^"]+", new\((\d+), (\d+)\)', text)}
 
 
@@ -44,8 +44,9 @@ def depth(alpha: Image.Image, face: tuple[int, int]) -> Image.Image:
 
 def main() -> None:
     for name, face in faces().items():
-        with Image.open(PORTRAITS / name / "figure.webp") as figure:
-            depth(figure.getchannel("A"), face).save(PORTRAITS / name / "depth.png", optimize=True)
+        home = next(p / name for p in (PORTRAITS, STORED) if (p / name).is_dir())
+        with Image.open(home / "figure.webp") as figure:
+            depth(figure.getchannel("A"), face).save(home / "depth.png", optimize=True)
 
 
 if __name__ == "__main__":

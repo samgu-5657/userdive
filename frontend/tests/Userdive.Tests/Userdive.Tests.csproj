@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <AvaloniaResource Include="../../art/outfits/*/*" Link="Assets/Portrait/%(RecursiveDir)%(Filename)%(Extension)" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

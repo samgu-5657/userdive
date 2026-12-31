@@ -544,7 +544,7 @@ public class DeskTests
             var (desk, _) = New();
             desk.Settings.IsCalm = true;
             (desk.Look, desk.Loud, desk.StripBadge, desk.StripText, desk.Heard) = (look, loud, badge, text, heard);
-            var her = new Figure { Part = "ball", Look = look, Loud = loud, Width = side, Height = side, IsCalm = true, Outfit = Wardrobe.All[i % 7].Id };
+            var her = new Figure { Part = "ball", Look = look, Loud = loud, Width = side, Height = side, IsCalm = true, Outfit = Stored.Everything[i % 7].Id };
             var bubble = new BubbleView { DataContext = desk, IsLeftOfHer = right };
             on.Children.Add(her);
             on.Children.Add(bubble);

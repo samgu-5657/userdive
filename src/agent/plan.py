@@ -29,7 +29,7 @@ REQUIRED = {"open_app": "app", "open_url": "url", "search": "text", "copy_text":
 FIRST = {"open_app": "app", "open_url": "url", "search": "text", "copy_text": "target", "type_text": "text", "save": "file", "click": "target",
          "scroll": "direction", "switch_window": "app", "close": "app", "check_project": "folder", "tell": "text", "press": "key", "see": "text", "sound": "action", "window": "action", "open_folder": "folder", "settings": "text", "remind": "when", "screenshot": "file", "play": "text", "delete": "target", "send": "recipient",
          "pay": "recipient"}
-SECOND = {"type_text": "target", "send": "text"}          # only where it can mean nothing else
+SECOND = {"type_text": "target", "send": "text", "open_url": "app", "search": "app"}          # only where it can mean nothing else
 DIRECTIONS = {"up", "down", "left", "right"}
 MAX_STEPS = 8
 SOUNDS = {"up": "调高音量", "down": "调低音量", "mute": "静音或取消静音", "play": "播放或暂停", "next": "下一首", "previous": "上一首"}
@@ -273,6 +273,7 @@ def one_wish(text: str) -> bool:
     return not MORE.search(names) and len(WISHES.findall(re.sub(r"(?:去|来)?(?:看看?|看一?[看眼下]|瞧瞧|瞅瞅|一下)", "", names))) <= 1
 
 
+BROWSER = re.compile(r"(?:用|在|打开|\b(?:use|with|in|open)\b)\s*(?:我的|谷歌的?)?\s*(?<![a-z])(chrome|edge)(?![a-z])|(?<![a-z])(chrome|edge)(?![a-z])\s*(?:浏览器)?(?:里|上|中|打开|搜)", re.I)
 SITE = re.compile(r"(?:打开|进入?|去|上|\bopen\b|\bgo to\b).{1,40}(?:官网|官方网站|网站|主页|首页|website|web site|home ?page)[吧了一下。\s]*$", re.I)
 
 
@@ -283,6 +284,10 @@ def review(text: str, plan: Plan) -> Plan:
         return Plan("ignore", message=SMALL_TALK)                # it only repeated what it heard: no answer
     if plan.kind == "say" and PROMISE.search(plan.message):
         return Plan("ignore", message=ONLY_HERE)
+    browser = BROWSER.search(text)
+    if browser:                              # "用 Chrome 打开…": the model sometimes forgets which one
+        plan = Plan(plan.kind, tuple(Step(s.intent, {**s.slots, "app": browser[1] or browser[2]}) if s.intent in ("open_url", "search") and "app" not in s.slots else s
+                                     for s in plan.steps), plan.message)
     said = re.fullmatch(r"\W*(?:帮我|请|给我)?(?:搜索一下|搜索|搜一下|搜)\s*([^，。,]{2,40}?)[吧。\s]*", text)
     if said and [s.intent for s in plan.steps] == ["see"] and not re.match(r"框|栏|结果|按钮", said[1]):
         plan = Plan("steps", (Step("search", {"text": said[1]}),))       # they said to search, though the word is on the screen too

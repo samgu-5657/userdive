@@ -27,7 +27,7 @@ def command(exe: Path, model: ModelFile, vision: ModelFile | None, layers: int, 
     table = model.kind in TABLE
     eyes = ["--mmproj", str(vision.path), "--image-max-tokens", str(PICTURE), *(["--image-min-tokens", "1024"] if table else [])] if vision else []
     return [str(exe), "-m", str(model.path), *eyes, "-ngl", str(layers), "-fa", "on", "--host", "127.0.0.1", "--port", str(port),
-            "-c", str(2 * CONTEXT if table else CONTEXT), "-np", "1", "-ub", "512" if table else "128", "--reasoning", "off", "--fit", "off",
+            "-c", str(8 * CONTEXT if table else CONTEXT), "-np", "1", "-ub", "512" if table else "128", "--reasoning", "off", "--fit", "off",
             *(["-lm", "mmap", "-lzm", "on"] if table else ["-lm", "none"]),
             # measured 2026-12-30: a sentence is understood in 0.53 s instead of 0.67, the answers stay the same
             *(["--spec-type", "draft-mtp", "--spec-draft-n-max", "3"] if table and model.drafts else [])]

@@ -23,13 +23,14 @@ from model_client.exceptions import RequestCancelledError
 
 from .persona import PERSONA, WIDE, room, size
 from .plan import SECRET, quoted
-from .reading import browser_tabs, inside, page_area
+from .reading import browser_tabs, inside, page_area, passages, places
 from .sounds import misheard
 
 MOVES, SAME = 15, 2                          # moves per command; how often the same move without effect is tolerated
 LONGEST, NAME = 3000, 70                     # characters of the list shown to the model, and per line
 WHOLE = 6500                                 # the same for a model with more room. Measured on long pages: 12 of 12 found instead of 6, for 0.7 s more
 FIELDS = {"Edit", "ComboBox"}
+RIGHT = {"chrome", "edge", "google", "bing", "windows", "steam", "github", "youtube", "wikipedia", "python"}          # not misheard, whatever stands on the page
 KINDS = {"Button": "button", "Hyperlink": "link", "Edit": "field", "ComboBox": "field", "ListItem": "item", "TabItem": "tab", "MenuItem": "menu item",
          "CheckBox": "checkbox", "RadioButton": "option", "TreeItem": "item", "DataItem": "item", "SplitButton": "button", "Slider": "slider", "Spinner": "number", "Text": "", "Image": ""}
 # Not covered by the executor's own list, but nothing to agree to on somebody's behalf either.
@@ -53,6 +54,9 @@ Moves:
 ["set",7,"on"] bring a switch to on or off, or a slider to a number. Its present state stands behind it: [on], [off],
   [40 of 0 to 100]. If it is already as wanted, that is done
 ["press","enter"] keys: enter, escape, tab, down, up, back (the browser's previous page), refresh
+["read","what to find out","word","word"] get the places of the whole page where one of these words stands, also what the list leaves
+  out. Give three to six short words that probably stand there, in the language of the page ("license","MIT","stars"). For prices,
+  numbers, dates and facts that the list does not show: better than scrolling, and better than your memory
 ["scroll","down"] or "up": only to load more of an endless page, or because the user wants to see another part
 ["search","words"] look for something on the internet
 ["open","address"] only an address the user gave
@@ -74,7 +78,7 @@ number in a name is a strong hint. Choose what is on the screen and fits, instea
 "(result 2)" is the second search result, "(ad)" an advertisement, "(of: …)" tells what a button like "Buy" belongs to.
 If several fit what the user said: the one of what was talked about, else one in sight before one out of sight, a result
 before an ad. Name in "see" what it belongs to. Ask only if two in sight fit equally and nothing speaks for either.
-The list below is the whole page, also the parts out of sight. If something is not in it, scrolling will not find it: think
+The list below is the whole page, also the parts out of sight, unless it says that lines are left out. If something is not in it, scrolling will not find it: think
 of another name for it, another page, or go back. If a move did not help, do something else, never the same again.
 If the user is unclear, take the most likely meaning from the conversation and the screen and do it, as long as it can be undone
 (opening, switching, going back, scrolling). Ask only if the meanings lead to really different things: then name two or
@@ -105,6 +109,11 @@ class Context:
     names: list[str] = field(default_factory=list)                        # names this user often says
     news: deque = field(default_factory=deque)                            # said while working, not yet read
     ways: Callable[[str], list[str]] = lambda words: []                   # what worked for this before
+
+    def heard(self) -> str:
+        """The words that may be misheard: these, and earlier ones that did not get anywhere. Addresses are no words."""
+        open_ones = [said for said, ended in self.story[-3:] if ended.startswith(("not finished", "asked"))]
+        return LINK.sub(" ", " ".join([*open_ones, self.words]))
 
     def all_words(self) -> str:
         return " ".join([*(said for said, _ in self.story[-3:]), self.words])
@@ -152,7 +161,8 @@ def controls(elements: list[dict], window: list[int] | None = None) -> list[Cont
     for _, _, usable, kind, name, e in found:
         if (not usable or e.get("press")) and (name in spoken or kind == "Image"):
             continue
-        if kind == "ListItem" and any(name == other and inside(r, e["rect"]) for other, r in links):       # only the frame of that link
+        if kind in ("ListItem", "DataItem") and any((name == other or len(other) > 12 and name.startswith(other[:40])) and inside(r, e["rect"]) for other, r in links):
+            # only the frame of that link
             continue
         n += usable
         out.append(Control(n if usable else None, kind, name, e))
@@ -214,7 +224,11 @@ def _belongs(items: list[Control], at: int, vague) -> str:
     return " · ".join(w[:28] for w in words)
 
 
+LINK = re.compile(r"(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?:/[\w./%?=&#-]*)?", re.I)
+
+
 def _keys(text: str) -> set[str]:
+    text = LINK.sub(" ", text)               # "github.com/ggml-org/llama.cpp" would favour every line that says "llama"
     return set(re.findall(r"[a-z0-9]{2,}", text.lower())) | {text[i:i + 2] for i in range(len(text) - 1) if "\u4e00" <= text[i] <= "\u9fff"}
 
 
@@ -222,15 +236,17 @@ def shortened(items: list[Control], wanted: str, longest: int = LONGEST) -> list
     """So much that fits: first what shares words with what is wanted, then what is in sight, then the rest."""
     keys = _keys(wanted)
 
+    names = Counter(c.name for c in items)
+
     def worth(i: int) -> tuple:
-        low = items[i].name.lower()
-        return -sum(k in low for k in keys), not items[i].visible, items[i].kind not in FIELDS, items[i].number is None, i
+        c, low = items[i], items[i].name.lower()
+        alike = sum(bool(re.search(rf"\b{re.escape(k)}", low)) if k.isascii() else k in low for k in keys)
+        return -alike, not c.visible, c.kind not in FIELDS, len(c.name) > 40, names[c.name] > 2, c.number is None, i          # short names say most
     keep, used = set(), 0
     for i in sorted(range(len(items)), key=worth):
-        used += len(items[i].line()) + 1
-        if used > longest:
-            break
-        keep.add(i)
+        if used + len(items[i].line()) + 1 <= longest:       # a long line that does not fit leaves room for short ones
+            used += len(items[i].line()) + 1
+            keep.add(i)
     return [c for i, c in enumerate(items) if i in keep]
 
 
@@ -246,6 +262,16 @@ def shown(items: list[Control], area: list[int] | None) -> str:
 
 
 def parse_move(raw: str) -> tuple[str, list] | None:
+    """The move in an answer. A bracket too many or too few at the end is no reason to think again."""
+    whole = _parsed(raw)
+    if whole is None:
+        m = re.search(r'"do"\s*:\s*(\[.*)', raw, re.S)
+        for end in ("", "]", '"]') if m else ():
+            whole = whole or _parsed('{"do":' + m[1].rstrip(" ]}\n") + end + "]}") or _parsed('{"do":' + m[1].rstrip(" ]}\n") + end + "}")
+    return whole
+
+
+def _parsed(raw: str) -> tuple[str, list] | None:
     for m in re.finditer(r"\{", raw):
         try:
             data, _ = json.JSONDecoder().raw_decode(raw[m.start():])
@@ -330,6 +356,15 @@ class Mind:
         return STATE % ("\n".join(talk) + "\n", done, hints, title[:80], screen)
 
     @staticmethod
+    def _misheard(said: str, items: list[Control], ctx: Context) -> dict[str, list[str]]:
+        return {h: near for h, near in misheard(said, [c.name for c in items] + ctx.names).items() if h.lower() not in RIGHT}
+
+    def _read(self, question: str, words: list[str]) -> tuple[str, str]:
+        """("done", the parts of the page about it) or ("unsure", ""). Also what the list had no room for."""
+        found = places(self._page, words) or " | ".join(passages(self.client, question, self._page, room(self.client)))[:900]
+        return ("done", found) if found else ("unsure", "")
+
+    @staticmethod
     def _look(hands) -> tuple[str, list[dict], list[Control], list[int] | None]:
         """Title, elements, what can be used or read, and the page's area."""
         title, els = hands._title(hands.window), hands.everything()
@@ -345,6 +380,8 @@ class Mind:
         for longest in (*((WHOLE, 4500) if most >= WIDE else ()), LONGEST, 2200, 1500, 800):
             fits = shortened(items, wanted, longest)
             screen = shown(fits, area) or "(nothing readable; use look)"
+            if len(fits) < len(items):
+                screen += f"\n[{len(items) - len(fits)} more lines of this page are left out here. To find something out that is not above: read]"
             if tabs:
                 screen = "[tabs of the browser, left to right]\n" + "\n".join(c.line() for c in tabs) + "\n[the page in front]\n" + screen
             prompt = self.prompt(ctx, meanwhile, did, hints, title, screen)
@@ -357,8 +394,8 @@ class Mind:
         list instead of looking at the picture: 2 s instead of up to 30, and it knows what belongs to what.
         (None, ""): only the picture can tell. (None, None): there is nothing like it."""
         title, els, items, area = self._look(hands)
-        wanted = f"{ctx.all_words()} {target}"
-        sounds = misheard(wanted, [c.name for c in items] + ctx.names)
+        wanted = f"{ctx.heard()} {target}"
+        sounds = self._misheard(wanted, items, ctx)
         hints = "".join(f'Probably misheard: "{h}" sounds like {" or ".join(quoted(w) for w in near)}.\n' for h, near in sounds.items())
         tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
         wanted += " " + " ".join(w for near in sounds.values() for w in near)
@@ -388,7 +425,7 @@ class Mind:
             hands.begin("see")                                   # every move has its own time
             hands.settled()
             title, els, items, area = self._look(hands)
-            page = trail.page(title, items)
+            page, self._page = trail.page(title, items), [c.name for c in items if c.name]
             if page != before:
                 trail.arrive(page)
                 if did and before is not None:
@@ -398,8 +435,8 @@ class Mind:
             while ctx.news:
                 meanwhile.append(ctx.news.popleft())
                 trail.pressed.clear()                            # the user knows better than what was tried so far
-            wanted = " ".join([ctx.all_words(), *meanwhile])
-            sounds = misheard(wanted, [c.name for c in items] + ctx.names)
+            wanted, aim = " ".join([ctx.all_words(), *meanwhile]), " ".join([ctx.heard(), *meanwhile])
+            sounds = self._misheard(aim, items, ctx)
             hints = "".join(f'Probably misheard: "{h}" sounds like {" or ".join(quoted(w) for w in near)}.\n' for h, near in sounds.items())
             hints += f"Names this user often says: {', '.join(ctx.names[:12])}\n" if ctx.names else ""
             hints += "What worked for this before: " + "; ".join(known) + "\n" if known else ""
@@ -408,8 +445,9 @@ class Mind:
                 hints += f"Your last move has just opened this: {quoted(title[:60])}. If that is what the user wanted opened or chosen, answer done now, " \
                          "whatever they said about where to look for it.\n"
             wanted += " " + " ".join(w for near in sounds.values() for w in near)
+            aim += " " + " ".join(w for near in sounds.values() for w in near)
             tabs = [Control(len(items) + i, "TabItem", " ".join(e["name"].split()), e) for i, e in enumerate(browser_tabs(els)[:15], 1)]
-            items, prompt = self._fitting(ctx, meanwhile, did, hints, title, items, tabs, area, wanted)
+            items, prompt = self._fitting(ctx, meanwhile, did, hints, title, items, tabs, area, aim)
             try:
                 move = self._next(prompt)
             except RequestCancelledError:
@@ -452,7 +490,7 @@ class Mind:
             if name == "note" and r.status == "done":
                 hands.moves, hands.arrived = [m for _, m in trail.path], title
                 return Outcome("done", f"已记到记事本：{str(args[-1])[:120]}")
-            effect = {"done": f"worked: {r.message[:60]}" if name == "set" else "worked", "unsure": "nothing changed"}.get(r.status, "did not work: " + r.message[:80])
+            effect = {"done": f"worked: {r.message[:60]}" if name == "set" else r.message if name == "read" else "worked", "unsure": "nothing changed"}.get(r.status, "did not work: " + r.message[:80])
             did.append(f"{says} -> {effect}")
             if name in ("click", "look", "press", "scroll", "search", "open"):                 # not what was written
                 trail.move(page, says)
@@ -523,6 +561,11 @@ class Mind:
                 element = c.element if c.visible else hands.bring_into_view(c.element)
                 return hands.set_control(element, wish) if element else failed("could not scroll it into view")
             return f"把{quoted(c.name[:30])}调到 {wish}", setting
+        if name == "read" and args and isinstance(args[0], str):
+            def look_up():
+                status, found = self._read(args[0], [str(a) for a in args[1:7]])
+                return Outcome(status, f"the page says: {found}" if found else "")
+            return f"在这一页里找{quoted(args[0][:40])}", look_up
         if name == "press" and text:
             return f"按{text}", lambda: hands._press({"key": text})
         if name == "scroll" and text in ("up", "down"):

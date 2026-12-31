@@ -245,6 +245,7 @@ class Desk:
         self.profile = Path(tempfile.mkdtemp(prefix=f"lca_edge_{uuid.uuid4().hex}_"))
         self.ctl = ctl = SeparateExecutor.start(confirm=self.approver, app_args={
             "edge": [f"--user-data-dir={self.profile / 'profile'}", *ISOLATED_ARGS["edge"]],
+            "chrome": [f"--user-data-dir={self.profile / 'chrome'}", *ISOLATED_ARGS["chrome"]],
             "vscode": [f"--user-data-dir={self.profile / 'code'}", *ISOLATED_ARGS["vscode"]]})
         self.folder = Path.home() / "Documents" / f"LCA_test_{uuid.uuid4().hex[:8]}"
         self.site, self.front, self.began, self.hands, self.agent = site, win32.foreground(), time.perf_counter(), None, None

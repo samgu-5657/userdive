@@ -120,7 +120,11 @@ jobs:
         run: |
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" frontend/artifacts/*.dmg
           cp -R "$RUNNER_TEMP/dmg/澪汐.app" "$RUNNER_TEMP/"
-          hdiutil detach "$RUNNER_TEMP/dmg"
+          for i in 1 2 3 4 5 6; do                  # macOS may still look through the image and call it busy (16)
+            hdiutil detach "$RUNNER_TEMP/dmg" && break
+            [ $i = 6 ] && exit 1
+            sleep 5
+          done
           (sleep 20; screencapture -x screen-${{ matrix.target }}.png || true) &
           bash packaging/say.sh "$RUNNER_TEMP/澪汐.app/Contents/MacOS/Userdive" --check
           wait

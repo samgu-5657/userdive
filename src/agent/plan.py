@@ -183,6 +183,11 @@ Questions and answers to the user are always in Chinese.
 Command: """
 
 
+NEEDED = """
+(You wanted to ask: %s
+Is the question needed? The program can look at the screen by itself: "this", "that one", "here", what is written there, which page or
+site is open, are all found by {"steps":[["see"]]}. Opening a program needs no question either, whatever comes after it. Answer with the
+steps then. Keep the question only if it would remain after looking: to whom, which of several files, what to write.)"""
 TALK = """
 (Nothing is to be done now. Answer only {"say": "<one short sentence that fits>"}: no steps, no promise, not the user's own words.)"""
 SMALL_TALK = "我在呢，你说。"
@@ -253,9 +258,11 @@ def parse_plan(raw: str) -> Plan:
 # "… 看看" at the end: they want to look themselves.
 THEY_LOOK = re.compile(r"(?:看看?|看一?[看眼下]|瞧瞧|瞅瞅)[吧啊呀。！!\s]*$")
 ONE_STEP = {"open_app", "open_url", "switch_window", "scroll", "settings", "open_folder", "click", "save"}
-# What somebody does or wants to know. One of these in a sentence and the first step does it; two, and there is more to do.
-WISHES = re.compile(r"打开|点开|点击|点|按|敲|切|跳|返回|回到|回|翻|滚|滑|拉|保存|存|关|选|挑|找|写|输|填|发|搜|查|登录|改|调|设(?!置)|读|念|告诉|下载|播放|放|买|比|删|里面?的|中的|有没有|哪|什么|多少|怎么|吗|最"
-                    r"|\b(?:open|click|press|go|switch|scroll|save|close|choose|select|find|write|type|send|search|log|change|read|tell|play|what|which|how|if)\b", re.I)
+# What the first step can do by itself. Two of these, and there is more to do.
+WISHES = re.compile(r"打开|点开|点击|点|按|敲|切|跳|返回|回到|回|翻|滚|滑|拉|保存|存|\b(?:open|click|press|go|switch|scroll|save)\b", re.I)
+# Only one of these, and opening something is not all of it: somebody wants to know, find, choose or change something there.
+MORE = re.compile(r"关|选|挑|找|写|输|填|发|搜|查|登|改|调|设(?!置)|读|念|讲|告诉|下载|播放|放|买|比|删|里面?的|里有|中的|有没有|有什么|哪|什么|多少|几|怎么|吗|最"
+                  r"|\b(?:close|choose|select|find|write|type|send|search|log|sign|change|read|tell|play|what|which|how|if|any)\b", re.I)
 
 
 def one_wish(text: str) -> bool:
@@ -263,7 +270,7 @@ def one_wish(text: str) -> bool:
     if re.search(r"[，,；;。]\s*\S|[零〇一二三四五六七八九幺]{3,}|(?<![\w./:])\d{2,}(?![\w./:])", text):
         return False
     names = re.sub(r"[“\"「].*?[”\"」]|\S+\.\S+|按钮|下拉|文件夹|窗口|设置", "", text)
-    return len(WISHES.findall(re.sub(r"(?:去|来)?(?:看看?|看一?[看眼下]|瞧瞧|瞅瞅|一下)", "", names))) <= 1
+    return not MORE.search(names) and len(WISHES.findall(re.sub(r"(?:去|来)?(?:看看?|看一?[看眼下]|瞧瞧|瞅瞅|一下)", "", names))) <= 1
 
 
 SITE = re.compile(r"(?:打开|进入?|去|上|\bopen\b|\bgo to\b).{1,40}(?:官网|官方网站|网站|主页|首页|website|web site|home ?page)[吧了一下。\s]*$", re.I)
@@ -350,6 +357,15 @@ def past_lines(past) -> str:
     return PAST + lines + (WEIGH if LEFT in past[-1][1] else "")
 
 
+BEGIN = '{"'
+
+
+def begun(answer: str) -> str:
+    """The whole of an answer that was begun for the model. Some servers repeat the beginning, some models the last sign of it."""
+    a = answer.lstrip()
+    return a if a.startswith("{") else BEGIN[:1] + a if a.startswith('"') else BEGIN + a
+
+
 class Interpreter:
     def __init__(self, client, *, max_tokens: int = 900, effort: str | None = "low", spoken: bool = False, quick: bool = False, sees: bool = False):
         """quick: the answer is started for the model, so it writes the plan at once instead of thinking aloud first
@@ -367,7 +383,7 @@ class Interpreter:
 
     def _messages(self, text: str, hint: str = "", quick: bool = False, past=()) -> list[dict]:
         now = time.strftime("\nNow: %Y-%m-%d %H:%M, %A\n")          # after the long part, which the server can then reuse
-        start = [{"role": "assistant", "content": "{"}] if quick else []
+        start = [{"role": "assistant", "content": BEGIN}] if quick else []          # the quote too, or it sets out the JSON over many lines
         there = self.screen(text)
         there = f"\nOn the screen now: {there}\n" if there else ""
         words = self.vocabulary()
@@ -389,11 +405,20 @@ class Interpreter:
         plain = lambda t: re.sub(r"\W", "", t)  # noqa: E731
         try:
             said = self.client.chat(self._messages(text, TALK, True, past), max_tokens=200, extra=self.extra).content
-            plan = parse_plan(said if said.lstrip().startswith("{") else "{" + said)
+            plan = parse_plan(begun(said))
         except (PlanError, ModelClientError):
             plan = Plan("ignore")
         good = plan.kind == "say" and plain(plan.message) != plain(text) and not PROMISE.search(plan.message)
         return plan if good else Plan("say", message=otherwise or SMALL_TALK)
+
+    def _really(self, text: str, past, asked: Plan) -> Plan:
+        """A question back costs the user far more time than a second thought. If it is not needed: the steps instead."""
+        try:
+            hint = NEEDED % json.dumps(asked.message, ensure_ascii=False)
+            plan = review(text, parse_plan(begun(self.client.chat(self._messages(text, hint, True, past), max_tokens=self.max_tokens, extra=self.extra).content)))
+        except (PlanError, ModelClientError):
+            return asked
+        return plan if plan.kind in ("steps", "say") else asked
 
     def guess(self, text: str, past=()):
         """A quick answer that can be thrown away: (cancel, result). result() is a Plan, or None if it needs thought."""
@@ -404,7 +429,7 @@ class Interpreter:
         def result() -> Plan | None:
             try:
                 answer = stream.result().content
-                plan = review(text, parse_plan(answer if answer.lstrip().startswith("{") else "{" + answer))
+                plan = review(text, parse_plan(begun(answer)))
             except (PlanError, ModelClientError):
                 return None
             return None if stream.cancelled or plan.kind == "ignore" else plan
@@ -414,14 +439,14 @@ class Interpreter:
         """Raises PlanError after two unusable answers; model errors pass through.
         asked: the quick answer was already given and was this question."""
         if asked and self.sees:
-            return asked
+            return self._really(text, past, asked)
         last, level = None, self._depth(text, past)
         for attempt in range(1 if asked else 0, 2):
             hint = "" if attempt == 0 or asked else "\n(Your last answer was not usable. Answer with the JSON object only.)"
             quick = self.quick and attempt == 0 and level == "none"
             r = self.client.chat(self._messages(text, hint, quick, past), max_tokens=self.max_tokens * (2 if level == "full" else 1),
                                  extra=self.deep if level == "full" else self.extra)
-            answer = r.content if not quick or r.content.lstrip().startswith("{") else "{" + r.content
+            answer = begun(r.content) if quick else r.content
             try:
                 plan = review(text, parse_plan(answer))
             except PlanError as e:
@@ -431,6 +456,8 @@ class Interpreter:
                 return plan                  # said to somebody else: silence. In doubt she answers
             if plan.kind == "ignore":
                 return self._reply(text, past, plan.message)
+            if self.sees and quick and plan.kind == "ask":
+                return self._really(text, past, plan)
             if self.sees or not (quick and plan.kind == "ask"):
                 return plan
             asked = plan

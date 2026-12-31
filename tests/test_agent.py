@@ -386,7 +386,7 @@ def test_quick_answers_think_only_when_needed():
                                  (['"ask": "哪个？"}', save], 2, "steps"), (['"ask": "哪个？"}', "oops"], 2, "ask"), (['"refuse": true}'], 1, "refuse")):
         model = FakeModel(*answers)
         assert Interpreter(model, quick=True).interpret("存一下").kind == kind and len(model.asked) == asked
-        assert model.asked[0] == "{" and "存一下" in model.asked[-1] if asked == 2 else model.asked == ["{"]
+        assert model.asked[0] == '{"' and "存一下" in model.asked[-1] if asked == 2 else model.asked == ['{"']
 
 
 def test_thinking_ahead_does_nothing_until_the_same_sentence_is_run(rig):

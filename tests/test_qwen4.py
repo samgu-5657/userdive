@@ -72,6 +72,12 @@ def test_a_second_look_only_if_there_is_something_to_find(text, first, more):
 
 def test_one_wish_or_more():
     assert one_wish("打开记事本看看") and not one_wish("打开记事本写一句话")
+    assert not one_wish("帮我在日历上看看下周二有没有安排") and not one_wish("登录我的学校邮箱")
+
+
+def test_the_begun_answer_is_put_together_whatever_comes_back():
+    from agent.plan import begun
+    assert begun('steps":[["save"]]}') == begun('"steps":[["save"]]}') == begun(' {"steps":[["save"]]}') == '{"steps":[["save"]]}'
 
 
 def test_a_second_slot_without_its_name_is_understood():

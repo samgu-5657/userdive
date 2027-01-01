@@ -56,9 +56,9 @@
         <!-- the first look -->
         <l:Pair x:Name="Hero" MaxWidth="1120" MinHeight="640" Margin="28,96,28,0" LeftShare="0.54">
           <StackPanel Spacing="24" VerticalAlignment="Center">
-            <TextBlock x:Name="Headline" Classes="big" FontSize="88" LineHeight="98" Text="你说，&#x0a;我听着呢。" />
+            <TextBlock x:Name="Headline" Classes="big" FontSize="88" LineHeight="98" Text="哼哼～这点小事&#x0a;就交给我吧！" />
             <TextBlock Classes="lead" MaxWidth="480" HorizontalAlignment="Left"
-                       Text="澪汐是住在你电脑里的桌面助手：听你说话，看着屏幕，替你点按钮、写笔记、抄资料。模型跑在你自己的显卡上，不连云端。" />
+                       Text="澪汐是住在你电脑里的桌面助手：听你说话，看着屏幕，替你点按钮、写笔记、抄资料，还能打 2048、推箱子这类小游戏。模型跑在你自己的显卡上，不连云端。" />
             <WrapPanel ItemSpacing="12" LineSpacing="12">
               <Button Classes="b main huge" Click="Get">
                 <StackPanel Orientation="Horizontal" Spacing="10"><c:Icon Kind="down" Size="20" /><TextBlock Text="{Binding DownloadWord}" VerticalAlignment="Center" /></StackPanel>

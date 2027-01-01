@@ -29,14 +29,23 @@ FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 42.5, 29.5), ((292.6, 24
 THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
 SKIN = np.array([253, 246, 239.])
 FIST = (612, 492, 722, 580)
-# The closed hand from the side of the palm: wrist and palm, the bent fingers from the little one up to the index finger, each a line with its
-# half breadth at both ends, and the thumb that lies across them.
-CLOSED = [(622, 520), (634, 518.6), (645, 519.4), (655, 519), (664, 517.6), (674, 517.8), (684, 520.6), (691, 526), (694, 534), (694, 546), (691, 556),
-          (686, 561), (679, 562.4), (670, 560.4), (661, 557.4), (652, 553.4), (643, 548.4), (634, 542.8), (622, 541)]
-BENT = [((683.8, 556), (693.6, 558.8), 4.3, 4.4), ((682.4, 548.4), (699.4, 552.2), 4.9, 5), ((682.8, 540), (702.8, 544.2), 5.2, 5.4),
-        ((685.2, 531.8), (701.6, 535.6), 5.2, 5.5)]
-THUMB = [(652, 526.6), (662, 524.2), (672, 523.2), (682, 524.6), (690.6, 528.2), (696, 531.8)], (6.6, 4.3)
-CREASE = [(671.6, 533), (675.6, 538.6), (676, 545.6), (672.6, 552)]
+# The closed hand: the thumb is bent and lies with its nail on the index finger. Drawn on a sheet of its own, upright and with the arm coming from
+# the right; placed() turns it over, makes it small and lets it follow her arm.
+PLACE = (105, 170), (689.6, 543.6), .232, 31                                       # a point of the sheet, where it goes, how large, turned by degrees
+ARM = [(622, 520), (634, 518.6), (645, 519.4), (655, 520.6)], [(655, 546.6), (643, 545.6), (634, 542.8), (622, 541)]       # above and below, in the picture
+PALM_BACK = [(235, 157), (222, 136), (207, 111), (193, 90), (178, 72), (150, 66), (120, 100), (112, 240), (130, 260), (155, 258), (180, 255), (205, 251)]
+ROW = [[(76, 214), (80, 231), (88, 244), (104, 252), (126, 252), (146, 247), (160, 236), (167, 220), (165, 204), (150, 200), (110, 205)],             # little finger
+       [(66, 180), (62, 192), (65, 206), (75, 215), (92, 219), (115, 219), (140, 216), (157, 209), (167, 197), (166, 183), (157, 172), (110, 172)],
+       [(64, 134), (54, 144), (50, 158), (53, 174), (64, 182), (84, 184), (110, 185), (136, 183), (152, 179), (161, 168), (161, 153), (153, 142), (100, 130)],
+       [(93, 84), (72, 89), (56, 98), (50, 113), (54, 128), (64, 136), (80, 140), (104, 144), (130, 145), (148, 142), (158, 134), (161, 122), (157, 110),
+        (146, 102), (120, 90)]]                                                  # index finger
+THUMB = [(184, 82), (170, 69), (152, 62), (136, 54), (118, 51), (102, 55), (93, 65), (91, 80), (93, 96), (97, 111), (105, 121), (117, 123), (129, 118),
+         (137, 108), (142, 97), (152, 100), (168, 100)]
+NAIL = [(101, 88), (108, 84), (118, 84), (125, 89), (126, 101), (121, 112), (112, 115.5), (104, 112), (100, 101)]
+HOLLOW = [(146, 99), (160, 102), (172, 120), (183, 146), (195, 168), (208, 186), (219, 205), (222, 224), (214, 250), (205, 262), (150, 264), (140, 250),
+          (160, 236), (150, 180)]                                                # in the shade: below the thumb, down to the wrist
+STROKES = [[(142, 78), (144, 88), (141, 98)], [(156, 73), (155, 80), (151, 86)], [(164, 77), (162, 84), (157, 90)]]       # its inner edge, and two for the joint
+CUFF = [(697.4, 524.6), (699.6, 531), (701, 539), (700.8, 548), (698.6, 556), (695, 562), (690.6, 567.4)]                          # the edge of the sleeve behind the hand
 SHADE, DEEP = np.array([240, 204, 198.]), np.array([236, 184, 172.])
 FLAKE = (121, 521)                               # a white snowflake in the hair that was taken for paper
 SPECK = 90                                       # a hole in the hair with fewer pixels is a mistake
@@ -132,6 +141,14 @@ def hand(figure, old):
     return old * wrist + new * (1 - wrist)
 
 
+def placed(points):
+    """From the sheet into the picture."""
+    (px, py), (cx, cy), size, turn = PLACE
+    c, d = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+    x, y = (px - np.array(points, float)[:, 0]) * size, (np.array(points, float)[:, 1] - py) * size
+    return np.stack([cx + x * c - y * d, cy + x * d + y * c], 1)
+
+
 def fist(old):
     """Drawn, not cut out. The sleeve lies over its left end."""
     x0, y0, x1, y1 = FIST
@@ -145,45 +162,76 @@ def fist(old):
         ImageDraw.Draw(m).polygon(at(rounded(points)), fill=255)
         return np.asarray(m) > 0
 
-    def along(points, ends):
-        """A finger: round at both ends, as broad as ends say."""
-        m, way = Image.new("L", size[::-1]), rounded(points, 3, closed=False) if len(points) > 2 else np.array(points, float)
+    def line(points, ends):
+        """A stroke; ends say half its breadth at the beginning and at the end."""
+        m, way = Image.new("L", size[::-1]), rounded(points, 3, closed=False)
         pen = ImageDraw.Draw(m)
-        fine = np.array([way[int(i)] * (1 - i % 1) + way[min(int(i) + 1, len(way) - 1)] * (i % 1) for i in np.linspace(0, len(way) - 1.001, 300)])
-        for t, (x, y) in zip(np.linspace(0, 1, 300), at(fine)):
+        fine = np.array([way[int(i)] * (1 - i % 1) + way[min(int(i) + 1, len(way) - 1)] * (i % 1) for i in np.linspace(0, len(way) - 1.001, 200)])
+        for t, (x, y) in zip(np.linspace(0, 1, 200), at(fine)):
             q = (ends[0] * (1 - t) + ends[1] * t) * FINE
             pen.ellipse([x - q, y - q, x + q, y + q], fill=255)
-        return np.asarray(m) > 0
+        return np.asarray(m) / 255.
 
     mix = lambda rgb, colour, how: rgb * (1 - how[..., None]) + colour * how[..., None]  # noqa: E731
     soft = lambda d, breadth: np.clip(d / breadth + .5, 0, 1)  # noqa: E731
     deep = lambda m: nd.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1] / FINE  # noqa: E731
     rim = lambda m, breadth: np.clip((breadth - deep(m)) / .5, 0, 1) * m * .92  # noqa: E731
-    thumb, hand_ = along(*THUMB), area(CLOSED)
-    fingers = [along(f[:2], f[2:]) for f in BENT]
-    for m in (*fingers, thumb):
+    blur = lambda m, by: nd.gaussian_filter(m.astype(float), FINE * by)  # noqa: E731
+    plain = lambda: np.broadcast_to(SKIN, (*size, 3)).copy()  # noqa: E731
+    (_, _), (cx, cy), scale, turn = PLACE
+    down = (-(fx - cx) * np.sin(np.radians(turn)) + (fy - cy) * np.cos(np.radians(turn))) / scale + PLACE[0][1]            # how far down on the sheet
+    across = PLACE[0][0] - ((fx - cx) * np.cos(np.radians(turn)) + (fy - cy) * np.sin(np.radians(turn))) / scale           # how far to the right on it
+    hand_ = area([*ARM[0], *placed(PALM_BACK), *ARM[1]])
+    fingers, thumb = [area(placed(f)) for f in ROW], area(placed(THUMB))
+    rgb = plain()
+    rgb = mix(rgb, SHADE, blur(area(placed(HOLLOW)), .12))
+    rgb = mix(rgb, SHADE, soft(652 + 3 * np.sin((fy - 519) / 7.5) - fx, 2.2))                                 # in the shade of the sleeve
+    for m, f in zip(fingers, ROW):
         hand_ = hand_ | m
-    rgb = np.broadcast_to(SKIN, (*size, 3)).copy()
-    rgb = mix(rgb, SHADE, soft(655 + 4 * np.sin((fy - 519) / 7.5) - fx, 2.2))                                 # in the shade of the sleeve
-    rgb = mix(rgb, SHADE, soft(fx - 676, 5) * .8)                                                               # the hollow of the hand
-    rgb = mix(rgb, LINE + 40, along(CREASE, (.55, .2)) * .75)
-    for n, m in enumerate(fingers):
-        x, y = BENT[n][0]
-        tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - y - 1.6 - (fx - x) * .2, 2.2) * .85)        # each a little darker below
+        low = max(y for _, y in f)
+        tone = mix(plain(), SHADE, soft(down - low + 15 - (across - 105) * .16, 9) * soft(across - 88, 30) * .85)             # each a little darker below, towards its tip
         rgb = mix(rgb, tone, m.astype(float))
-        rgb = mix(rgb, LINE + 18, rim(m, 1.05))
-    under = np.clip(1 - nd.distance_transform_edt(~thumb) / FINE / 2.6, 0, 1) * (fy > 526)
-    rgb = mix(rgb, DEEP, under * soft(fx - 676, 6) * .7)                                                       # what the thumb throws on them
-    base = np.clip((fx - 658) / 10, 0, 1)                                             # the thumb grows out of the hand without a line
-    tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - 526.6 - (fx - 676) * .22, 2.4) * soft(fx - 668, 8) * .7)
-    rgb = mix(rgb, tone, thumb * base)
-    rgb = mix(rgb, LINE + 12, rim(thumb, 1.15) * np.clip((fx - 666) / 8, 0, 1))
+        rgb = mix(rgb, LINE + 14, rim(m, 1.05))
+    shadow = np.roll(thumb, (int(1.5 * FINE), int(-.9 * FINE)), (0, 1))
+    rgb = mix(rgb, DEEP, blur(shadow & fingers[-1], .1) * .75)                                               # what the thumb throws on the index finger
+    hand_ |= thumb
+    tone = mix(plain(), SHADE, soft(across - 133 - (down - 90) * .25, 8) * soft(down - 82, 14) * .7)
+    root = np.clip((158 - across) / 18, 0, 1)                                         # the thumb grows out of the hand without a line
+    rgb = mix(rgb, tone, thumb * np.clip((176 - across) / 16, 0, 1))
+    rgb = mix(rgb, LINE + 10, rim(thumb, 1.15) * root)
+    nail = area(placed(NAIL))
+    rgb = mix(rgb, np.array([249, 205, 203.]), blur(nail, .08))
+    rgb = mix(rgb, np.array([255, 240, 238.]), blur(area(placed([(104, 90), (111, 87), (110, 100), (105, 104)])), .12) * .8)
+    rgb = mix(rgb, np.array([206, 140, 134.]), np.clip((.55 - deep(nail)) / .3, 0, 1) * nail * .8)
+    for stroke in STROKES:
+        rgb = mix(rgb, LINE + 18, line(placed(stroke), (.22, .42)) * .85)
     rgb = mix(rgb, LINE, rim(hand_, 1.45))
     small = lambda a: a.reshape(y1 - y0, FINE, x1 - x0, FINE, -1).mean((1, 3))  # noqa: E731
     alpha = small(hand_.astype(float))
     colour = small(rgb * hand_[..., None]) / np.maximum(alpha, 1e-6)
     new = np.zeros_like(old)
     new[y0:y1, x0:x1] = np.dstack([np.where(alpha > .02, colour, spread(colour, alpha[..., 0] > .3)), alpha * 255])
+    return new
+
+
+def cuff(old):
+    """What was painted behind the old hand was a blur: clean cloth, and an edge to it."""
+    yy, xx = np.mgrid[:old.shape[0], :old.shape[1]]
+    spot = (xx > 678) & (yy > 519) & (yy < 567)
+    good = (old[..., 3] > 250) & ~spot & (old[..., 2] - old[..., 0] > 45) & (xx > 640) & (yy > 505) & (yy < 590)
+    near = nd.gaussian_filter(good.astype(float), 7) + 1e-6
+    cloth = np.dstack([nd.gaussian_filter(old[..., c] * good, 7) / near for c in range(3)])
+    how = np.clip(nd.gaussian_filter(spot.astype(float), 1.6), 0, 1)[..., None] * (old[..., 2:3] - old[..., 0:1] > -80)
+    dark = old[..., :3].mean(2) < 118
+    how = np.where((dark & ((yy < 524) | (yy > 566)))[..., None], 0, how)
+    new = old.copy()
+    new[..., :3] = old[..., :3] * (1 - how) + cloth * how
+    edge = rounded(CUFF, 3, closed=False)
+    border = np.interp(yy[:, 0] + .5, edge[:, 1], edge[:, 0])[:, None]
+    here = (yy >= 525) & (yy <= 566)
+    new[..., 3] = np.where(here, np.clip(border - xx, 0, 1) * 255 * (xx > 660) + old[..., 3] * (xx <= 660), old[..., 3])
+    ink = np.where(here & (xx > 680), np.clip(1.5 - np.abs(border - .9 - xx - .5), 0, 1), 0)[..., None] * .85
+    new[..., :3] = new[..., :3] * (1 - ink) + np.array([78, 66, 142.]) * ink
     return new
 
 
@@ -250,6 +298,8 @@ def main(home, out):
     closed_was = layers["hand_r"][..., 3] > 5
     layers["hand_r"] = fist(layers["hand_r"])
     save(layers["hand_r"], box["hand_r"], f"{out}/parts/hand_r.webp")
+    layers["cuff_r"] = cuff(layers["cuff_r"])
+    save(layers["cuff_r"], box["cuff_r"], f"{out}/parts/cuff_r.webp")
     ys, xs = np.where(layers["hand_r"][..., 3] > 5)
     print("closed hand", xs.min(), ys.min(), xs.max() + 1, ys.max() + 1, "in", box["hand_r"])
     back, leak, dull = hair(figure, layers.values(), layers["hair_back"])

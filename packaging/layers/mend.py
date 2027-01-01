@@ -1,10 +1,10 @@
-"""Mends two layers after export.py: the raised hand, and small leaks in the hair.
+"""Mends three layers after export.py: the raised hand, the closed hand, and small leaks in the hair.
 
     python mend.py PORTRAIT OUT        # reads PORTRAIT (Assets/Portrait/tide), writes the mended files to OUT
 
 The hand is cut out of the whole picture anew, along an outline that was drawn over the picture: hair, collar and the paper between
 the fingers have nearly the same colours as the hand, and no knife that goes by colour finds the way between them. The four fingers are
-drawn anew, evenly spread. Hair is
+drawn anew, evenly spread. The closed hand was a tangle of fingers and is drawn anew as a whole. Hair is
 filled where the whole picture has colour but the layers together have none, and where a hole is too small to be a gap between two locks.
 """
 import os
@@ -28,6 +28,16 @@ BEND = 26
 FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 42.5, 29.5), ((292.6, 243.2), 45.5, 19), ((303.2, 240.4), 43.5, 8.5)]
 THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
 SKIN = np.array([253, 246, 239.])
+FIST = (612, 492, 722, 580)
+# The closed hand from the side of the palm: wrist and palm, the bent fingers from the little one up to the index finger, each a line with its
+# half breadth at both ends, and the thumb that lies across them.
+CLOSED = [(622, 520), (634, 518.6), (645, 519.4), (655, 519), (664, 517.6), (674, 517.8), (684, 520.6), (691, 526), (694, 534), (694, 546), (691, 556),
+          (686, 561), (679, 562.4), (670, 560.4), (661, 557.4), (652, 553.4), (643, 548.4), (634, 542.8), (622, 541)]
+BENT = [((683.8, 556), (693.6, 558.8), 4.3, 4.4), ((682.4, 548.4), (699.4, 552.2), 4.9, 5), ((682.8, 540), (702.8, 544.2), 5.2, 5.4),
+        ((685.2, 531.8), (701.6, 535.6), 5.2, 5.5)]
+THUMB = [(652, 526.6), (662, 524.2), (672, 523.2), (682, 524.6), (690.6, 528.2), (696, 531.8)], (6.6, 4.3)
+CREASE = [(671.6, 533), (675.6, 538.6), (676, 545.6), (672.6, 552)]
+SHADE, DEEP = np.array([240, 204, 198.]), np.array([236, 184, 172.])
 FLAKE = (121, 521)                               # a white snowflake in the hair that was taken for paper
 SPECK = 90                                       # a hole in the hair with fewer pixels is a mistake
 
@@ -60,11 +70,14 @@ def over(base, top):
     return np.dstack([rgb, alpha * 255])
 
 
-def rounded(points, times=2):
+def rounded(points, times=2, closed=True):
     """Corners cut off, twice: a smooth line through nearly the same places."""
+    ends = points[0], points[-1]
     for _ in range(times):
         a, b = np.array(points), np.roll(np.array(points), -1, 0)
         points = np.stack([a * .75 + b * .25, a * .25 + b * .75], 1).reshape(-1, 2)
+        if not closed:
+            points = np.array([ends[0], *points[:-2], ends[1]])
     return points
 
 
@@ -117,6 +130,61 @@ def hand(figure, old):
     yy, _ = np.mgrid[:old.shape[0], :old.shape[1]]
     wrist = np.clip((yy - 281) / 6, 0, 1)[..., None]                              # the old piece from the wrist on: it fits the arm
     return old * wrist + new * (1 - wrist)
+
+
+def fist(old):
+    """Drawn, not cut out. The sleeve lies over its left end."""
+    x0, y0, x1, y1 = FIST
+    size = (y1 - y0) * FINE, (x1 - x0) * FINE
+    fy, fx = np.mgrid[:size[0], :size[1]] / FINE
+    fx, fy = fx + x0, fy + y0
+    at = lambda points: [((x - x0) * FINE, (y - y0) * FINE) for x, y in points]  # noqa: E731
+
+    def area(points):
+        m = Image.new("L", size[::-1])
+        ImageDraw.Draw(m).polygon(at(rounded(points)), fill=255)
+        return np.asarray(m) > 0
+
+    def along(points, ends):
+        """A finger: round at both ends, as broad as ends say."""
+        m, way = Image.new("L", size[::-1]), rounded(points, 3, closed=False) if len(points) > 2 else np.array(points, float)
+        pen = ImageDraw.Draw(m)
+        fine = np.array([way[int(i)] * (1 - i % 1) + way[min(int(i) + 1, len(way) - 1)] * (i % 1) for i in np.linspace(0, len(way) - 1.001, 300)])
+        for t, (x, y) in zip(np.linspace(0, 1, 300), at(fine)):
+            q = (ends[0] * (1 - t) + ends[1] * t) * FINE
+            pen.ellipse([x - q, y - q, x + q, y + q], fill=255)
+        return np.asarray(m) > 0
+
+    mix = lambda rgb, colour, how: rgb * (1 - how[..., None]) + colour * how[..., None]  # noqa: E731
+    soft = lambda d, breadth: np.clip(d / breadth + .5, 0, 1)  # noqa: E731
+    deep = lambda m: nd.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1] / FINE  # noqa: E731
+    rim = lambda m, breadth: np.clip((breadth - deep(m)) / .5, 0, 1) * m * .92  # noqa: E731
+    thumb, hand_ = along(*THUMB), area(CLOSED)
+    fingers = [along(f[:2], f[2:]) for f in BENT]
+    for m in (*fingers, thumb):
+        hand_ = hand_ | m
+    rgb = np.broadcast_to(SKIN, (*size, 3)).copy()
+    rgb = mix(rgb, SHADE, soft(655 + 4 * np.sin((fy - 519) / 7.5) - fx, 2.2))                                 # in the shade of the sleeve
+    rgb = mix(rgb, SHADE, soft(fx - 676, 5) * .8)                                                               # the hollow of the hand
+    rgb = mix(rgb, LINE + 40, along(CREASE, (.55, .2)) * .75)
+    for n, m in enumerate(fingers):
+        x, y = BENT[n][0]
+        tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - y - 1.6 - (fx - x) * .2, 2.2) * .85)        # each a little darker below
+        rgb = mix(rgb, tone, m.astype(float))
+        rgb = mix(rgb, LINE + 18, rim(m, 1.05))
+    under = np.clip(1 - nd.distance_transform_edt(~thumb) / FINE / 2.6, 0, 1) * (fy > 526)
+    rgb = mix(rgb, DEEP, under * soft(fx - 676, 6) * .7)                                                       # what the thumb throws on them
+    base = np.clip((fx - 658) / 10, 0, 1)                                             # the thumb grows out of the hand without a line
+    tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - 526.6 - (fx - 676) * .22, 2.4) * soft(fx - 668, 8) * .7)
+    rgb = mix(rgb, tone, thumb * base)
+    rgb = mix(rgb, LINE + 12, rim(thumb, 1.15) * np.clip((fx - 666) / 8, 0, 1))
+    rgb = mix(rgb, LINE, rim(hand_, 1.45))
+    small = lambda a: a.reshape(y1 - y0, FINE, x1 - x0, FINE, -1).mean((1, 3))  # noqa: E731
+    alpha = small(hand_.astype(float))
+    colour = small(rgb * hand_[..., None]) / np.maximum(alpha, 1e-6)
+    new = np.zeros_like(old)
+    new[y0:y1, x0:x1] = np.dstack([np.where(alpha > .02, colour, spread(colour, alpha[..., 0] > .3)), alpha * 255])
+    return new
 
 
 def clean(arm):
@@ -179,6 +247,11 @@ def main(home, out):
     save(layers["hand"], box["hand"], f"{out}/parts/hand.webp")
     ys, xs = np.where(layers["hand"][..., 3] > 5)
     print("hand", xs.min(), ys.min(), xs.max() + 1, ys.max() + 1, "in", box["hand"])
+    closed_was = layers["hand_r"][..., 3] > 5
+    layers["hand_r"] = fist(layers["hand_r"])
+    save(layers["hand_r"], box["hand_r"], f"{out}/parts/hand_r.webp")
+    ys, xs = np.where(layers["hand_r"][..., 3] > 5)
+    print("closed hand", xs.min(), ys.min(), xs.max() + 1, ys.max() + 1, "in", box["hand_r"])
     back, leak, dull = hair(figure, layers.values(), layers["hair_back"])
     save(back, box["hair_back"], f"{out}/parts/hair_back.webp")
     specks = nd.binary_dilation(leak & (figure[..., 3] < 200), iterations=2)
@@ -193,6 +266,12 @@ def main(home, out):
     zone[287:] = 0
     figure = np.dstack([np.where(zone > .5, behind[..., :3], figure[..., :3]), figure[..., 3:] * (1 - zone) + behind[..., 3:] * zone])
     figure = over(figure, layers["hand"])
+    together = np.zeros_like(figure)
+    for name, one in layers.items():
+        together = over(together, back if name == "hair_back" else one)
+    zone = nd.binary_dilation(closed_was | (layers["hand_r"][..., 3] > 5), iterations=3) & (xx > 630)
+    zone = np.clip(nd.gaussian_filter(zone.astype(float), .8) * 1.6 - .3, 0, 1)[..., None]
+    figure = figure * (1 - zone) + together * zone
     save(figure, (0, 0, figure.shape[1], figure.shape[0]), f"{out}/figure.webp")
 
 

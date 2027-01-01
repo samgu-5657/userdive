@@ -65,6 +65,7 @@
               </Button>
               <Button Classes="b huge wide" Content="先在网页里玩玩" Click="Go" Tag="Play" />
             </WrapPanel>
+            <Button Classes="b small ghost" Content="安装时被 Windows 拦住了？看这里" Click="Go" Tag="Unsigned" IsVisible="{Binding IsForWindows}" HorizontalAlignment="Left" />
           </StackPanel>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
             <Border Classes="float" CornerRadius="22,22,22,6" Padding="18,11" HorizontalAlignment="Left" Margin="262,0,-60,-46" ZIndex="1" BoxShadow="none">
@@ -198,6 +199,21 @@
         <StackPanel Classes="part" x:Name="Files">
           <TextBlock Classes="big" Text="把澪汐装进电脑" />
           <TextBlock Classes="lead" Text="{Binding VersionWord}" />
+          <!-- the first thing a visitor with Windows meets after the download -->
+          <Border x:Name="Unsigned" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="26" Padding="26,22">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+              <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource Accent}" VerticalAlignment="Top">
+                <c:Icon Kind="shield" Size="22" TextElement.Foreground="{DynamicResource OnAccent}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="10">
+                <TextBlock Classes="head" FontSize="20" TextWrapping="Wrap" Text="Windows 弹出“Windows 已保护你的电脑”怎么办？" />
+                <TextBlock FontSize="16" LineHeight="28" TextWrapping="Wrap" Text="点“更多信息”，再点“仍要运行”，就能继续安装。" />
+                <TextBlock Classes="lead" FontSize="15" LineHeight="26"
+                           Text="会弹，是因为安装包还没有数字签名，Windows 不认识发布者。这个提示不等于查出了病毒，也不能证明文件没问题，所以请只从这个网站或 GitHub 的发布页下载。想确认文件没被改过，可以用发布页上的 SHA256SUMS.txt 核对。还是不放心，就先别装，在网页里试玩也行。" />
+                <Button Classes="b small" Content="打开发布页" Click="OpenLink" Tag="https://github.com/samgu-5657/userdive/releases/latest" HorizontalAlignment="Left" />
+              </StackPanel>
+            </Grid>
+          </Border>
           <ItemsControl ItemsSource="{Binding Offers}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

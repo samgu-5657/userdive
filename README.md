@@ -27,7 +27,7 @@
 | macOS 14 及以上（苹果芯片，暂时没有 Intel 版） | DMG | 管理模型、聊天、看计划 |
 | Linux x86_64 | AppImage | 管理模型、聊天、看计划 |
 
-安装包自带 .NET 和 Python。Windows 版还带着听写模型、停止词模型和澪汐的声音，所以约 1.4 GB；大模型和它的视觉文件要自己[在 Hugging Face 上下载](docs/USER_GUIDE.md#大模型在-hugging-face-上下载)。打开后的“指南”会一步步告诉你缺什么、放在哪里。没有签名，第一次打开时系统会提醒。
+安装包自带 .NET 和 Python。Windows 版还带着听写模型、停止词模型和澪汐的声音，所以约 1.4 GB；大模型和它的视觉文件要自己[在 Hugging Face 上下载](docs/USER_GUIDE.md#大模型在-hugging-face-上下载)。打开后的“指南”会一步步告诉你缺什么、放在哪里。安装包还没有签名：Windows 弹出“Windows 已保护你的电脑”时，点“更多信息”，再点“仍要运行”；[为什么会弹](https://samgu-5657.github.io/userdive/)。
 
 ## 目录
 

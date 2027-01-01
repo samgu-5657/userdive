@@ -30,11 +30,12 @@ public sealed partial class LandingModel : ObservableObject
             new(id, title, kind, can, first, release?.Files.Where(f => f.System == id).ToList() ?? [], id == system);
         Offers =
         [
-            Make("windows", "Windows", "MSI", "全部功能：听、看、动手操作", "没有签名。出现“Windows 已保护你的电脑”时，点“更多信息”，再点“仍要运行”。"),
+            Make("windows", "Windows", "MSI", "全部功能：听、看、动手操作", "还没有签名，第一次安装时 Windows 会拦一下，做法见上面。"),
             Make("macos", "macOS", "DMG", "聊天和看计划，不动手操作", "没有签名。第一次打开被拦下时，到“系统设置 → 隐私与安全性”点“仍要打开”。"),
             Make("linux", "Linux", "AppImage", "聊天和看计划，不动手操作", "先给它执行权限：chmod +x，再双击。提示缺 FUSE 时，在终端里加上 --appimage-extract-and-run 运行。"),
         ];
         var yours = Offers.FirstOrDefault(o => o.IsYours);
+        IsForWindows = yours is { System: "windows", HasFiles: true };
         DownloadWord = release is null ? "第一版正在打包" : yours is null ? "下载" : $"下载 {yours.Title} 版";
         DownloadAddress = yours is { Files: [var only] } ? only.Address : "";
 
@@ -52,6 +53,8 @@ public sealed partial class LandingModel : ObservableObject
     public Hint[] Hints => Hint.All;
     public DeskModel Demo { get; }
     public string DownloadWord { get; }
+    /// <summary>The large button downloads at once: then a word about the warning of Windows stands beside it.</summary>
+    public bool IsForWindows { get; }
     /// <summary>The file itself if there is exactly one for this visitor, else empty: then the button leads to the list.</summary>
     public string DownloadAddress { get; }
     public string VersionWord => Release is null ? "还没有发布版本，合并后第一个 v 标签会触发" : $"最新版本 {Release.Version}";

@@ -109,6 +109,24 @@ public class LandingTests
     }
 
     [AvaloniaFact]
+    public void Visitors_with_windows_are_told_why_it_warns_them()
+    {
+        Assert.True(Model("windows", Sample).IsForWindows);
+        Assert.False(Model("macos", Sample).IsForWindows || Model("", Sample).IsForWindows || Model("windows", null).IsForWindows);
+        var view = new LandingView { DataContext = Model("windows", Sample) };
+        view.SetValue(App.Controls.Figure.IsCalmProperty, true);
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        var ask = view.GetVisualDescendants().OfType<Button>().Single(b => b.Tag as string == "Unsigned" && b.IsEffectivelyVisible);
+        ask.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        var box = view.FindControl<Border>("Unsigned")!;
+        Assert.InRange(box.TranslatePoint(default, window)!.Value.Y, 60, 130);
+        Assert.Contains(box.GetVisualDescendants().OfType<TextBlock>(), t => t.Text!.Contains("仍要运行"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_link_of_the_program_leads_to_the_models()
     {
         var view = new LandingView { DataContext = Model("windows", Sample) };

@@ -4,7 +4,7 @@
 
 The hand is cut out of the whole picture anew, along an outline that was drawn over the picture: hair, collar and the paper between
 the fingers have nearly the same colours as the hand, and no knife that goes by colour finds the way between them. The four fingers are
-drawn anew, evenly spread. The closed hand was a tangle of fingers and is drawn anew as a whole. Hair is
+drawn anew, evenly spread. The closed hand was a tangle of fingers; another one takes its place. Hair is
 filled where the whole picture has colour but the layers together have none, and where a hole is too small to be a gap between two locks.
 """
 import os
@@ -29,24 +29,8 @@ FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 42.5, 29.5), ((292.6, 24
 THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
 SKIN = np.array([253, 246, 239.])
 FIST = (612, 492, 722, 580)
-# The closed hand: the thumb is bent and lies with its nail on the index finger. Drawn on a sheet of its own, upright and with the arm coming from
-# the right; placed() turns it over, makes it small and lets it follow her arm.
-PLACE = (105, 170), (689.6, 543.6), .232, 31                                       # a point of the sheet, where it goes, how large, turned by degrees
-ARM = [(622, 520), (634, 518.6), (645, 519.4), (655, 520.6)], [(655, 546.6), (643, 545.6), (634, 542.8), (622, 541)]       # above and below, in the picture
-PALM_BACK = [(235, 157), (222, 136), (207, 111), (193, 90), (178, 72), (150, 66), (120, 100), (112, 240), (130, 260), (155, 258), (180, 255), (205, 251)]
-ROW = [[(76, 214), (80, 231), (88, 244), (104, 252), (126, 252), (146, 247), (160, 236), (167, 220), (165, 204), (150, 200), (110, 205)],             # little finger
-       [(66, 180), (62, 192), (65, 206), (75, 215), (92, 219), (115, 219), (140, 216), (157, 209), (167, 197), (166, 183), (157, 172), (110, 172)],
-       [(64, 134), (54, 144), (50, 158), (53, 174), (64, 182), (84, 184), (110, 185), (136, 183), (152, 179), (161, 168), (161, 153), (153, 142), (100, 130)],
-       [(93, 84), (72, 89), (56, 98), (50, 113), (54, 128), (64, 136), (80, 140), (104, 144), (130, 145), (148, 142), (158, 134), (161, 122), (157, 110),
-        (146, 102), (120, 90)]]                                                  # index finger
-THUMB = [(184, 82), (170, 69), (152, 62), (136, 54), (118, 51), (102, 55), (93, 65), (91, 80), (93, 96), (97, 111), (105, 121), (117, 123), (129, 118),
-         (137, 108), (142, 97), (152, 100), (168, 100)]
-NAIL = [(101, 88), (108, 84), (118, 84), (125, 89), (126, 101), (121, 112), (112, 115.5), (104, 112), (100, 101)]
-HOLLOW = [(146, 99), (160, 102), (172, 120), (183, 146), (195, 168), (208, 186), (219, 205), (222, 224), (214, 250), (205, 262), (150, 264), (140, 250),
-          (160, 236), (150, 180)]                                                # in the shade: below the thumb, down to the wrist
-STROKES = [[(142, 78), (144, 88), (141, 98)], [(156, 73), (155, 80), (151, 86)], [(164, 77), (162, 84), (157, 90)]]       # its inner edge, and two for the joint
+# The closed hand is a picture of its own, closed_hand.png: this piece of the figure, four times as large.
 CUFF = [(697.4, 524.6), (699.6, 531), (701, 539), (700.8, 548), (698.6, 556), (695, 562), (690.6, 567.4)]                          # the edge of the sleeve behind the hand
-SHADE, DEEP = np.array([240, 204, 198.]), np.array([236, 184, 172.])
 FLAKE = (121, 521)                               # a white snowflake in the hair that was taken for paper
 SPECK = 90                                       # a hole in the hair with fewer pixels is a mistake
 
@@ -141,74 +125,13 @@ def hand(figure, old):
     return old * wrist + new * (1 - wrist)
 
 
-def placed(points):
-    """From the sheet into the picture."""
-    (px, py), (cx, cy), size, turn = PLACE
-    c, d = np.cos(np.radians(turn)), np.sin(np.radians(turn))
-    x, y = (px - np.array(points, float)[:, 0]) * size, (np.array(points, float)[:, 1] - py) * size
-    return np.stack([cx + x * c - y * d, cy + x * d + y * c], 1)
-
-
 def fist(old):
-    """Drawn, not cut out. The sleeve lies over its left end."""
+    """The sleeve lies over its left end."""
     x0, y0, x1, y1 = FIST
-    size = (y1 - y0) * FINE, (x1 - x0) * FINE
-    fy, fx = np.mgrid[:size[0], :size[1]] / FINE
-    fx, fy = fx + x0, fy + y0
-    at = lambda points: [((x - x0) * FINE, (y - y0) * FINE) for x, y in points]  # noqa: E731
-
-    def area(points):
-        m = Image.new("L", size[::-1])
-        ImageDraw.Draw(m).polygon(at(rounded(points)), fill=255)
-        return np.asarray(m) > 0
-
-    def line(points, ends):
-        """A stroke; ends say half its breadth at the beginning and at the end."""
-        m, way = Image.new("L", size[::-1]), rounded(points, 3, closed=False)
-        pen = ImageDraw.Draw(m)
-        fine = np.array([way[int(i)] * (1 - i % 1) + way[min(int(i) + 1, len(way) - 1)] * (i % 1) for i in np.linspace(0, len(way) - 1.001, 200)])
-        for t, (x, y) in zip(np.linspace(0, 1, 200), at(fine)):
-            q = (ends[0] * (1 - t) + ends[1] * t) * FINE
-            pen.ellipse([x - q, y - q, x + q, y + q], fill=255)
-        return np.asarray(m) / 255.
-
-    mix = lambda rgb, colour, how: rgb * (1 - how[..., None]) + colour * how[..., None]  # noqa: E731
-    soft = lambda d, breadth: np.clip(d / breadth + .5, 0, 1)  # noqa: E731
-    deep = lambda m: nd.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1] / FINE  # noqa: E731
-    rim = lambda m, breadth: np.clip((breadth - deep(m)) / .5, 0, 1) * m * .92  # noqa: E731
-    blur = lambda m, by: nd.gaussian_filter(m.astype(float), FINE * by)  # noqa: E731
-    plain = lambda: np.broadcast_to(SKIN, (*size, 3)).copy()  # noqa: E731
-    (_, _), (cx, cy), scale, turn = PLACE
-    down = (-(fx - cx) * np.sin(np.radians(turn)) + (fy - cy) * np.cos(np.radians(turn))) / scale + PLACE[0][1]            # how far down on the sheet
-    across = PLACE[0][0] - ((fx - cx) * np.cos(np.radians(turn)) + (fy - cy) * np.sin(np.radians(turn))) / scale           # how far to the right on it
-    hand_ = area([*ARM[0], *placed(PALM_BACK), *ARM[1]])
-    fingers, thumb = [area(placed(f)) for f in ROW], area(placed(THUMB))
-    rgb = plain()
-    rgb = mix(rgb, SHADE, blur(area(placed(HOLLOW)), .12))
-    rgb = mix(rgb, SHADE, soft(652 + 3 * np.sin((fy - 519) / 7.5) - fx, 2.2))                                 # in the shade of the sleeve
-    for m, f in zip(fingers, ROW):
-        hand_ = hand_ | m
-        low = max(y for _, y in f)
-        tone = mix(plain(), SHADE, soft(down - low + 15 - (across - 105) * .16, 9) * soft(across - 88, 30) * .85)             # each a little darker below, towards its tip
-        rgb = mix(rgb, tone, m.astype(float))
-        rgb = mix(rgb, LINE + 14, rim(m, 1.05))
-    shadow = np.roll(thumb, (int(1.5 * FINE), int(-.9 * FINE)), (0, 1))
-    rgb = mix(rgb, DEEP, blur(shadow & fingers[-1], .1) * .75)                                               # what the thumb throws on the index finger
-    hand_ |= thumb
-    tone = mix(plain(), SHADE, soft(across - 133 - (down - 90) * .25, 8) * soft(down - 82, 14) * .7)
-    root = np.clip((158 - across) / 18, 0, 1)                                         # the thumb grows out of the hand without a line
-    rgb = mix(rgb, tone, thumb * np.clip((176 - across) / 16, 0, 1))
-    rgb = mix(rgb, LINE + 10, rim(thumb, 1.15) * root)
-    nail = area(placed(NAIL))
-    rgb = mix(rgb, np.array([249, 205, 203.]), blur(nail, .08))
-    rgb = mix(rgb, np.array([255, 240, 238.]), blur(area(placed([(104, 90), (111, 87), (110, 100), (105, 104)])), .12) * .8)
-    rgb = mix(rgb, np.array([206, 140, 134.]), np.clip((.55 - deep(nail)) / .3, 0, 1) * nail * .8)
-    for stroke in STROKES:
-        rgb = mix(rgb, LINE + 18, line(placed(stroke), (.22, .42)) * .85)
-    rgb = mix(rgb, LINE, rim(hand_, 1.45))
-    small = lambda a: a.reshape(y1 - y0, FINE, x1 - x0, FINE, -1).mean((1, 3))  # noqa: E731
-    alpha = small(hand_.astype(float))
-    colour = small(rgb * hand_[..., None]) / np.maximum(alpha, 1e-6)
+    large = rgba(os.path.join(os.path.dirname(os.path.abspath(__file__)), "closed_hand.png"))
+    small = lambda a: a.reshape(y1 - y0, 4, x1 - x0, 4, -1).mean((1, 3))  # noqa: E731
+    alpha = small(large[..., 3] / 255)
+    colour = small(large[..., :3] * large[..., 3:] / 255) / np.maximum(alpha, 1e-6)
     new = np.zeros_like(old)
     new[y0:y1, x0:x1] = np.dstack([np.where(alpha > .02, colour, spread(colour, alpha[..., 0] > .3)), alpha * 255])
     return new

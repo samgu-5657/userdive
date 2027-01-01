@@ -29,14 +29,17 @@ FINGERS = [((271.2, 249.4), 31.5, 40), ((281.9, 246.6), 42.5, 29.5), ((292.6, 24
 THICK = [(0, 4.5), (.25, 4.25), (.55, 3.9), (.8, 3.35), (1, 2.55)]               # half of the breadth on the way to the tip
 SKIN = np.array([253, 246, 239.])
 FIST = (612, 492, 722, 580)
-# The closed hand from the side of the palm: wrist and palm, the bent fingers from the little one up to the index finger, each a line with its
-# half breadth at both ends, and the thumb that lies across them.
-CLOSED = [(622, 520), (634, 518.6), (645, 519.4), (655, 519), (664, 517.6), (674, 517.8), (684, 520.6), (691, 526), (694, 534), (694, 546), (691, 556),
-          (686, 561), (679, 562.4), (670, 560.4), (661, 557.4), (652, 553.4), (643, 548.4), (634, 542.8), (622, 541)]
-BENT = [((683.8, 556), (693.6, 558.8), 4.3, 4.4), ((682.4, 548.4), (699.4, 552.2), 4.9, 5), ((682.8, 540), (702.8, 544.2), 5.2, 5.4),
-        ((685.2, 531.8), (701.6, 535.6), 5.2, 5.5)]
-THUMB = [(652, 526.6), (662, 524.2), (672, 523.2), (682, 524.6), (690.6, 528.2), (696, 531.8)], (6.6, 4.3)
-CREASE = [(671.6, 533), (675.6, 538.6), (676, 545.6), (672.6, 552)]
+# The closed hand, turned back a little round the arm: above one sees the back of the hand and the first part of the index finger, which bends
+# at the right edge; the thumb lies across in front, and below it the other fingers go away from the eye, each narrower than the one before.
+# BENT goes from the little finger up to the index finger, each a line with its half breadth at both ends.
+CLOSED = [(622, 520), (634, 518.6), (645, 519.6), (656, 520.4), (667, 519.2), (678, 517.8), (687, 518.2), (695, 521.4), (701.6, 526.6), (706, 533),
+          (707.2, 538.6), (704, 544), (699, 552), (692, 559), (686, 561.4), (679, 562), (670, 560), (661, 557.2), (652, 553.4), (643, 548.4),
+          (634, 542.8), (622, 541)]
+BENT = [((683.4, 558.6), (692.4, 560.2), 3.3, 3.3), ((682.6, 553.2), (697.8, 555.6), 4, 4), ((683, 547.2), (701.4, 549.4), 4.6, 4.7),
+        ((686, 540.2), (701.8, 540.4), 5, 5.3)]
+THUMB = [(650, 540), (660, 537), (670, 535.2), (680, 535.6), (689, 538.4), (695.4, 542)], (6.8, 4.5)
+CREASE = [(667.6, 546.4), (672.6, 549.6), (674.6, 554), (673, 558)]
+BACK = [(685.6, 530.4), (691.4, 530.4), (697.4, 532), (702.6, 535)]             # where the index finger bends
 SHADE, DEEP = np.array([240, 204, 198.]), np.array([236, 184, 172.])
 FLAKE = (121, 521)                               # a white snowflake in the hair that was taken for paper
 SPECK = 90                                       # a hole in the hair with fewer pixels is a mistake
@@ -165,19 +168,21 @@ def fist(old):
         hand_ = hand_ | m
     rgb = np.broadcast_to(SKIN, (*size, 3)).copy()
     rgb = mix(rgb, SHADE, soft(655 + 4 * np.sin((fy - 519) / 7.5) - fx, 2.2))                                 # in the shade of the sleeve
-    rgb = mix(rgb, SHADE, soft(fx - 676, 5) * .8)                                                               # the hollow of the hand
+    rgb = mix(rgb, SHADE, soft(fx - 676, 5) * soft(fy - 540, 6) * .8)                                                               # the hollow of the hand
     rgb = mix(rgb, LINE + 40, along(CREASE, (.55, .2)) * .75)
+    rgb = mix(rgb, SHADE, soft(fy - 530.6 - (fx - 686) * .2, 2.4) * soft(fx - 686, 6) * .8)                        # below the first part of the index finger
     for n, m in enumerate(fingers):
         x, y = BENT[n][0]
         tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - y - 1.6 - (fx - x) * .2, 2.2) * .85)        # each a little darker below
         rgb = mix(rgb, tone, m.astype(float))
         rgb = mix(rgb, LINE + 18, rim(m, 1.05))
-    under = np.clip(1 - nd.distance_transform_edt(~thumb) / FINE / 2.6, 0, 1) * (fy > 526)
+    under = np.clip(1 - nd.distance_transform_edt(~thumb) / FINE / 2.6, 0, 1) * (fy > 538)
     rgb = mix(rgb, DEEP, under * soft(fx - 676, 6) * .7)                                                       # what the thumb throws on them
     base = np.clip((fx - 658) / 10, 0, 1)                                             # the thumb grows out of the hand without a line
-    tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - 526.6 - (fx - 676) * .22, 2.4) * soft(fx - 668, 8) * .7)
+    tone = mix(np.broadcast_to(SKIN, rgb.shape).copy(), SHADE, soft(fy - 538.8 - (fx - 680) * .2, 2.4) * soft(fx - 662, 8) * .7)
     rgb = mix(rgb, tone, thumb * base)
-    rgb = mix(rgb, LINE + 12, rim(thumb, 1.15) * np.clip((fx - 666) / 8, 0, 1))
+    rgb = mix(rgb, LINE + 18, along(BACK, (.2, .6)) * (~thumb) * .9)
+    rgb = mix(rgb, LINE + 12, rim(thumb, 1.15) * np.clip((fx - 662) / 8, 0, 1))
     rgb = mix(rgb, LINE, rim(hand_, 1.45))
     small = lambda a: a.reshape(y1 - y0, FINE, x1 - x0, FINE, -1).mean((1, 3))  # noqa: E731
     alpha = small(hand_.astype(float))

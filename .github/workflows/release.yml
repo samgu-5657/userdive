@@ -45,6 +45,6 @@ jobs:
           rm -f files/*-macos-x64.dmg                              # the owner's wish: no package for Macs with Intel for now
           (cd files && sha256sum Lingxi-* | tee SHA256SUMS.txt)
           [ "$(ls files/Lingxi-* | wc -l)" = 3 ] || { echo "::error::three files were expected"; exit 1; }
-          printf '**[澪汐的官网：先在网页里玩一下](https://samgu-5657.github.io/userdive/)**\n\n' > notes.md
+          printf '## [到澪汐的官网下载](https://samgu-5657.github.io/userdive/)\n\n官网会按你的系统给出安装包，和这一页下面的文件是同一份。那里还写了选哪个大模型、Windows 弹提醒怎么办，也可以先在网页里试玩。\n\n官网：https://samgu-5657.github.io/userdive/\n\n' > notes.md
           python packaging/changelog.py notes "${GITHUB_REF_NAME#v}" >> notes.md
           gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "澪汐 ${GITHUB_REF_NAME#v}" --notes-file notes.md
